@@ -418,6 +418,8 @@ function questionCards(root, offset = 0) {
   }
   // F142: one card for each expired login with tickets that wait, not one for each ticket.
   cards.push(...loginCards(root, readTickets(root)));
+  // M28: the tickets that wait for the owner's try, as one group card with no question of its own.
+  cards.push(...tryCard(root, readTickets(root)));
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   const byBlocker = new Map();
   for (const c of cards) if (c.blocker) byBlocker.set(blockerKey(c.blocker), [...(byBlocker.get(blockerKey(c.blocker)) || []), c]);
@@ -580,8 +582,13 @@ function renderQuestionPage(root, order, plan = null) {
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
+    if (card.tryCard) {
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...card.rows.map((r) => `- ${r.title}${r.how ? `: ${r.how}` : ""}`), "", "Try each one. With no answer, they stay in review and no agent works on them.", "", ...tryOptions().map((o) => `- [ ] ${o}`), "", ":::", "");
+      spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
+      continue;
+    }
     if (card.login) {
-      lines.push(":::question", `${headline(card)}: ${card.question}`, "", `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...(card.noAnswer ? ["The check did not answer in 5 seconds: the login can be expired, or the network is slow.", ""] : []), `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
@@ -610,7 +617,7 @@ function staleCards(cards) {
     return !Number.isFinite(t) || t <= limit;
   };
   return cards
-    .filter((c) => !c.login && Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
+    .filter((c) => !c.login && !c.tryCard && Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -639,7 +646,7 @@ function pageCards(order, page) {
 function noChoiceCards(cards) {
   const choices = '--option "<label> - <what it means and what it costs>" --option "<label> - <what it means and what it costs>"';
   return cards
-    .filter((c) => !c.login && cardKind(c) === "old")
+    .filter((c) => !c.login && !c.tryCard && cardKind(c) === "old")
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -1108,7 +1115,7 @@ function applyQuestionReview(root, review, { record = null } = {}) {
       continue;
     }
     const card = hits[0];
-    if (card.login) {
+    if (card.login || card.tryCard) {
       loginAnswers.push({ card, a });
       continue;
     }
@@ -1224,9 +1231,9 @@ function applyQuestionReview(root, review, { record = null } = {}) {
   });
   // F142: a login card: check the login again, or park its tickets.
   for (const { card, a } of loginAnswers) {
-    const r = applyLoginAnswer(root, card, a, stamp);
+    const r = card.tryCard ? applyTryAnswer(root, card, a) : applyLoginAnswer(root, card, a, stamp);
     if (r) applied.push({ n: a.n, ticket: null, question: card.question, ...r });
-    else skipped.push({ n: a.n, header: a.header, item: card.item, why: `a login card takes one of its 2 buttons: "${RENEWED}" or "Not yet"` });
+    else skipped.push({ n: a.n, header: a.header, item: card.item, why: card.tryCard ? `the try card takes one of its buttons: "${TRY_WORKS}", "${TRY_ONE_BY_ONE}" or "Not yet"` : `a login card takes one of its 2 buttons: "${RENEWED}" or "Not yet"` });
   }
   const page = writeQuestionPage(root);
   // F128: the cards that were not on the page of this review wait on the next page.

@@ -516,7 +516,7 @@ function memoryReadDir(root) {
     }
     const parsed = memoryParseEntries(text);
     if (parsed.length) {
-      found.push(...parsed);
+      found.push(...parsed.map((e) => ({ ...e, file })));
       continue;
     }
     const { data, body } = parseFrontmatter(text);
@@ -532,6 +532,7 @@ function memoryReadDir(root) {
       ...memoryMeta(bodyText),
       supersededBy: mark.supersededBy,
       retired: mark.retired,
+      file,
     });
   }
   return found;
@@ -590,13 +591,9 @@ function memoryRead(root) {
     const fromMd = memoryParseEntries(body);
     // Merge legacy memory.md entries and per-decision .factory/memory/D###-*.md files.
     // A per-decision file wins for its id unless the memory.md copy carries a dead marker.
-    const mergedMap = new Map();
-    for (const e of fromMd) mergedMap.set(e.id, e);
-    for (const e of dirEntries) {
-      const prev = mergedMap.get(e.id);
-      if (!prev || !memoryDead(prev) || memoryDead(e)) mergedMap.set(e.id, e);
-    }
-    const here = [...mergedMap.values()];
+    // F144 fix: 2 entries with one id are a duplicate. Nothing of either is lost: memory.md keeps
+    // its own entries, a file is not read over them, and each write command refuses that id.
+    const { here, duplicates } = memoryMerge(fromMd, dirEntries);
     // An id in both files is a crash between the two writes: the archive is written first. A
     // retire was then complete. A supersede was not, when its new decision never reached
     // memory.md: the live copy wins, and the half-written archive copy goes.
@@ -607,7 +604,7 @@ function memoryRead(root) {
     const won = new Set(keepArchived.map((e) => e.id));
     entries.push(...here.filter((e) => !won.has(e.id)), ...keepArchived);
     entries.sort((a, b) => a.id.localeCompare(b.id));
-    return { shape: "new", entries, tail, keep, moved: here.filter(memoryDead).length };
+    return { shape: "new", entries, tail, keep, moved: here.filter(memoryDead).length, duplicates };
   }
   const old = /^- \d{4}-\d{2}-\d{2}:/m.test(head) || /^## \d{4}-\d{2}-\d{2}/m.test(head);
   return { shape: old ? "old" : "empty", entries, tail, head, ...(old ? {} : { keep: aroundIndex(head) }) };
@@ -737,6 +734,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const mem = memoryRequireNew(root);
     let old = null;
     if (supersedes) {
+      refuseDuplicate(mem, supersedes);
       old = mem.entries.find((e) => e.id === supersedes);
       if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
       if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
@@ -910,6 +908,7 @@ function cmdMemoryRetire(root, positional) {
   oneLine(why, "the reason");
   withBoardLock(root, () => {
     const mem = memoryRequireNew(root);
+    refuseDuplicate(mem, id);
     const e = mem.entries.find((x) => x.id === id);
     if (!e) fail("no-such-entry", `no memory entry ${id}`, { command: "factory memory list" });
     if (e.supersededBy) fail("already-superseded", `${id} was already superseded by ${e.supersededBy}`, { command: "factory memory list" });
@@ -964,7 +963,8 @@ function cmdMemoryList(root) {
   const due = ages.filter((a) => a.checkDue).length;
   const stale = ages.filter((a) => a.stale).length;
   out(
-    { status: "ok", command: "memory list", index: ages, count: ages.length, target: MEMORY_INDEX_TARGET, entries: mem.entries.length, checkDue: due, stale },
+    { status: "ok", command: "memory list", index: ages, duplicates: (mem.duplicates || []).map((d) => d.id), count: ages.length, target: MEMORY_INDEX_TARGET, entries: mem.entries.length, checkDue: due, stale },
+    (mem.duplicates?.length ? `warning: duplicate ids, each the id of more than one entry: ${mem.duplicates.map((d) => d.id).join(", ")}. memory archive, restore, retire and supersede refuse them until one has a new id.\n` : "") +
     (ages.length ? lines.join("\n") : "(no decisions yet)") + `\n\n  ${ages.length} of a target of ${MEMORY_INDEX_TARGET} index lines, ${mem.entries.length} entries in all` +
       (due || stale ? `\n  ${due} past the check date, ${stale} not opened for ${MEMORY_STALE_DAYS} days. Open each one: ${FACTORY} memory show <id>. Retire the ones that are no longer true.` : ""),
   );

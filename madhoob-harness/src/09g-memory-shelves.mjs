@@ -6,11 +6,52 @@
 // is deleted. `memory find` and `start` read both shelves.
 const ARCHIVE_TYPES = ["record", "run-result"];
 const NEVER_AUTO_TYPES = ["rule", "preference", "correction", "pointer"];
-// Words that keep an entry in the index: a line about money, security or credentials, or the
-// user's own words, goes to the user, never to the archive by a command.
-const KEEP_WORDS = /\b(?:money|spend\w*|budgets?|usd|cost limits?|security|secrets?|credentials?|keys?|tokens?|passwords?|production|delet\w*)\b|\bthe user\b/i;
-// A title that starts with a ticket or milestone id is the record of that work.
+// The second guard: words that keep an entry in the index whatever else it is. A line about money,
+// security, credentials, a limit, a deploy or the user's own words goes to the user, never to the
+// archive by a command.
+const KEEP_WORDS = /\b(?:money|spend\w*|budgets?|usd|cost limits?|security|secrets?|credentials?|keys?|tokens?|passwords?|production|delet\w*|wallets?|limits?|lock(?:s|ed|ing)?|risk\w*|sign(?:s|ed|ing|ature)?|network\w*|deploy\w*|block\w*|verif\w*|permission\w*|roles?|access\w*)\b|\bthe user\b/i;
+// A title that starts with a ticket or milestone id can hold a live decision of that work: an
+// agent reads each one. --auto never moves it.
 const RECORD_TITLE = /^(?:[FBC]\d{3,}|M\d+)\b/;
+// A result of a benchmark or test run: a run id with a result word, and no sentence of a rule.
+const RUN_ID = /\b(?:run[\s#-]*\d+|(?:bench(?:mark)?|eval|test)\s+run)\b/i;
+const RESULT_WORD = /\b(?:scored?|scores|passed|failed|minutes?|usd)\b/i;
+const RULE_WORDS = /\b(?:must|never|always|rule|limit)\b/i;
+
+/** Duplicate ids of the memory: the same id twice in memory.md, in 2 files, or in a file and in
+ *  memory.md with another title. Each has its sources. Nothing of either is read over the other. */
+function memoryMerge(fromMd, dirEntries) {
+  const duplicates = new Map();
+  const add = (id, source) => duplicates.set(id, [...new Set([...(duplicates.get(id) || []), source])]);
+  const here = [...fromMd];
+  const mdCount = new Map();
+  for (const e of fromMd) mdCount.set(e.id, (mdCount.get(e.id) || 0) + 1);
+  for (const [id, n] of mdCount) if (n > 1) add(id, `${PATHS.memory} (${n} entries)`);
+  const byId = new Map();
+  for (const e of dirEntries) byId.set(e.id, [...(byId.get(e.id) || []), e]);
+  for (const [id, files] of byId) {
+    const md = fromMd.filter((e) => e.id === id);
+    const sameTitle = files.length === 1 && md.length === 1 && files[0].title === md[0].title;
+    if (files.length === 1 && (md.length === 0 || sameTitle)) {
+      const e = files[0];
+      const at = here.findIndex((x) => x.id === id);
+      // A per-decision file wins for its id unless the memory.md copy carries a dead marker.
+      if (at < 0) here.push(e);
+      else if (!memoryDead(here[at]) || memoryDead(e)) here[at] = e;
+      continue;
+    }
+    for (const f of files) add(id, `${PATHS.memoryDir}${f.file}`);
+    if (md.length) add(id, PATHS.memory);
+    if (!md.length) here.push(files[0]);
+  }
+  return { here, duplicates: [...duplicates].map(([id, sources]) => ({ id, sources })) };
+}
+
+/** A write command refuses an id that 2 entries share, and names both places. */
+function refuseDuplicate(mem, id) {
+  const d = (mem.duplicates || []).find((x) => x.id === String(id || "").toUpperCase());
+  if (d) fail("duplicate-id", `${d.id} is the id of more than one entry: ${d.sources.join(" and ")}. Nothing changed. Give one of them a new id by hand first: a free id is ${memoryNextId(mem.entries)}.`);
+}
 
 /** The line at the end of the index that names the archive, or nothing. */
 function archiveIndexLine(entries) {
@@ -28,20 +69,32 @@ function unshelve(e) {
   delete e.archived;
 }
 
-/** Why `memory archive --auto` keeps an entry in the index, or "" when it moves. */
-function autoKeep(e) {
-  if (memoryDead(e) || e.archived) return "not in the index";
-  if (NEVER_AUTO_TYPES.includes(e.type)) return `a ${e.type}`;
-  if (KEEP_WORDS.test(`${e.title}\n${e.text}`)) return "it names money, security, credentials, production, a deletion or the user";
-  if (!ARCHIVE_TYPES.includes(e.type) && !RECORD_TITLE.test(e.title)) return "not a record of a ticket or of a run";
-  return "";
+/** What `memory archive --auto` does with each live entry of the index: move (with the reason),
+ *  read (a title with a ticket or milestone id: an agent decides), duplicate (an id of 2 entries),
+ *  or keep. */
+function autoPlan(mem) {
+  const dupIds = new Set((mem.duplicates || []).map((d) => d.id));
+  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived);
+  const body = (e) => `${e.title}\n${e.text.split("\n").filter((l) => !/^(Type|Check again on): /.test(l)).join("\n")}`.trim();
+  const plan = { move: [], read: [], duplicate: [], keep: [] };
+  for (const e of live) {
+    if (dupIds.has(e.id)) plan.duplicate.push(e);
+    else if (NEVER_AUTO_TYPES.includes(e.type) || KEEP_WORDS.test(`${e.title}\n${e.text}`)) plan.keep.push(e);
+    else if (ARCHIVE_TYPES.includes(e.type)) plan.move.push({ e, why: `a ${e.type}` });
+    else if (live.some((o) => o.id < e.id && body(o) === body(e))) plan.move.push({ e, why: `the same as ${live.find((o) => o.id < e.id && body(o) === body(e)).id}` });
+    else if (RUN_ID.test(e.title) && RESULT_WORD.test(`${e.title}\n${e.text}`) && !e.text.split(/(?<=[.!?])\s+|\n/).some((s) => RULE_WORDS.test(s)) && !RULE_WORDS.test(e.title)) plan.move.push({ e, why: "the result of a run" });
+    else if (RECORD_TITLE.test(e.title)) plan.read.push(e);
+    else plan.keep.push(e);
+  }
+  return plan;
 }
 
 /** The entries that `memory archive --auto` moves. */
-const autoMoves = (entries) => entries.filter((e) => !autoKeep(e));
+const autoMoves = (mem) => autoPlan(mem).move.map((m) => m.e);
 
 function readMemoryEntry(root, id) {
   const mem = memoryRequireNew(root);
+  refuseDuplicate(mem, id);
   const e = mem.entries.find((x) => x.id === String(id || "").toUpperCase());
   if (!e) fail("no-such-entry", `no memory entry ${id || "(none given)"}`, { command: "factory memory list" });
   return { mem, e };
@@ -82,28 +135,47 @@ function cmdMemoryRestore(root, positional) {
 function memoryArchiveAuto(root, dry) {
   withBoardLock(root, () => {
     const mem = memoryRequireNew(root);
-    const moves = autoMoves(mem.entries);
-    const kept = mem.entries.filter((e) => !memoryDead(e) && !e.archived && autoKeep(e));
+    const plan = autoPlan(mem);
     let list = null;
-    if (!dry && moves.length) {
-      for (const e of moves) {
-        shelve(e, "a record, moved by memory archive --auto");
+    if (!dry) {
+      for (const { e, why } of plan.move) {
+        shelve(e, `${why}, moved by memory archive --auto`);
         memoryWriteEntryFile(root, e);
       }
-      memoryWrite(root, mem.entries, mem.tail, mem.keep);
-      list = `${PATHS.artifacts}memory-archive-${today()}.md`;
-      const file = path.join(root, list);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      const head = fs.existsSync(file) ? "" : `# Memory moved to the archive on ${today()}\n\nEach line names the command that undoes the move.\n\n`;
-      fs.appendFileSync(file, head + moves.map((e) => `- ${e.id} ${e.title} - undo: ${FACTORY} memory restore ${e.id}`).join("\n") + "\n");
+      if (plan.move.length) memoryWrite(root, mem.entries, mem.tail, mem.keep);
+      if (plan.move.length || plan.read.length || plan.duplicate.length) {
+        list = `${PATHS.artifacts}memory-archive-${today()}.md`;
+        const file = path.join(root, list);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const lines = [
+          `## memory archive --auto, ${new Date().toISOString()}`,
+          "",
+          "Moved to the archive. Each line names the command that undoes the move.",
+          "",
+          ...(plan.move.length ? plan.move.map(({ e, why }) => `- ${e.id} ${e.title} (${why}) - undo: ./factory memory restore ${e.id}`) : ["- none"]),
+          "",
+          "An agent must read each of these: the title names a ticket or a milestone, and the entry can hold a live decision. Move it, or keep it.",
+          "",
+          ...(plan.read.length ? plan.read.map((e) => `- ${e.id} ${e.title} - move: ./factory memory archive ${e.id} "<why>", or keep it`) : ["- none"]),
+          "",
+          "Duplicate ids: two entries have one id. Give one of them a new id by hand. No command changes them before that.",
+          "",
+          ...(plan.duplicate.length ? [...new Set(plan.duplicate.map((e) => e.id))].map((id) => `- ${id}: ${mem.duplicates.find((d) => d.id === id).sources.join(" and ")}`) : ["- none"]),
+          "",
+        ];
+        fs.appendFileSync(file, (fs.existsSync(file) ? "\n" : `# Memory sorted on ${today()}\n\n`) + lines.join("\n"));
+      }
     }
     const index = memoryIndexLines(mem.entries).length;
+    const dupIds = [...new Set(plan.duplicate.map((e) => e.id))];
     out(
-      { status: "ok", command: "memory archive --auto", dryRun: dry, moved: moves.map((e) => ({ id: e.id, title: e.title })), kept: kept.length, index, ...(list ? { list } : {}) },
-      `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(moves.length, "entry", "entries")} to the archive: ${moves.length ? moves.map((e) => e.id).join(", ") : "none"}` +
-        `\n  ${plural(kept.length, "entry", "entries")} ${kept.length === 1 ? "stays" : "stay"} in the index: rules, preferences, corrections, pointers, live decisions, and each line about money, security, credentials or the user` +
-        (list ? `\n  the list with the undo command for each move: ${list}` : "") +
-        `\n  index: ${plural(index, "line")}` + (dry && moves.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
+      { status: "ok", command: "memory archive --auto", dryRun: dry, moved: plan.move.map(({ e, why }) => ({ id: e.id, title: e.title, why })), toRead: plan.read.map((e) => ({ id: e.id, title: e.title })), duplicates: dupIds, kept: plan.keep.length, index, ...(list ? { list } : {}) },
+      `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(plan.move.length, "entry", "entries")} to the archive: ${plan.move.length ? plan.move.map(({ e }) => e.id).join(", ") : "none"}` +
+        `\n  ${plural(plan.read.length, "entry", "entries")} with a ticket or milestone id in the title: an agent must read each one, and move it with ${FACTORY} memory archive <id> "<why>", or keep it` +
+        (dupIds.length ? `\n  duplicate ids, not changed: ${dupIds.join(", ")}` : "") +
+        `\n  ${plural(plan.keep.length, "entry", "entries")} ${plan.keep.length === 1 ? "stays" : "stay"} in the index: rules, preferences, corrections, pointers, live decisions, and each line about money, security, credentials, a limit, a deploy or the user` +
+        (list ? `\n  the list, with the undo command for each move and the entries to read: ${list}` : "") +
+        `\n  index: ${plural(index, "line")}` + (dry && plan.move.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
     );
   });
 }
@@ -177,7 +249,7 @@ function memorySortNote(root) {
   let n = 0;
   try {
     const mem = memoryRead(root);
-    if (mem.shape === "new") n = autoMoves(mem.entries).length;
+    if (mem.shape === "new") n = autoMoves(mem).length;
   } catch {
     return "";
   }

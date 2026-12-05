@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { json, project } from "./_stop-hook-helpers.mjs";
+import { INPUT, engine, hook, json, project } from "./_stop-hook-helpers.mjs";
 
 /** A project whose AWS login check reads a file: "ok" passes, anything else fails. */
 function withLogin() {
@@ -13,6 +13,13 @@ function withLogin() {
   fs.writeFileSync(flag, "expired");
   fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^- <login>:.*$/m, `- AWS: expires daily, renews by aws sso login --profile dev, check: \`grep -q ok ${flag}\`\n- Stripe: test keys, renews by the dashboard`));
   return { dir, renew: () => fs.writeFileSync(flag, "ok") };
+}
+// A result younger than 30 minutes stands: make the last check old, so the next command checks again.
+function age(dir) {
+  const access = path.join(dir, ".factory/state/access.json");
+  const s = JSON.parse(fs.readFileSync(access, "utf8"));
+  for (const k of Object.keys(s)) s[k].checked = new Date(Date.now() - 31 * 60_000).toISOString();
+  fs.writeFileSync(access, JSON.stringify(s));
 }
 const front = (dir, id) => fs.readFileSync(path.join(dir, json(["ticket", "show", id], { cwd: dir }).data.path), "utf8");
 const state = (dir) => JSON.parse(fs.readFileSync(path.join(dir, ".factory/state/questions.json"), "utf8"));
@@ -38,6 +45,7 @@ test("F142: ticket wait --login records the login with no question; an unknown l
   assert.equal(json(["ticket", "wait", "F001", "Q? - default: x", "--login", "AWS"], { cwd: dir }).code, 2, "no question beside --login");
   renew();
   json(["ticket", "new", "Second"], { cwd: dir });
+  age(dir);
   assert.equal(json(["ticket", "wait", "F002", "--login", "AWS"], { cwd: dir }).data.error.code, "login-works");
 });
 
@@ -85,27 +93,85 @@ test("F142: Not yet parks the tickets of the login", () => {
   assert.equal(json(["questions"], { cwd: dir }).data.open, 0);
 });
 
-test("F142: next and status check the login when the last result is older than 30 minutes, and free the tickets at once", () => {
+test("F142: next and status check the login when the last result is older than 30 minutes, and free the tickets at once; next --peek never checks", () => {
   const { dir, renew } = withLogin();
   json(["ticket", "new", "Deploy check"], { cwd: dir });
   json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
   renew();
   // The last result is fresh: no new check yet, the ticket still waits.
-  assert.equal(json(["next", "--peek"], { cwd: dir }).data.action, "stop");
-  const access = path.join(dir, ".factory/state/access.json");
-  const s = JSON.parse(fs.readFileSync(access, "utf8"));
-  s.AWS.checked = new Date(Date.now() - 31 * 60_000).toISOString();
-  fs.writeFileSync(access, JSON.stringify(s));
-  const next = json(["next", "--peek"], { cwd: dir }).data;
+  assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
+  age(dir);
+  // next --peek is what the stop hook runs: it uses the saved result only.
+  assert.equal(json(["next", "--peek"], { cwd: dir }).data.loginsFreed, undefined);
+  const next = json(["next"], { cwd: dir }).data;
   assert.deepEqual(next.loginsFreed, [{ item: "F001", login: "AWS" }]);
   assert.equal(next.item, "F001");
   // status runs the same check.
-  const fresh = path.join(dir, "aws-state");
-  fs.writeFileSync(fresh, "expired");
+  const flag = path.join(dir, "aws-state");
+  fs.writeFileSync(flag, "expired");
+  age(dir);
   json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
-  fs.writeFileSync(fresh, "ok");
-  const s2 = JSON.parse(fs.readFileSync(access, "utf8"));
-  s2.AWS.checked = new Date(Date.now() - 31 * 60_000).toISOString();
-  fs.writeFileSync(access, JSON.stringify(s2));
+  fs.writeFileSync(flag, "ok");
+  age(dir);
   assert.deepEqual(json(["status"], { cwd: dir }).data.loginsFreed, [{ item: "F001", login: "AWS" }]);
+});
+
+/** A project with logins whose check hangs, or is no command. */
+function oddLogins() {
+  const dir = project();
+  const rules = path.join(dir, ".factory/project.md");
+  fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^- <login>:.*$/m, "- hang: a login whose check hangs, check: `sleep 30`\n- missing: a login whose check is no command, check: `no-such-command-xyz`"));
+  return dir;
+}
+
+test("F142 fix 1 and 7: a check runs at most 5 seconds and once in 30 minutes, a time limit saves unknown, and the card says the check did not answer", { timeout: 60_000 }, () => {
+  const dir = oddLogins();
+  json(["ticket", "new", "Deploy"], { cwd: dir });
+  json(["ticket", "new", "Other work"], { cwd: dir });
+  let began = Date.now();
+  assert.equal(json(["ticket", "wait", "F001", "--login", "hang"], { cwd: dir }).data.state, "unknown");
+  assert.ok(Date.now() - began < 10_000, "5 seconds, not 20");
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, ".factory/state/access.json"), "utf8")).hang;
+  assert.deepEqual([saved.state, saved.note], ["unknown", "timeout"]);
+  // The same check does not run again within 30 minutes, also after a time limit.
+  began = Date.now();
+  assert.equal(json(["next"], { cwd: dir }).data.item, "F002");
+  json(["status"], { cwd: dir });
+  assert.ok(Date.now() - began < 4_000, "no second check");
+  // The tickets stay waiting, and the question page has the card with the line.
+  json(["questions"], { cwd: dir });
+  assert.match(fs.readFileSync(path.join(dir, ".factory/plans/questions.md"), "utf8"), /\] hang login - the check did not answer: 1 ticket wait\n\nThe check did not answer in 5 seconds/);
+});
+
+test("F142 fix 7: a login whose check command does not exist is refused, with the access line to correct", () => {
+  const dir = oddLogins();
+  json(["ticket", "new", "Deploy"], { cwd: dir });
+  const r = json(["ticket", "wait", "F001", "--login", "missing"], { cwd: dir });
+  assert.equal(r.data.error.code, "login-check-missing");
+  assert.match(r.data.error.message, /the check command of missing does not exist on this machine \(no-such-command-xyz\)\. Correct the check: part of its line in "## Access"/);
+});
+
+test("F142 fix 1: the stop hook never runs a login check, and a board check past its time limit never allows a stop", async () => {
+  const dir = oddLogins();
+  json(["ticket", "new", "Proof work"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  json(["ticket", "new", "Deploy"], { cwd: dir });
+  json(["ticket", "wait", "F002", "--login", "hang"], { cwd: dir });
+  age(dir);
+  const began = Date.now();
+  const r = hook(dir);
+  assert.ok(Date.now() - began < 8_000, "the hook ran no hanging check");
+  assert.equal(r?.decision, "block", "the proof ticket holds the stop");
+  // A board check that hangs: the hook blocks with the short text, never allows.
+  const cli = path.join(dir, ".factory/cli.mjs");
+  const real = fs.readFileSync(cli, "utf8");
+  fs.writeFileSync(cli, "#!/usr/bin/env node\nsetTimeout(() => {}, 60_000);\n");
+  try {
+    const decide = await engine(dir);
+    const timed = decide({ ...INPUT, cwd: dir });
+    assert.equal(timed.kind, "push");
+    assert.equal(timed.reason, "The board check did not finish. Run ./factory next.");
+  } finally {
+    fs.writeFileSync(cli, real);
+  }
 });

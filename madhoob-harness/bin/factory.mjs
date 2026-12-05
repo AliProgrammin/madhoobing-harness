@@ -1577,6 +1577,7 @@ function readTickets(root) {
         reviewWhy: String(data["review-why"] || "").trim(),
         reviewSince: String(data["review-since"] || "").trim(),
         reviewCannot: String(data["review-cannot"] || "").trim(),
+        reviewCannots: Number(data["review-cannots"]) || 0,
         login: String(data.login || "").trim(),
         loginSince: String(data["login-since"] || "").trim(),
         breaksLive: /^(yes|true)$/i.test(String(data["breaks-live"] || "").trim()),
@@ -6068,6 +6069,7 @@ function cmdTicketMove(root, positional, flags = {}) {
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    if (review) checkReview(readTickets(root), ticket, review.kind, review.why);
     const from = guardHeld(root, ticket, flags);
     const { body, human } = moveTicket(root, ticket, status, me, from, review);
     if (recordFeed) {
@@ -6258,6 +6260,7 @@ function moveTicket(root, ticket, status, session, takenFrom, review = null) {
     if (status === "in-review") {
       setReviewWaits(root, moved, review?.kind || ticket.reviewWaits || "proof", review ? review.why : ticket.reviewWhy);
       setField(root, moved, "review-since", new Date(attentionNow()).toISOString());
+      if (ticket.reviewCannots) setField(root, moved, "review-cannots", "");
     }
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;
@@ -8239,7 +8242,7 @@ function memoryReadDir(root) {
     }
     const parsed = memoryParseEntries(text);
     if (parsed.length) {
-      found.push(...parsed);
+      found.push(...parsed.map((e) => ({ ...e, file })));
       continue;
     }
     const { data, body } = parseFrontmatter(text);
@@ -8255,6 +8258,7 @@ function memoryReadDir(root) {
       ...memoryMeta(bodyText),
       supersededBy: mark.supersededBy,
       retired: mark.retired,
+      file,
     });
   }
   return found;
@@ -8313,13 +8317,9 @@ function memoryRead(root) {
     const fromMd = memoryParseEntries(body);
     // Merge legacy memory.md entries and per-decision .factory/memory/D###-*.md files.
     // A per-decision file wins for its id unless the memory.md copy carries a dead marker.
-    const mergedMap = new Map();
-    for (const e of fromMd) mergedMap.set(e.id, e);
-    for (const e of dirEntries) {
-      const prev = mergedMap.get(e.id);
-      if (!prev || !memoryDead(prev) || memoryDead(e)) mergedMap.set(e.id, e);
-    }
-    const here = [...mergedMap.values()];
+    // F144 fix: 2 entries with one id are a duplicate. Nothing of either is lost: memory.md keeps
+    // its own entries, a file is not read over them, and each write command refuses that id.
+    const { here, duplicates } = memoryMerge(fromMd, dirEntries);
     // An id in both files is a crash between the two writes: the archive is written first. A
     // retire was then complete. A supersede was not, when its new decision never reached
     // memory.md: the live copy wins, and the half-written archive copy goes.
@@ -8330,7 +8330,7 @@ function memoryRead(root) {
     const won = new Set(keepArchived.map((e) => e.id));
     entries.push(...here.filter((e) => !won.has(e.id)), ...keepArchived);
     entries.sort((a, b) => a.id.localeCompare(b.id));
-    return { shape: "new", entries, tail, keep, moved: here.filter(memoryDead).length };
+    return { shape: "new", entries, tail, keep, moved: here.filter(memoryDead).length, duplicates };
   }
   const old = /^- \d{4}-\d{2}-\d{2}:/m.test(head) || /^## \d{4}-\d{2}-\d{2}/m.test(head);
   return { shape: old ? "old" : "empty", entries, tail, head, ...(old ? {} : { keep: aroundIndex(head) }) };
@@ -8460,6 +8460,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const mem = memoryRequireNew(root);
     let old = null;
     if (supersedes) {
+      refuseDuplicate(mem, supersedes);
       old = mem.entries.find((e) => e.id === supersedes);
       if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
       if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
@@ -8633,6 +8634,7 @@ function cmdMemoryRetire(root, positional) {
   oneLine(why, "the reason");
   withBoardLock(root, () => {
     const mem = memoryRequireNew(root);
+    refuseDuplicate(mem, id);
     const e = mem.entries.find((x) => x.id === id);
     if (!e) fail("no-such-entry", `no memory entry ${id}`, { command: "factory memory list" });
     if (e.supersededBy) fail("already-superseded", `${id} was already superseded by ${e.supersededBy}`, { command: "factory memory list" });
@@ -8687,7 +8689,8 @@ function cmdMemoryList(root) {
   const due = ages.filter((a) => a.checkDue).length;
   const stale = ages.filter((a) => a.stale).length;
   out(
-    { status: "ok", command: "memory list", index: ages, count: ages.length, target: MEMORY_INDEX_TARGET, entries: mem.entries.length, checkDue: due, stale },
+    { status: "ok", command: "memory list", index: ages, duplicates: (mem.duplicates || []).map((d) => d.id), count: ages.length, target: MEMORY_INDEX_TARGET, entries: mem.entries.length, checkDue: due, stale },
+    (mem.duplicates?.length ? `warning: duplicate ids, each the id of more than one entry: ${mem.duplicates.map((d) => d.id).join(", ")}. memory archive, restore, retire and supersede refuse them until one has a new id.\n` : "") +
     (ages.length ? lines.join("\n") : "(no decisions yet)") + `\n\n  ${ages.length} of a target of ${MEMORY_INDEX_TARGET} index lines, ${mem.entries.length} entries in all` +
       (due || stale ? `\n  ${due} past the check date, ${stale} not opened for ${MEMORY_STALE_DAYS} days. Open each one: ${FACTORY} memory show <id>. Retire the ones that are no longer true.` : ""),
   );
@@ -8962,7 +8965,9 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   }
 
   // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
-  const loginsFreed = refreshLogins(root);
+  const loginsFreed = refreshLogins(root, { check: !peek });
+  // F141: a ticket in review that waited for tickets that are now closed waits for a live proof.
+  releaseReviewWaits(root);
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
@@ -9113,7 +9118,13 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const workLimit = milestonesInWorkLimit(root);
   const notInWork = inWork.length < workLimit ? [] : handout.filter((t) => t.status === "todo" && t.milestone && !t.breaksLive && !inWork.includes(t.milestone.toUpperCase()));
   handout = handout.filter((t) => !notInWork.includes(t));
-  const limitLine = notInWork.length
+  // The limit only orders the work: with no free ticket in the milestones in work, the oldest free
+  // ticket of another milestone comes. next never stops while a free ticket is on the board.
+  const opensNew = !handout.length && notInWork.length > 0 && !asked.some((q) => q.blocksGoal);
+  if (opensNew) handout = [...notInWork].sort((a, b) => (Number(a.milestone.replace(/\D/g, "")) || 0) - (Number(b.milestone.replace(/\D/g, "")) || 0) || a.id.localeCompare(b.id));
+  const limitLine = opensNew
+    ? `No free ticket is left in the milestones in work (${inWork.join(", ")}): ${handout[0].id} opens ${handout[0].milestone}.`
+    : notInWork.length
     ? `${notInWork.map((t) => t.id).join(", ")} ${notInWork.length === 1 ? "waits" : "wait"}: ${inWork.length} milestones are in work (${inWork.join(", ")}), and milestones-in-work in ${PATHS.config} is ${workLimit}. Finish one of them first.`
     : "";
 
@@ -9237,7 +9248,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
         ...(onLogin.length ? { logins: [...loginWaits(onLogin)].map(([login, list]) => ({ login, items: list.map((t) => t.id) })) } : {}),
         ...(reviewHeld.length || cannotNow.length ? { review: [...reviewHeld, ...cannotNow].map((t) => ({ item: t.id, waits: t.reviewWaits, ...(cannotHolds(t) ? { cannot: t.reviewCannot } : {}) })) } : {}),
-        ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
+        ...(notInWork.length && !opensNew ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
@@ -9403,7 +9414,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       ...(firstSlice ? { firstSlice: { milestone: home.id, path: home.path } } : {}),
       ...(over ? { overBudget: over } : {}),
       ...(proving ? { review: { waits: "proof", since: new Date(reviewSince(root, pick)).toISOString() } } : {}),
-      ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
+      ...(notInWork.length && !opensNew ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
       ...(known ? { mode: "known" } : {}),
       ...(ordering ? { ordering } : {}),
       ...(warnings.length ? { warnings } : {}),
@@ -9513,6 +9524,7 @@ function boardStanding(root, tickets) {
 function cmdStatus(root) {
   applyDefaultAfter(root);
   const loginsFreed = refreshLogins(root);
+  releaseReviewWaits(root);
   const decided = decidedList(root);
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);
@@ -10593,6 +10605,8 @@ function questionCards(root, offset = 0) {
   }
   // F142: one card for each expired login with tickets that wait, not one for each ticket.
   cards.push(...loginCards(root, readTickets(root)));
+  // M28: the tickets that wait for the owner's try, as one group card with no question of its own.
+  cards.push(...tryCard(root, readTickets(root)));
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   const byBlocker = new Map();
   for (const c of cards) if (c.blocker) byBlocker.set(blockerKey(c.blocker), [...(byBlocker.get(blockerKey(c.blocker)) || []), c]);
@@ -10755,8 +10769,13 @@ function renderQuestionPage(root, order, plan = null) {
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
+    if (card.tryCard) {
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...card.rows.map((r) => `- ${r.title}${r.how ? `: ${r.how}` : ""}`), "", "Try each one. With no answer, they stay in review and no agent works on them.", "", ...tryOptions().map((o) => `- [ ] ${o}`), "", ":::", "");
+      spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
+      continue;
+    }
     if (card.login) {
-      lines.push(":::question", `${headline(card)}: ${card.question}`, "", `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...(card.noAnswer ? ["The check did not answer in 5 seconds: the login can be expired, or the network is slow.", ""] : []), `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
@@ -10785,7 +10804,7 @@ function staleCards(cards) {
     return !Number.isFinite(t) || t <= limit;
   };
   return cards
-    .filter((c) => !c.login && Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
+    .filter((c) => !c.login && !c.tryCard && Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -10814,7 +10833,7 @@ function pageCards(order, page) {
 function noChoiceCards(cards) {
   const choices = '--option "<label> - <what it means and what it costs>" --option "<label> - <what it means and what it costs>"';
   return cards
-    .filter((c) => !c.login && cardKind(c) === "old")
+    .filter((c) => !c.login && !c.tryCard && cardKind(c) === "old")
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -11283,7 +11302,7 @@ function applyQuestionReview(root, review, { record = null } = {}) {
       continue;
     }
     const card = hits[0];
-    if (card.login) {
+    if (card.login || card.tryCard) {
       loginAnswers.push({ card, a });
       continue;
     }
@@ -11399,9 +11418,9 @@ function applyQuestionReview(root, review, { record = null } = {}) {
   });
   // F142: a login card: check the login again, or park its tickets.
   for (const { card, a } of loginAnswers) {
-    const r = applyLoginAnswer(root, card, a, stamp);
+    const r = card.tryCard ? applyTryAnswer(root, card, a) : applyLoginAnswer(root, card, a, stamp);
     if (r) applied.push({ n: a.n, ticket: null, question: card.question, ...r });
-    else skipped.push({ n: a.n, header: a.header, item: card.item, why: `a login card takes one of its 2 buttons: "${RENEWED}" or "Not yet"` });
+    else skipped.push({ n: a.n, header: a.header, item: card.item, why: card.tryCard ? `the try card takes one of its buttons: "${TRY_WORKS}", "${TRY_ONE_BY_ONE}" or "Not yet"` : `a login card takes one of its 2 buttons: "${RENEWED}" or "Not yet"` });
   }
   const page = writeQuestionPage(root);
   // F128: the cards that were not on the page of this review wait on the next page.
@@ -12319,17 +12338,19 @@ function whereStanding(root, tickets) {
   const briefNoTicket = lines ? lines.filter((l) => !l.tickets).map((l) => l.id) : [];
   const noTicket = briefNoTicket.length;
   const proofWaits = proofWaitsStanding(root, tickets);
+  const yourTry = tryStanding(root, tickets);
   const names = open.slice(0, 3).map((t) => t.title || t.id).join("; ");
   const left = finished
     ? "Nothing is left."
     : [
         open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "",
         theirs.length ? forYou : "",
+        yourTry.count ? `${plural(yourTry.count, "ticket")} ${yourTry.count === 1 ? "waits" : "wait"} for your try.` : "",
         proofWaits.count ? `${plural(proofWaits.count, "ticket")} ${proofWaits.count === 1 ? "waits" : "wait"} for a live proof by an agent, the oldest for ${plural(proofWaits.oldestDays, "day")}.` : "",
         noTicket ? `${briefNoTicket.join(", ")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
       ].filter(Boolean).join(" ") || `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
   const expired = accessList(root).filter((l) => l.state === "expired").map((l) => l.name);
-  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length, proofWaits, briefNoTicket };
+  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length, proofWaits, yourTry, briefNoTicket };
 }
 
 function whereLines(where) {
@@ -12773,6 +12794,21 @@ function setReviewWaits(root, ticket, kind, why) {
   setField(root, ticket, "review-why", why ? redact(root, why) : "");
   if (!ticket.reviewSince) setField(root, ticket, "review-since", new Date(since).toISOString());
   if (ticket.reviewCannot) setField(root, ticket, "review-cannot", "");
+  // The count of reasons in a row ends when the ticket waits for something else.
+  if (kind !== "proof" && ticket.reviewCannots) setField(root, ticket, "review-cannots", "");
+}
+
+/** A ticket in review that waits for other tickets waits for a live proof again when each of them
+ *  is done or cancelled. next and status run it. */
+function releaseReviewWaits(root) {
+  const tickets = readTickets(root);
+  const closed = (id) => tickets.some((t) => t.id.toUpperCase() === id && ["done", "cancelled"].includes(t.status)) || !tickets.some((t) => t.id.toUpperCase() === id);
+  const free = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "ticket" && namedTickets(t.reviewWhy).every(closed));
+  if (!free.length) return [];
+  return withBoardLock(root, () => {
+    for (const t of free) setField(root, t, "review-waits", "proof");
+    return free.map((t) => t.id);
+  });
 }
 
 /** The kind and reason that a move to in-review records: --waits and --why, or proof. */
@@ -12782,33 +12818,57 @@ function reviewAtMove(flags) {
   return { kind, why: flags?.why ? oneLine(String(flags.why), "--why").replace(/\s+/g, " ").trim() : "" };
 }
 
-/** factory ticket review <id> proof|user|ticket ["<why or which ticket>"] [--cannot "<why>"] */
+const words5 = (text) => String(text || "").split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length >= 5;
+// A third "cannot prove it now" in a row is refused: the agent proves it, or hands it to the owner.
+const CANNOT_MAX = 2;
+
+/** The ids that a ticket in review waits for: open tickets other than itself, named in the reason. */
+const namedTickets = (why) => [...new Set((String(why || "").match(/\b[FBC]\d{3,}\b/gi) || []).map((x) => x.toUpperCase()))];
+
+/** Refuse a review kind with no real reason: a ticket names an open ticket, a try by the owner says
+ *  what only the owner can try, in 5 words or more. */
+function checkReview(tickets, ticket, kind, why) {
+  if (kind === "ticket") {
+    const named = namedTickets(why);
+    const open = (n) => tickets.some((t) => t.id.toUpperCase() === n && !["done", "cancelled"].includes(t.status));
+    if (!named.length || !named.every((n) => n !== ticket.id.toUpperCase() && open(n))) {
+      fail("bad-args", `name the open ticket that ${ticket.id} waits for (not done, not cancelled, not itself): --why "<id of the other ticket>"`);
+    }
+  }
+  if (kind === "user" && !words5(why)) {
+    fail("bad-args", `say what only the owner can try, and why an agent cannot, in 5 words or more: ${FACTORY} ticket review ${ticket.id} user --why "<what only you can try, and why I cannot>"`);
+  }
+}
+
+/** factory ticket review <id> proof|user|ticket [--why "<why, or which ticket>"] [--cannot "<why>"] */
 function cmdTicketReview(root, positional, flags) {
   const [id, given, ...rest] = positional;
-  const usage = `${FACTORY} ticket review <id> proof|user|ticket ["<why, or which ticket>"]   # or proof --cannot "<why, and what is needed>"`;
+  const usage = `${FACTORY} ticket review <id> proof|user|ticket [--why "<why, or which ticket>"]   # or proof --cannot "<why, and what is needed>"`;
   const kind = String(given || "").toLowerCase();
   if (!id || !REVIEW_KINDS.includes(kind)) fail("bad-args", usage, { command: "factory help ticket" });
-  const why = oneLine(rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
+  const why = oneLine(flags.why !== undefined ? String(flags.why) : rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
   const cannot = flags.cannot === undefined ? null : oneLine(String(flags.cannot), "--cannot").replace(/\s+/g, " ").trim();
   if (cannot !== null && kind !== "proof") fail("bad-args", "--cannot goes with proof: it records why an agent cannot prove the ticket now");
-  if (cannot === "") fail("bad-args", `say why you cannot prove it now, and what is needed: ${usage}`);
-  // A login that expired is no reason in words: the ticket waits on the login, and one card asks for it.
-  const login = cannot ? accessLogins(root).find((l) => new RegExp(`(^|[^\\w])${l.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`, "i").test(cannot)) : null;
+  if (cannot !== null && !words5(cannot)) fail("bad-args", `say why you cannot prove it now, and what is needed, in 5 words or more: ${usage}`);
+  // A login that expired is no reason in words: the ticket waits on the login, and one card asks for
+  // it. Only a login of the access list, named as a whole word, that has a check command.
+  const login = cannot ? accessLogins(root).find((l) => l.check && new RegExp(`(^|[^\\w])${l.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`, "i").test(cannot)) : null;
   if (login) fail("use-login", `the reason names the login ${login.name}. A ticket that needs a login waits on it, and one card asks the user: ${FACTORY} ticket wait ${id} --login "${login.name}"`, { command: `${FACTORY} ticket wait ${id} --login "${login.name}"` });
   withBoardLock(root, () => {
     const tickets = readTickets(root);
     const ticket = tickets.find((t) => t.id.toUpperCase() === String(id).toUpperCase());
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: only open work waits in review`);
-    if (kind === "ticket") {
-      const named = (why.match(/\b[FBC]\d{3,}\b/gi) || []).map((x) => x.toUpperCase());
-      if (!named.length || !named.every((n) => tickets.some((t) => t.id.toUpperCase() === n) && n !== ticket.id.toUpperCase())) {
-        fail("bad-args", `name the ticket that ${ticket.id} waits for: ${FACTORY} ticket review ${ticket.id} ticket "<id of the other ticket>"`);
-      }
+    checkReview(tickets, ticket, kind, why);
+    if (cannot && ticket.reviewCannots >= CANNOT_MAX) {
+      fail("cannot-again", `${ticket.id} has ${ticket.reviewCannots} reasons in a row why it cannot be proved now. Prove it, or hand it to the owner: ${FACTORY} ticket review ${ticket.id} user --why "<what only you can try, and why I cannot>"`);
     }
     guardHeld(root, ticket, flags);
     setReviewWaits(root, ticket, kind, why);
-    if (cannot) setField(root, ticket, "review-cannot", `${new Date(attentionNow()).toISOString()} ${redact(root, cannot)}`);
+    if (cannot) {
+      setField(root, ticket, "review-cannot", `${new Date(attentionNow()).toISOString()} ${redact(root, cannot)}`);
+      setField(root, ticket, "review-cannots", String(ticket.reviewCannots + 1));
+    }
     const words = {
       proof: cannot
         ? `${ticket.id} waits for a live proof, and you cannot prove it now: ${cannot}. next gives it again after 24 hours.`
@@ -12825,6 +12885,58 @@ function proofWaitsStanding(root, tickets) {
   const proof = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "proof");
   const oldest = proof.length ? Math.min(...proof.map((t) => reviewSince(root, t))) : null;
   return { count: proof.length, oldestDays: oldest === null ? null : Math.max(0, Math.floor((attentionNow() - oldest) / 86_400_000)) };
+}
+
+/** The tickets in review that wait for the owner's try: their count and the age of the oldest. */
+function tryStanding(root, tickets) {
+  const mine = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "user");
+  const oldest = mine.length ? Math.min(...mine.map((t) => reviewSince(root, t))) : null;
+  return { count: mine.length, oldestDays: oldest === null ? null : Math.max(0, Math.floor((attentionNow() - oldest) / 86_400_000)) };
+}
+
+// The tickets that wait for the owner's try are one group card on the question page, with no
+// question of their own.
+const TRY_WORKS = "It works - close them";
+const TRY_ONE_BY_ONE = "I answer one by one below";
+
+function tryCard(root, tickets) {
+  const mine = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "user" && !t.parked);
+  if (!mine.length) return [];
+  const rows = mine.map((t) => {
+    const how = partText(parseFrontmatter(ticketText(root, t)).body, "How to try it") || "";
+    return { id: t.id, title: t.title || t.id, how: how.split("\n").filter(Boolean).slice(0, 3).join(" ") };
+  });
+  const asked = new Date(Math.min(...mine.map((t) => reviewSince(root, t)))).toISOString();
+  return [{ tryCard: true, item: "T-try", ticket: null, header: "Ready for you to try", question: String(mine.length), tickets: mine.map((t) => t.id), rows, asked, session: null, needs: "look" }];
+}
+
+const tryOptions = () => [TRY_WORKS, TRY_ONE_BY_ONE, `${NOT_YET} - they stay in review`];
+
+/** The answer to the try card: close each ticket that can close, or leave them. */
+function applyTryAnswer(root, card, a) {
+  const said = String((Array.isArray(a.parts) && a.parts[0]) || a.raw || "").trim();
+  if (said.startsWith(TRY_WORKS)) {
+    const closed = [];
+    const stay = [];
+    withBoardLock(root, () => {
+      for (const id of card.tickets) {
+        const t = findTicket(root, id);
+        if (!t || t.status !== "in-review") continue;
+        // A ticket that the owner check or a proof request holds stays: the move would refuse it.
+        const held = (isNewItem(root, t) && process.env.FACTORY_TICKET_CHECK !== "off" && unclearParts(root, t).length) || proofMissing(root, t);
+        if (held) {
+          stay.push(id);
+          continue;
+        }
+        moveTicket(root, t, "done", "", null);
+        recordAnswerChange(root, { item: id, question: card.header, answer: "the owner tried it: it works, and the ticket is done", session: "" });
+        closed.push(id);
+      }
+    });
+    return { item: card.item, header: card.header, answer: `it works: ${closed.join(", ") || "none"} closed${stay.length ? `; ${stay.join(", ")} stay in review, the ticket check holds them` : ""}`, effect: "try" };
+  }
+  if (said.startsWith(TRY_ONE_BY_ONE) || said.startsWith(NOT_YET)) return { item: card.item, header: card.header, answer: said.startsWith(NOT_YET) ? "not yet: they stay in review" : "one by one: the notes go to the tickets and to changes", effect: "try" };
+  return null;
 }
 
 /** The hint of next for a proof ticket. */
@@ -12856,18 +12968,25 @@ const LOGIN_RECHECK_MS = 30 * 60_000;
 const RENEWED = "I renewed it - check again";
 
 /** Run the check command of one login: ok, expired or unknown. No output is kept or printed. */
+// A check that next, status or ticket wait runs answers within this time, or counts as unknown.
+const LOGIN_CHECK_MS = 5_000;
+
+/** Run the check command of one login: { state: ok|expired|unknown, note? }. note is "timeout"
+ *  or "missing" (the command does not exist). No output is kept or printed. */
 function runLoginCheck(root, login) {
-  if (!login.check) return "unknown";
-  const r = spawnSync(login.check, { cwd: root, shell: true, stdio: "ignore", timeout: ACCESS_LIMIT_MS, killSignal: "SIGKILL" });
-  const known = r.status !== null && !r.error && r.status !== 126 && r.status !== 127;
-  return !known ? "unknown" : r.status === 0 ? "ok" : "expired";
+  if (!login.check) return { state: "unknown" };
+  const r = spawnSync(login.check, { cwd: root, shell: true, stdio: "ignore", timeout: LOGIN_CHECK_MS, killSignal: "SIGKILL" });
+  if (r.error?.code === "ETIMEDOUT" || (r.status === null && r.signal)) return { state: "unknown", note: "timeout" };
+  if (r.error || r.status === 126 || r.status === 127) return { state: "unknown", note: "missing" };
+  return { state: r.status === 0 ? "ok" : "expired" };
 }
 
 /** Run the checks of the named logins and keep the states. */
 function checkLogins(root, names) {
   const state = readAccessState(root);
   const checked = new Date().toISOString();
-  for (const login of accessLogins(root).filter((l) => names.includes(l.name))) state[login.name] = { state: runLoginCheck(root, login), checked };
+  // Each result is saved, also unknown after a time limit: the same check runs once in 30 minutes.
+  for (const login of accessLogins(root).filter((l) => names.includes(l.name))) state[login.name] = { ...runLoginCheck(root, login), checked };
   const file = path.join(root, HOME, ...ACCESS_STATE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
@@ -12882,12 +13001,13 @@ function loginWaits(tickets) {
 }
 
 /** Check each login that tickets wait on when its last result is older than 30 minutes, and free
- *  the tickets of each login that works. Returns [{ item, login }]. */
-function refreshLogins(root) {
+ *  the tickets of each login that works. With check false (next --peek, which the stop hook runs)
+ *  no check runs: the saved result decides. Returns [{ item, login }]. */
+function refreshLogins(root, { check = true } = {}) {
   const waits = loginWaits(readTickets(root));
   if (!waits.size) return [];
   const before = readAccessState(root);
-  const due = [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS));
+  const due = check ? [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS)) : [];
   const state = due.length ? checkLogins(root, due) : before;
   const free = [...waits.entries()].filter(([name]) => state[name]?.state === "ok");
   if (!free.length) return [];
@@ -12912,7 +13032,11 @@ function waitOnLogin(root, id, given) {
   const login = logins.find((l) => l.name.toLowerCase() === name.toLowerCase());
   if (!login) fail("unknown-login", `${JSON.stringify(name)} is not a login of "## Access" in ${PROJECT_RULES}. The logins: ${logins.length ? logins.map((l) => l.name).join(", ") : "none"}.`);
   if (!login.check) fail("login-no-check", `the login ${login.name} has no check command, so nothing can see when it works again. Add one to its line in "## Access" of ${PROJECT_RULES}: check: \`<a command that exits 0 while the login works>\``);
-  const state = checkLogins(root, [login.name])[login.name].state;
+  // A result younger than 30 minutes stands: the same check runs once in 30 minutes.
+  const saved = readAccessState(root)[login.name];
+  const result = Date.now() - Date.parse(saved?.checked || "") < LOGIN_RECHECK_MS ? saved : checkLogins(root, [login.name])[login.name];
+  const state = result.state;
+  if (result.note === "missing") fail("login-check-missing", `the check command of ${login.name} does not exist on this machine (${login.check}). Correct the check: part of its line in "## Access" of ${PROJECT_RULES}.`);
   if (state === "ok") fail("login-works", `the check of ${login.name} passes now: the login works. Continue the work of ${id}.`);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
@@ -12934,7 +13058,7 @@ function loginCards(root, tickets) {
   const state = readAccessState(root);
   const logins = accessLogins(root);
   return [...loginWaits(tickets).entries()]
-    .filter(([name]) => state[name]?.state === "expired")
+    .filter(([name]) => state[name]?.state === "expired" || state[name]?.note === "timeout")
     .map(([name, waiting]) => {
       const line = (rulesSection(readRules(root), "Access") || []).find((l) => l.startsWith(`- ${name}:`)) || "";
       const renew = (line.match(/renews? by ([^,]+?)(?:,\s*check:|$)/i) || [])[1]?.trim() || logins.find((l) => l.name === name)?.check || "";
@@ -12943,11 +13067,12 @@ function loginCards(root, tickets) {
         login: name,
         item: `L-${name}`,
         ticket: null,
-        header: noColon(`${name} login expired`),
+        header: noColon(state[name]?.note === "timeout" ? `${name} login: the check did not answer` : `${name} login expired`),
         question: `${plural(waiting.length, "ticket")} wait`,
         titles: waiting.map((t) => t.title || t.id),
         tickets: waiting.map((t) => t.id),
         renew,
+        ...(state[name]?.note === "timeout" ? { noAnswer: true } : {}),
         asked,
         session: null,
         needs: "access",
@@ -12989,9 +13114,12 @@ function milestonesInWorkLimit(root) {
   return Number.isInteger(n) && n > 0 ? n : MILESTONES_IN_WORK;
 }
 
-/** The ids of the milestones in work: a ticket in progress or in review, or a done ticket and
- *  open work. Oldest first, by number. */
+/** The ids of the milestones in work: a milestone with a ticket that an agent can work on now - in
+ *  progress, or in review for a live proof with no recorded reason - and no hold on it: not
+ *  parked, not in Later, not waiting on the user or on a login. Oldest first, by number. */
 function milestonesInWork(tickets) {
+  const free = (t) => !t.parked && !t.later && !t.waitingOn && !t.login;
+  const agentWork = (t) => free(t) && (t.status === "in-progress" || (t.status === "in-review" && (!t.reviewWaits || t.reviewWaits === "proof") && !cannotHolds(t)));
   const by = new Map();
   for (const t of tickets) {
     if (!t.milestone) continue;
@@ -12999,15 +13127,16 @@ function milestonesInWork(tickets) {
     by.set(key, [...(by.get(key) || []), t]);
   }
   return [...by.entries()]
-    .filter(([, own]) => own.some((t) => t.status === "in-progress" || t.status === "in-review") || (own.some((t) => t.status === "done") && own.some((t) => OPEN_STATUSES.includes(t.status))))
+    .filter(([, own]) => own.some(agentWork))
     .map(([id]) => id)
     .sort((a, b) => (Number(a.replace(/\D/g, "")) || 0) - (Number(b.replace(/\D/g, "")) || 0) || a.localeCompare(b));
 }
 
 // A line of the brief that fits each ticket says nothing of what must work. The rule, with no
-// model: a line that names all the work (every, each, all, any + ticket, task, item, issue or
-// work), everything, or the backlog or the board as a whole.
-const CATCH_ALL = /\b(?:every|each|all|any)\s+(?:of\s+the\s+)?(?:open\s+|other\s+|remaining\s+)?(?:tickets?|tasks?|items?|issues?|work)\b|\beverything\b|\b(?:the\s+)?(?:whole\s+|entire\s+)?(?:backlog|board)\b/i;
+// model: a line about the work items of the project itself - every, each, all, any, finish or
+// close, then within 3 words ticket, tickets, backlog, open work or the board. A product sentence
+// such as "A user sees each item of the cart" gets no warning.
+const CATCH_ALL = /\b(?:every|each|all|any|finish|close)\b(?:\W+\w+){0,3}?\W+(?:tickets?|backlog|open\s+work|the\s+board)\b/i;
 
 function catchAllWarnings(lines) {
   return lines.filter((l) => CATCH_ALL.test(l.text)).map((l) => `${l.id} fits each ticket: "${l.text}". A line of the brief says what must work for the user. Write it that way, or remove it.`);
@@ -13027,19 +13156,26 @@ function cmdReviewList(root) {
     const st = JSON.parse(fs.readFileSync(path.join(root, HOME, "state", "review.json"), "utf8"));
     if (Number.isInteger(Number(st.pid)) && pidAlive(Number(st.pid)) && Array.isArray(st.pages)) live = { url: st.url || null, pages: st.pages.map((p) => projectRel(root, path.resolve(root, p))) };
   } catch {}
-  const plans = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+  const all = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
     .filter((f) => /\.(?:md|markdown)$/i.test(f) && `${PATHS.plans}${f}` !== QUESTION_PAGE)
     .flatMap((f) => {
       const rel = `${PATHS.plans}${f}`;
       const full = path.join(root, rel);
       const changed = fs.statSync(full).mtimeMs;
       const reviewing = Boolean(live?.pages.includes(rel));
-      const answered = fs.existsSync(reviewFileFor(full)) && fs.statSync(reviewFileFor(full)).mtimeMs >= changed;
-      if (!reviewing && Date.now() - changed > PLAN_RECENT_MS) return [];
-      const title = fs.readFileSync(full, "utf8").match(/^#\s+(.+)$/m)?.[1]?.trim() || f.replace(/\.(?:md|markdown)$/i, "");
-      return [{ title, path: rel, changed: new Date(changed).toISOString(), review: reviewing ? live.url : null, answered }];
+      const answered = fs.existsSync(reviewFileFor(full));
+      const text = fs.readFileSync(full, "utf8");
+      // A plan with questions and no answer file waits for the user, at any age.
+      const waits = !answered && countQuestionBlocks(text) > 0;
+      const recent = Date.now() - changed <= PLAN_RECENT_MS;
+      if (!reviewing && !waits && !recent) return [];
+      const title = text.match(/^#\s+(.+)$/m)?.[1]?.trim() || f.replace(/\.(?:md|markdown)$/i, "");
+      return [{ title, path: rel, changed: new Date(changed).toISOString(), review: reviewing ? live.url : null, answered, waits, recent }];
     })
     .sort((a, b) => Number(Boolean(b.review)) - Number(Boolean(a.review)) || b.changed.localeCompare(a.changed));
+  // At most 10 old plans that wait; each plan of the last 24 hours and the one on the page now stay.
+  let old = 0;
+  const plans = all.filter((p) => p.review || p.recent || old++ < 10);
   const where = whereStanding(root, readTickets(root));
   const lines = whereLines(where);
   out(
@@ -13058,11 +13194,52 @@ function cmdReviewList(root) {
 // is deleted. `memory find` and `start` read both shelves.
 const ARCHIVE_TYPES = ["record", "run-result"];
 const NEVER_AUTO_TYPES = ["rule", "preference", "correction", "pointer"];
-// Words that keep an entry in the index: a line about money, security or credentials, or the
-// user's own words, goes to the user, never to the archive by a command.
-const KEEP_WORDS = /\b(?:money|spend\w*|budgets?|usd|cost limits?|security|secrets?|credentials?|keys?|tokens?|passwords?|production|delet\w*)\b|\bthe user\b/i;
-// A title that starts with a ticket or milestone id is the record of that work.
+// The second guard: words that keep an entry in the index whatever else it is. A line about money,
+// security, credentials, a limit, a deploy or the user's own words goes to the user, never to the
+// archive by a command.
+const KEEP_WORDS = /\b(?:money|spend\w*|budgets?|usd|cost limits?|security|secrets?|credentials?|keys?|tokens?|passwords?|production|delet\w*|wallets?|limits?|lock(?:s|ed|ing)?|risk\w*|sign(?:s|ed|ing|ature)?|network\w*|deploy\w*|block\w*|verif\w*|permission\w*|roles?|access\w*)\b|\bthe user\b/i;
+// A title that starts with a ticket or milestone id can hold a live decision of that work: an
+// agent reads each one. --auto never moves it.
 const RECORD_TITLE = /^(?:[FBC]\d{3,}|M\d+)\b/;
+// A result of a benchmark or test run: a run id with a result word, and no sentence of a rule.
+const RUN_ID = /\b(?:run[\s#-]*\d+|(?:bench(?:mark)?|eval|test)\s+run)\b/i;
+const RESULT_WORD = /\b(?:scored?|scores|passed|failed|minutes?|usd)\b/i;
+const RULE_WORDS = /\b(?:must|never|always|rule|limit)\b/i;
+
+/** Duplicate ids of the memory: the same id twice in memory.md, in 2 files, or in a file and in
+ *  memory.md with another title. Each has its sources. Nothing of either is read over the other. */
+function memoryMerge(fromMd, dirEntries) {
+  const duplicates = new Map();
+  const add = (id, source) => duplicates.set(id, [...new Set([...(duplicates.get(id) || []), source])]);
+  const here = [...fromMd];
+  const mdCount = new Map();
+  for (const e of fromMd) mdCount.set(e.id, (mdCount.get(e.id) || 0) + 1);
+  for (const [id, n] of mdCount) if (n > 1) add(id, `${PATHS.memory} (${n} entries)`);
+  const byId = new Map();
+  for (const e of dirEntries) byId.set(e.id, [...(byId.get(e.id) || []), e]);
+  for (const [id, files] of byId) {
+    const md = fromMd.filter((e) => e.id === id);
+    const sameTitle = files.length === 1 && md.length === 1 && files[0].title === md[0].title;
+    if (files.length === 1 && (md.length === 0 || sameTitle)) {
+      const e = files[0];
+      const at = here.findIndex((x) => x.id === id);
+      // A per-decision file wins for its id unless the memory.md copy carries a dead marker.
+      if (at < 0) here.push(e);
+      else if (!memoryDead(here[at]) || memoryDead(e)) here[at] = e;
+      continue;
+    }
+    for (const f of files) add(id, `${PATHS.memoryDir}${f.file}`);
+    if (md.length) add(id, PATHS.memory);
+    if (!md.length) here.push(files[0]);
+  }
+  return { here, duplicates: [...duplicates].map(([id, sources]) => ({ id, sources })) };
+}
+
+/** A write command refuses an id that 2 entries share, and names both places. */
+function refuseDuplicate(mem, id) {
+  const d = (mem.duplicates || []).find((x) => x.id === String(id || "").toUpperCase());
+  if (d) fail("duplicate-id", `${d.id} is the id of more than one entry: ${d.sources.join(" and ")}. Nothing changed. Give one of them a new id by hand first: a free id is ${memoryNextId(mem.entries)}.`);
+}
 
 /** The line at the end of the index that names the archive, or nothing. */
 function archiveIndexLine(entries) {
@@ -13080,20 +13257,32 @@ function unshelve(e) {
   delete e.archived;
 }
 
-/** Why `memory archive --auto` keeps an entry in the index, or "" when it moves. */
-function autoKeep(e) {
-  if (memoryDead(e) || e.archived) return "not in the index";
-  if (NEVER_AUTO_TYPES.includes(e.type)) return `a ${e.type}`;
-  if (KEEP_WORDS.test(`${e.title}\n${e.text}`)) return "it names money, security, credentials, production, a deletion or the user";
-  if (!ARCHIVE_TYPES.includes(e.type) && !RECORD_TITLE.test(e.title)) return "not a record of a ticket or of a run";
-  return "";
+/** What `memory archive --auto` does with each live entry of the index: move (with the reason),
+ *  read (a title with a ticket or milestone id: an agent decides), duplicate (an id of 2 entries),
+ *  or keep. */
+function autoPlan(mem) {
+  const dupIds = new Set((mem.duplicates || []).map((d) => d.id));
+  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived);
+  const body = (e) => `${e.title}\n${e.text.split("\n").filter((l) => !/^(Type|Check again on): /.test(l)).join("\n")}`.trim();
+  const plan = { move: [], read: [], duplicate: [], keep: [] };
+  for (const e of live) {
+    if (dupIds.has(e.id)) plan.duplicate.push(e);
+    else if (NEVER_AUTO_TYPES.includes(e.type) || KEEP_WORDS.test(`${e.title}\n${e.text}`)) plan.keep.push(e);
+    else if (ARCHIVE_TYPES.includes(e.type)) plan.move.push({ e, why: `a ${e.type}` });
+    else if (live.some((o) => o.id < e.id && body(o) === body(e))) plan.move.push({ e, why: `the same as ${live.find((o) => o.id < e.id && body(o) === body(e)).id}` });
+    else if (RUN_ID.test(e.title) && RESULT_WORD.test(`${e.title}\n${e.text}`) && !e.text.split(/(?<=[.!?])\s+|\n/).some((s) => RULE_WORDS.test(s)) && !RULE_WORDS.test(e.title)) plan.move.push({ e, why: "the result of a run" });
+    else if (RECORD_TITLE.test(e.title)) plan.read.push(e);
+    else plan.keep.push(e);
+  }
+  return plan;
 }
 
 /** The entries that `memory archive --auto` moves. */
-const autoMoves = (entries) => entries.filter((e) => !autoKeep(e));
+const autoMoves = (mem) => autoPlan(mem).move.map((m) => m.e);
 
 function readMemoryEntry(root, id) {
   const mem = memoryRequireNew(root);
+  refuseDuplicate(mem, id);
   const e = mem.entries.find((x) => x.id === String(id || "").toUpperCase());
   if (!e) fail("no-such-entry", `no memory entry ${id || "(none given)"}`, { command: "factory memory list" });
   return { mem, e };
@@ -13134,28 +13323,47 @@ function cmdMemoryRestore(root, positional) {
 function memoryArchiveAuto(root, dry) {
   withBoardLock(root, () => {
     const mem = memoryRequireNew(root);
-    const moves = autoMoves(mem.entries);
-    const kept = mem.entries.filter((e) => !memoryDead(e) && !e.archived && autoKeep(e));
+    const plan = autoPlan(mem);
     let list = null;
-    if (!dry && moves.length) {
-      for (const e of moves) {
-        shelve(e, "a record, moved by memory archive --auto");
+    if (!dry) {
+      for (const { e, why } of plan.move) {
+        shelve(e, `${why}, moved by memory archive --auto`);
         memoryWriteEntryFile(root, e);
       }
-      memoryWrite(root, mem.entries, mem.tail, mem.keep);
-      list = `${PATHS.artifacts}memory-archive-${today()}.md`;
-      const file = path.join(root, list);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      const head = fs.existsSync(file) ? "" : `# Memory moved to the archive on ${today()}\n\nEach line names the command that undoes the move.\n\n`;
-      fs.appendFileSync(file, head + moves.map((e) => `- ${e.id} ${e.title} - undo: ${FACTORY} memory restore ${e.id}`).join("\n") + "\n");
+      if (plan.move.length) memoryWrite(root, mem.entries, mem.tail, mem.keep);
+      if (plan.move.length || plan.read.length || plan.duplicate.length) {
+        list = `${PATHS.artifacts}memory-archive-${today()}.md`;
+        const file = path.join(root, list);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        const lines = [
+          `## memory archive --auto, ${new Date().toISOString()}`,
+          "",
+          "Moved to the archive. Each line names the command that undoes the move.",
+          "",
+          ...(plan.move.length ? plan.move.map(({ e, why }) => `- ${e.id} ${e.title} (${why}) - undo: ./factory memory restore ${e.id}`) : ["- none"]),
+          "",
+          "An agent must read each of these: the title names a ticket or a milestone, and the entry can hold a live decision. Move it, or keep it.",
+          "",
+          ...(plan.read.length ? plan.read.map((e) => `- ${e.id} ${e.title} - move: ./factory memory archive ${e.id} "<why>", or keep it`) : ["- none"]),
+          "",
+          "Duplicate ids: two entries have one id. Give one of them a new id by hand. No command changes them before that.",
+          "",
+          ...(plan.duplicate.length ? [...new Set(plan.duplicate.map((e) => e.id))].map((id) => `- ${id}: ${mem.duplicates.find((d) => d.id === id).sources.join(" and ")}`) : ["- none"]),
+          "",
+        ];
+        fs.appendFileSync(file, (fs.existsSync(file) ? "\n" : `# Memory sorted on ${today()}\n\n`) + lines.join("\n"));
+      }
     }
     const index = memoryIndexLines(mem.entries).length;
+    const dupIds = [...new Set(plan.duplicate.map((e) => e.id))];
     out(
-      { status: "ok", command: "memory archive --auto", dryRun: dry, moved: moves.map((e) => ({ id: e.id, title: e.title })), kept: kept.length, index, ...(list ? { list } : {}) },
-      `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(moves.length, "entry", "entries")} to the archive: ${moves.length ? moves.map((e) => e.id).join(", ") : "none"}` +
-        `\n  ${plural(kept.length, "entry", "entries")} ${kept.length === 1 ? "stays" : "stay"} in the index: rules, preferences, corrections, pointers, live decisions, and each line about money, security, credentials or the user` +
-        (list ? `\n  the list with the undo command for each move: ${list}` : "") +
-        `\n  index: ${plural(index, "line")}` + (dry && moves.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
+      { status: "ok", command: "memory archive --auto", dryRun: dry, moved: plan.move.map(({ e, why }) => ({ id: e.id, title: e.title, why })), toRead: plan.read.map((e) => ({ id: e.id, title: e.title })), duplicates: dupIds, kept: plan.keep.length, index, ...(list ? { list } : {}) },
+      `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(plan.move.length, "entry", "entries")} to the archive: ${plan.move.length ? plan.move.map(({ e }) => e.id).join(", ") : "none"}` +
+        `\n  ${plural(plan.read.length, "entry", "entries")} with a ticket or milestone id in the title: an agent must read each one, and move it with ${FACTORY} memory archive <id> "<why>", or keep it` +
+        (dupIds.length ? `\n  duplicate ids, not changed: ${dupIds.join(", ")}` : "") +
+        `\n  ${plural(plan.keep.length, "entry", "entries")} ${plan.keep.length === 1 ? "stays" : "stay"} in the index: rules, preferences, corrections, pointers, live decisions, and each line about money, security, credentials, a limit, a deploy or the user` +
+        (list ? `\n  the list, with the undo command for each move and the entries to read: ${list}` : "") +
+        `\n  index: ${plural(index, "line")}` + (dry && plan.move.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
     );
   });
 }
@@ -13229,7 +13437,7 @@ function memorySortNote(root) {
   let n = 0;
   try {
     const mem = memoryRead(root);
-    if (mem.shape === "new") n = autoMoves(mem.entries).length;
+    if (mem.shape === "new") n = autoMoves(mem).length;
   } catch {
     return "";
   }
@@ -15552,16 +15760,16 @@ HELP.questions.detail += " questions --open ends the same way as review: the las
 // M28: a ticket in review is work, a login is one card, milestones in work, two memory shelves.
 HELP.ticket.usage += '\nfactory ticket review <id> proof|user|ticket ["<why, or which ticket>"] [--cannot "<why, and what is needed>"]\nfactory ticket move <id> in-review [--waits proof|user|ticket] [--why "<why, or which ticket>"]\nfactory ticket wait <id> --login "<name in ## Access>"\nfactory ticket new "<title>" --type bug --breaks-live';
 HELP.ticket.detail +=
-  " F141: a ticket in review says what it waits for in review-waits: proof (a live proof that an agent can run), user (a try by the user) or ticket (another ticket, named in the reason). The move to in-review records proof when --waits is not given. A proof ticket is free work: next gives it before new work, the oldest first, with the order to prove each Done when line on the environment that it names and then move it to done; the stop check therefore does not let the session stop while one is open. --cannot records why an agent cannot prove it now; next gives it again after 24 hours. A reason that names a login of the access list is refused: wait on the login. user and ticket hold no stop. next gives one push that lists the tickets in review with no review-waits. F142: wait --login makes a ticket wait on a login of \"## Access\" that has a check command, with no question of its own; the check runs first, and a login that works is refused. The question page has one card for each expired login with waiting tickets: \"I renewed it - check again\" runs the check and frees the tickets when it passes, Not yet parks them. next, status and the stop check run the check of such a login when its last result is older than 30 minutes, and free the tickets of a login that works. wait <id> --clear ends a login wait. F143: in a project with .factory/brief.md, new needs --serves <lines>, or --serves outside --why \"<reason>\". --breaks-live (bugs only) marks a bug that breaks live use: it is free of the limit of milestones in work, and next gives it first.";
+  " F141: a ticket in review says what it waits for in review-waits: proof (a live proof that an agent can run), user (a try by the user) or ticket (another ticket, named in the reason). The move to in-review records proof when --waits is not given. A proof ticket is free work: next gives it before new work, the oldest first, with the order to prove each Done when line on the environment that it names and then move it to done; the stop check therefore does not let the session stop while one is open. --cannot records why an agent cannot prove it now, in 5 words or more; next gives it again after 24 hours, and a third --cannot in a row is refused: prove it, or hand it to the owner with review <id> user --why. user needs --why in 5 words or more; ticket needs the id of an open ticket, and it turns back to proof when that ticket is done or cancelled. The question page shows the tickets for the owner's try as one group card, and status --json has where.yourTry: { count, oldestDays }. A reason that names a login of the access list is refused: wait on the login. user and ticket hold no stop. next gives one push that lists the tickets in review with no review-waits. F142: wait --login makes a ticket wait on a login of \"## Access\" that has a check command, with no question of its own; the check runs first, and a login that works is refused. The question page has one card for each expired login with waiting tickets: \"I renewed it - check again\" runs the check and frees the tickets when it passes, Not yet parks them. next, status and the stop check run the check of such a login when its last result is older than 30 minutes, and free the tickets of a login that works. wait <id> --clear ends a login wait. F143: in a project with .factory/brief.md, new needs --serves <lines>, or --serves outside --why \"<reason>\". --breaks-live (bugs only) marks a bug that breaks live use: it is free of the limit of milestones in work, and next gives it first.";
 HELP.next.detail +=
   " F143: at most milestones-in-work (in .factory/config, 3 by default) milestones are in work: a milestone with a ticket in progress or in review, or with a done ticket and open tickets. next gives the work of the milestones in work first, the oldest milestone first, and a ticket of another milestone only while fewer are in work; it says in one line which tickets wait for this reason. Nothing is refused.";
 HELP.brief.detail += " F143: set and add warn about a line that fits each ticket: a line with every, each, all or any before ticket, task, item, issue or work, or the word everything, or the backlog or the board as a whole.";
 HELP.memory.usage += '\nfactory memory archive <id> ["<why>"] | --auto [--dry-run]\nfactory memory restore <id>\nfactory memory find <words>\nfactory memory list --archive | --type <type>';
 HELP.memory.detail +=
-  " F144: the archive is the second shelf. An archived entry keeps its file in .factory/memory/ with the line \"Archived: <date>\", and leaves the index and the entries of memory.md; the index ends with one line that counts the archive. restore brings it back. find searches the index and the archive, at most 10 results, by shared words of the title and the text. archive --auto moves each record: an entry whose title starts with a ticket or milestone id, or of the type record or run-result; never a rule, a preference, a correction or a pointer, and never an entry that names money, spend, budget, USD, a cost limit, security, a secret, a credential, a key, a token, a password, production, a deletion or the user. It writes .factory/artifacts/memory-archive-<date>.md with the undo command for each move. add --type record|run-result goes to the archive at once. start prints at most 5 entries of both shelves that fit the title and the goal of the ticket (2 shared main words or a shared id), and the count of rules. update says one time how many entries archive --auto can move. The index warning counts the index only.";
+  " F144: the archive is the second shelf. An archived entry keeps its file in .factory/memory/ with the line \"Archived: <date>\", and leaves the index and the entries of memory.md; the index ends with one line that counts the archive. restore brings it back. find searches the index and the archive, at most 10 results, by shared words of the title and the text. archive --auto moves only an entry of the type record or run-result, an entry whose title and text are the same as an older entry, and the result of a run (a run id and a result word: score, passed, failed, minutes, USD, with no sentence that has must, never, always, rule or limit). It never moves a rule, a preference, a correction or a pointer, nor an entry that names money, spend, budget, USD, a cost limit, security, a secret, a credential, a key, a token, a password, production, a deletion, a wallet, a limit, a lock, a risk, a sign, the network, a deploy, a block, verify, a permission, a role, access or the user. An entry whose title starts with a ticket or milestone id is not moved: it is listed under \"An agent must read each of these\", with its command. Two entries with one id are listed under \"Duplicate ids\", and archive, restore, retire and supersede refuse that id. It writes .factory/artifacts/memory-archive-<date>.md with the undo command for each move. add --type record|run-result goes to the archive at once. start prints at most 5 entries of both shelves that fit the title and the goal of the ticket (2 shared main words or a shared id), and the count of rules. update says one time how many entries archive --auto can move. The index warning counts the index only.";
 HELP.status.detail += " M28: where also has proofWaits: { count, oldestDays } for the tickets in review that wait for a live proof, and briefNoTicket: the brief lines with no ticket. The Left line names both.";
 HELP.review.usage += "\nfactory review --list";
-HELP.review.detail += " --list prints the plans that wait for the user or that changed in the last 24 hours, with the review address of one that a review shows now, and the 3 first lines of status. It opens no page and starts no process. Answer 'where can I see the plan' with this output.";
+HELP.review.detail += " --list prints each plan with question blocks and no answer file, at any age (at most 10), and each plan that changed in the last 24 hours, with the review address of one that a review shows now, and the 3 first lines of status. It opens no page and starts no process. Answer 'where can I see the plan' with this output.";
 HELP.memory.detail += " supersede and retire also print each open ticket and each open question whose text names the old decision id. Check each one, and cancel or update it. Nothing changes by itself.";
 
 function cmdHelp(positional) {

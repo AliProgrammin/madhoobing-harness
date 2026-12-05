@@ -786,6 +786,7 @@ function cmdTicketMove(root, positional, flags = {}) {
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    if (review) checkReview(readTickets(root), ticket, review.kind, review.why);
     const from = guardHeld(root, ticket, flags);
     const { body, human } = moveTicket(root, ticket, status, me, from, review);
     if (recordFeed) {
@@ -976,6 +977,7 @@ function moveTicket(root, ticket, status, session, takenFrom, review = null) {
     if (status === "in-review") {
       setReviewWaits(root, moved, review?.kind || ticket.reviewWaits || "proof", review ? review.why : ticket.reviewWhy);
       setField(root, moved, "review-since", new Date(attentionNow()).toISOString());
+      if (ticket.reviewCannots) setField(root, moved, "review-cannots", "");
     }
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;

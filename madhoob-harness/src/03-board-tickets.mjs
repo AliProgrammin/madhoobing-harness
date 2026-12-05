@@ -384,6 +384,7 @@ function readTickets(root) {
         reviewWhy: String(data["review-why"] || "").trim(),
         reviewSince: String(data["review-since"] || "").trim(),
         reviewCannot: String(data["review-cannot"] || "").trim(),
+        reviewCannots: Number(data["review-cannots"]) || 0,
         login: String(data.login || "").trim(),
         loginSince: String(data["login-since"] || "").trim(),
         breaksLive: /^(yes|true)$/i.test(String(data["breaks-live"] || "").trim()),

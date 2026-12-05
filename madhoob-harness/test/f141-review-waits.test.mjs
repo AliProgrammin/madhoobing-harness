@@ -29,7 +29,7 @@ test("F141: next gives a proof ticket before new work, the oldest first; user an
   for (const t of ["New work", "Proof young", "Proof old", "For the user"]) json(["ticket", "new", t], { cwd: dir });
   json(["ticket", "move", "F002", "in-review"], { cwd: dir, env: { FACTORY_NOW: "2026-12-05T10:00:00.000Z" } });
   json(["ticket", "move", "F003", "in-review"], { cwd: dir, env: { FACTORY_NOW: "2026-12-01T10:00:00.000Z" } });
-  json(["ticket", "move", "F004", "in-review", "--waits", "user"], { cwd: dir });
+  json(["ticket", "move", "F004", "in-review", "--waits", "user", "--why", "only the owner can sign in there"], { cwd: dir });
   const first = json(["next", "--peek"], { cwd: dir }).data;
   assert.equal(first.item, "F003", "the oldest proof first");
   assert.match(first.hint, /^F003 waits for a live proof\. Prove each "Done when" line on the environment that it names/);
@@ -40,7 +40,8 @@ test("F141: next gives a proof ticket before new work, the oldest first; user an
   const stop = json(["next", "--peek"], { cwd: dir }).data;
   assert.equal(stop.action, "stop");
   assert.match(stop.reason, /F004 waits for the user to try it\./);
-  assert.equal(hook(dir), null, "a ticket for the user holds no stop");
+  // The try card waits on the question page: the stop is allowed, with the one line for the user.
+  assert.notEqual(hook(dir)?.decision, "block", "a ticket for the user holds no stop");
 });
 
 test("F141: the stop check holds the agent while a proof ticket is open, unless it recorded why it cannot prove it; the reason holds 24 hours", () => {
@@ -63,7 +64,7 @@ test("F141: a reason that names a login goes through the login wait, not through
   fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^- <login>:.*$/m, "- AWS: daily, renews by aws sso login, check: `exit 1`"));
   json(["ticket", "new", "Export"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
-  const r = json(["ticket", "review", "F001", "proof", "--cannot", "the AWS login expired"], { cwd: dir });
+  const r = json(["ticket", "review", "F001", "proof", "--cannot", "the AWS login expired this morning"], { cwd: dir });
   assert.equal(r.code, 2);
   assert.equal(r.data.error.code, "use-login");
   assert.match(r.data.error.message, /\.\/factory ticket wait F001 --login "AWS"/);
@@ -90,7 +91,7 @@ test("F141: an old ticket in review with no field gets one push of next that lis
   assert.deepEqual(first.reviewUnset.tickets, ["F001"]);
   assert.match(first.reviewUnset.hint, /Set it for each one: \.\/factory ticket review <id> proof\|user\|ticket/);
   assert.equal(json(["next"], { cwd: dir }).data.reviewUnset, undefined, "one time");
-  json(["ticket", "review", "F001", "user"], { cwd: dir });
+  json(["ticket", "review", "F001", "user", "--why", "only the owner can sign in there"], { cwd: dir });
   assert.equal(json(["next", "--peek"], { cwd: dir }).data.action, "stop", "set to user, it holds no work");
 });
 
@@ -124,4 +125,85 @@ test("F141 plans: review --list prints the plans that wait, with the review addr
   assert.match(text(dir, ["review", "--list"]), /on the review page now: http:\/\/127\.0\.0\.1:4391/);
   assert.equal(fs.existsSync(path.join(dir, ".factory/state/browser.url")), false, "no page handed to a viewer");
   assert.match(json(["help", "review"], { cwd: dir }).data.detail, /Answer 'where can I see the plan' with this output\./);
+});
+
+test("F141 fix 5: a ticket kind names an open ticket, and turns back to proof when that ticket closes", () => {
+  const dir = project();
+  for (const t of ["Export", "Import", "Closed one"]) json(["ticket", "new", t], { cwd: dir });
+  json(["done", "F003"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  assert.equal(json(["ticket", "review", "F001", "ticket", "--why", "F003"], { cwd: dir }).code, 2, "a done ticket");
+  assert.equal(json(["ticket", "review", "F001", "ticket", "--why", "F999"], { cwd: dir }).code, 2, "no such ticket");
+  assert.equal(json(["ticket", "move", "F002", "in-review", "--waits", "ticket"], { cwd: dir }).code, 2, "the move checks it too");
+  assert.equal(json(["ticket", "review", "F001", "ticket", "--why", "F002"], { cwd: dir }).data.waits, "ticket");
+  json(["done", "F002"], { cwd: dir });
+  json(["next", "--peek"], { cwd: dir });
+  assert.match(front(dir, "F001"), /^review-waits: proof$/m);
+});
+
+test("F141 fix 5: --cannot needs 5 words, and a third one in a row is refused", () => {
+  const dir = project();
+  json(["ticket", "new", "Export"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  assert.equal(json(["ticket", "review", "F001", "proof", "--cannot", "no"], { cwd: dir }).code, 2);
+  const reason = ["--cannot", "staging is down until tomorrow"];
+  assert.equal(json(["ticket", "review", "F001", "proof", ...reason], { cwd: dir, env: { FACTORY_NOW: "2026-12-05T10:00:00.000Z" } }).code, 0);
+  assert.equal(json(["ticket", "review", "F001", "proof", ...reason], { cwd: dir, env: { FACTORY_NOW: "2026-12-06T11:00:00.000Z" } }).code, 0);
+  const third = json(["ticket", "review", "F001", "proof", ...reason], { cwd: dir, env: { FACTORY_NOW: "2026-12-07T12:00:00.000Z" } });
+  assert.equal(third.data.error.code, "cannot-again");
+  assert.match(third.data.error.message, /Prove it, or hand it to the owner: \.\/factory ticket review F001 user --why "<what only you can try, and why I cannot>"/);
+  // A reason that names a word that is not a login with a check is accepted.
+  json(["ticket", "new", "Import"], { cwd: dir });
+  json(["ticket", "move", "F002", "in-review"], { cwd: dir });
+  assert.equal(json(["ticket", "review", "F002", "proof", "--cannot", "the AWS console is down today"], { cwd: dir }).code, 0);
+  // Later stays allowed on a proof ticket.
+  assert.equal(json(["ticket", "later", "F002", "not for this goal"], { cwd: dir }).code, 0);
+});
+
+test("F141 fix 5: a try by the owner needs --why, shows in the 3 lines, and is one group card on the question page", () => {
+  const dir = project();
+  for (const t of ["Dark mode", "Print view"]) json(["ticket", "new", t], { cwd: dir });
+  assert.equal(json(["ticket", "move", "F001", "in-review", "--waits", "user"], { cwd: dir }).code, 2, "--why is needed");
+  assert.equal(json(["ticket", "move", "F001", "in-review", "--waits", "user", "--why", "too short"], { cwd: dir }).code, 2);
+  json(["ticket", "move", "F001", "in-review", "--waits", "user", "--why", "only the owner sees the real screen"], { cwd: dir });
+  json(["ticket", "move", "F002", "in-review"], { cwd: dir });
+  json(["ticket", "review", "F002", "user", "--why", "only the owner has the printer here"], { cwd: dir });
+  const where = json(["status"], { cwd: dir }).data.where;
+  assert.deepEqual(where.yourTry, { count: 2, oldestDays: 0 });
+  assert.match(where.left, /2 tickets wait for your try\./);
+  const q = json(["questions"], { cwd: dir }).data;
+  assert.equal(q.open, 1);
+  assert.equal(q.cards[0].item, "T-try");
+  const page = fs.readFileSync(path.join(dir, ".factory/plans/questions.md"), "utf8");
+  assert.match(page, /\] Ready for you to try: 2\n\n- Dark mode\n- Print view\n/);
+  assert.match(page, /- \[ \] It works - close them\n- \[ \] I answer one by one below\n- \[ \] Not yet - they stay in review\n/);
+  const header = JSON.parse(fs.readFileSync(path.join(dir, ".factory/state/questions.json"), "utf8")).cards[0].header;
+  const file = path.join(dir, "try.json");
+  fs.writeFileSync(file, JSON.stringify({ decision: "annotated", feedback: ["# File Feedback", "", "## Answers to your questions", "", `### Q1. ${header}: 2 (line 5)`, "Answer: It works - close them", "", "---", ""].join("\n"), at: new Date().toISOString() }));
+  const applied = json(["questions", "--apply", file], { cwd: dir }).data;
+  assert.match(applied.applied[0].answer, /^it works: F001, F002 closed/);
+  assert.equal(json(["ticket", "show", "F001"], { cwd: dir }).data.status, "done");
+});
+
+test("F141 fix 6: with review gates on, a proof ticket holds the stop the same way", () => {
+  const dir = project();
+  fs.appendFileSync(path.join(dir, ".factory/config"), "review-gates: on\n");
+  json(["ticket", "new", "Export"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  const r = hook(dir);
+  assert.equal(r?.decision, "block");
+  assert.match(r.reason, /F001 waits for a live proof/);
+});
+
+test("F141 fix 10: review --list lists each plan with questions and no answer, at any age", () => {
+  const dir = project();
+  const plans = path.join(dir, ".factory/plans");
+  const old = new Date(Date.now() - 5 * 86_400_000);
+  fs.writeFileSync(path.join(plans, "old-plan.md"), "# Old plan\n\n:::question\nScope: Which one?\n\n- [ ] A - a\n- [ ] B - b\n:::\n");
+  fs.writeFileSync(path.join(plans, "old-answered.md"), "# Old answered\n\n:::question\nScope: Which one?\n\n- [ ] A - a\n- [ ] B - b\n:::\n");
+  fs.writeFileSync(path.join(plans, "old-answered.review.json"), "{}");
+  fs.writeFileSync(path.join(plans, "old-notes.md"), "# Old notes\n\nNo question here.\n");
+  for (const f of ["old-plan.md", "old-answered.md", "old-notes.md"]) fs.utimesSync(path.join(plans, f), old, old);
+  const r = json(["review", "--list"], { cwd: dir }).data;
+  assert.deepEqual(r.plans.map((p) => p.title), ["Old plan"]);
 });

@@ -165,7 +165,9 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   }
 
   // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
-  const loginsFreed = refreshLogins(root);
+  const loginsFreed = refreshLogins(root, { check: !peek });
+  // F141: a ticket in review that waited for tickets that are now closed waits for a live proof.
+  releaseReviewWaits(root);
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
@@ -316,7 +318,13 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const workLimit = milestonesInWorkLimit(root);
   const notInWork = inWork.length < workLimit ? [] : handout.filter((t) => t.status === "todo" && t.milestone && !t.breaksLive && !inWork.includes(t.milestone.toUpperCase()));
   handout = handout.filter((t) => !notInWork.includes(t));
-  const limitLine = notInWork.length
+  // The limit only orders the work: with no free ticket in the milestones in work, the oldest free
+  // ticket of another milestone comes. next never stops while a free ticket is on the board.
+  const opensNew = !handout.length && notInWork.length > 0 && !asked.some((q) => q.blocksGoal);
+  if (opensNew) handout = [...notInWork].sort((a, b) => (Number(a.milestone.replace(/\D/g, "")) || 0) - (Number(b.milestone.replace(/\D/g, "")) || 0) || a.id.localeCompare(b.id));
+  const limitLine = opensNew
+    ? `No free ticket is left in the milestones in work (${inWork.join(", ")}): ${handout[0].id} opens ${handout[0].milestone}.`
+    : notInWork.length
     ? `${notInWork.map((t) => t.id).join(", ")} ${notInWork.length === 1 ? "waits" : "wait"}: ${inWork.length} milestones are in work (${inWork.join(", ")}), and milestones-in-work in ${PATHS.config} is ${workLimit}. Finish one of them first.`
     : "";
 
@@ -440,7 +448,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
         ...(onLogin.length ? { logins: [...loginWaits(onLogin)].map(([login, list]) => ({ login, items: list.map((t) => t.id) })) } : {}),
         ...(reviewHeld.length || cannotNow.length ? { review: [...reviewHeld, ...cannotNow].map((t) => ({ item: t.id, waits: t.reviewWaits, ...(cannotHolds(t) ? { cannot: t.reviewCannot } : {}) })) } : {}),
-        ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
+        ...(notInWork.length && !opensNew ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
@@ -606,7 +614,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       ...(firstSlice ? { firstSlice: { milestone: home.id, path: home.path } } : {}),
       ...(over ? { overBudget: over } : {}),
       ...(proving ? { review: { waits: "proof", since: new Date(reviewSince(root, pick)).toISOString() } } : {}),
-      ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
+      ...(notInWork.length && !opensNew ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
       ...(known ? { mode: "known" } : {}),
       ...(ordering ? { ordering } : {}),
       ...(warnings.length ? { warnings } : {}),
@@ -716,6 +724,7 @@ function boardStanding(root, tickets) {
 function cmdStatus(root) {
   applyDefaultAfter(root);
   const loginsFreed = refreshLogins(root);
+  releaseReviewWaits(root);
   const decided = decidedList(root);
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);

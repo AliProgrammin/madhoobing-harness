@@ -513,17 +513,19 @@ function whereStanding(root, tickets) {
   const briefNoTicket = lines ? lines.filter((l) => !l.tickets).map((l) => l.id) : [];
   const noTicket = briefNoTicket.length;
   const proofWaits = proofWaitsStanding(root, tickets);
+  const yourTry = tryStanding(root, tickets);
   const names = open.slice(0, 3).map((t) => t.title || t.id).join("; ");
   const left = finished
     ? "Nothing is left."
     : [
         open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "",
         theirs.length ? forYou : "",
+        yourTry.count ? `${plural(yourTry.count, "ticket")} ${yourTry.count === 1 ? "waits" : "wait"} for your try.` : "",
         proofWaits.count ? `${plural(proofWaits.count, "ticket")} ${proofWaits.count === 1 ? "waits" : "wait"} for a live proof by an agent, the oldest for ${plural(proofWaits.oldestDays, "day")}.` : "",
         noTicket ? `${briefNoTicket.join(", ")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
       ].filter(Boolean).join(" ") || `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
   const expired = accessList(root).filter((l) => l.state === "expired").map((l) => l.name);
-  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length, proofWaits, briefNoTicket };
+  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length, proofWaits, yourTry, briefNoTicket };
 }
 
 function whereLines(where) {

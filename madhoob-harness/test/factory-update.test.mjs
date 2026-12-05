@@ -557,7 +557,8 @@ test("the stop hook lets the turn end while work is in flight", () => {
   assert.match(hook(dir, { background_tasks: [{ id: "b1", type: "subagent", description: "build F001" }] })?.systemMessage, /^Waiting on background work/, "in-progress work with a job running must not trap the turn");
   assert.equal(hook(dir).decision, "block", "with no job running it is work to finish");
 
-  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  // M28: a ticket parked for the user says so: it waits for the owner's try.
+  json(["ticket", "move", "F001", "in-review", "--waits", "user", "--why", "the owner tries the delegated result live"], { cwd: dir });
   assert.notEqual(hook(dir)?.decision, "block", "with gates on, in-review may be parked for the user");
 });
 
@@ -580,6 +581,9 @@ test("the reminder is said once and then the hook goes quiet", () => {
   json(["skills", "enable", "review-gates", "--project", dir]);
   json(["ticket", "new", "With the user"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  // M28: a ticket in review from before review-waits keeps the soft note of the gates.
+  const inReview = path.join(dir, json(["ticket", "show", "F001"], { cwd: dir }).data.path);
+  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^review-(?:waits|why|since):.*\n/gm, ""));
 
   // any output at all wakes the agent again, so repeating the reminder is a loop:
   // 162 identical nudges over half an hour is what this test exists to prevent
