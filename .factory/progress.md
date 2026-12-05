@@ -2,6 +2,17 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-05 15:34 - goal done
+Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Dream run 2 is built: the review pile, the login card, the limit of milestones, the memory archive, plans only on the review page. Harness version 95 in 10 projects and in the app.
+
+## 2026-12-05 15:34
+Finished: no. Goal: M15 Agents check repo claims and prove ready; M22 A smaller harness that keeps projects clean, and the last editor parts; M24 Your attention first: a home for what waits on you, and a memory that stays small; M26 Fewer questions: the harness learns the usual answers before the build, and each answer changes the board; M4 The software factory, phase 1
+Open it: this Mac /Applications/Harness.app
+Left: 19 open tickets, 7 wait on the user: The memory folder of a project can hold 2 or more entry files with one id, and a change goes into the first one; A card hides a normal word as [hidden] when the word matches a value in the credentials file; Set up Beyon Contracts on the cloud runner for production deployment; and 16 more. 11 tickets wait for a live proof by an agent, the oldest for 21 days.
+You asked for: Analyze docker-manged-agent and correct where the harness fails it
+- A ticket in review that an agent can prove is work, and it holds a stop; one card for a login that expired; at most 3 milestones in work, and each new ticket names its line of the brief; a memory archive with a search by fit; a plan is shown only on the review page, and no window opens by itself
+- End the old session in docker-manged-agent after benchmark run 11, and start a new one
+
 ## 2026-12-04 22:29 - goal done
 Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: The first dream run is built: clear tickets, proof on request, 3 first lines, Later, a stopped session shows, the known mode. Harness version 91 in 10 projects and in the app.
 
