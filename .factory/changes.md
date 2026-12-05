@@ -2,6 +2,10 @@
 
 ## Latest changes
 
+- **A memory with 2 shelves: the index for rules and live decisions, an archive for records, and a search by fit** (built - this Mac, harness version 95 in 10 projects): Built, with 3 independent checks and their corrections (2026-12-05)
+- **A board that shows what matters: at most 3 milestones in work, and each ticket names its line of the brief** (built - this Mac, harness version 95 in 10 projects): Built, with 3 independent checks and their corrections (2026-12-05)
+- **One card for a login that expired, with the check at the start of a session and before a stop** (built - this Mac, harness version 95 in 10 projects): Built, with 3 independent checks and their corrections (2026-12-05)
+- **A ticket in review is work for an agent, not a parking place** (built - this Mac, harness version 95 in 10 projects): Built, with 3 independent checks and their corrections (2026-12-05)
 - **A slop check: the agent runs the lint of the project on the files that it changed, before it says done** (built - this repository: npm run lint): The lint skills are in all projects, and the harness repository has the lint as a pilot with no rule changed (2026-12-04)
 - **Put the 140 old waits of the projects through the gate** (built - the boards of 9 projects on this Mac): Each project has only questions with a reason: 64 cards on the question pages, and 76 old waits closed, each one in a list with its reason. (2026-12-04)
 - **The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready** (built - the installed app on this Mac): The dashboard has a question count on each project in place of the Needs you list. A click opens the question page in Interrogator. One banner comes when the page is ready. (2026-12-04)
@@ -28,6 +32,10 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| A memory with 2 shelves: the index for rules and live decisions, an archive for records, and a search by fit | built | this Mac, harness version 95 in 10 projects |
+| A board that shows what matters: at most 3 milestones in work, and each ticket names its line of the brief | built | this Mac, harness version 95 in 10 projects |
+| One card for a login that expired, with the check at the start of a session and before a stop | built | this Mac, harness version 95 in 10 projects |
+| A ticket in review is work for an agent, not a parking place | built | this Mac, harness version 95 in 10 projects |
 | A slop check: the agent runs the lint of the project on the files that it changed, before it says done | built | this repository: npm run lint |
 | Put the 140 old waits of the projects through the gate | built | the boards of 9 projects on this Mac |
 | The dashboard shows a question count on each project in place of the Needs you list, and one banner comes when the page is ready | built | the installed app on this Mac |

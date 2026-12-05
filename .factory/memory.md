@@ -145,6 +145,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D224 2026-12-04 - Dream run 1 approved: clear tickets, proof on request, where are we, a small milestone check, a known-scope mode
 - D225 2026-12-04 - Start a review page as a tracked background job, so the session wakes when the user sends it [correction]
 - D226 2026-12-05 - Dream run 2 approved: the review pile, one card for an expired login, a limit of 3 milestones, a memory with 2 shelves
+- D227 2026-12-05 - Design after 3 checks: a ticket in review has 2 states, a login is checked only on request, the memory sort moves exact copies only
 
 ## Entries
 
@@ -882,6 +883,10 @@ On 2026-12-04 the user had to type 'i finished the plan' 3 times. The cause: the
 ### D226 - 2026-12-05 - Dream run 2 approved: the review pile, one card for an expired login, a limit of 3 milestones, a memory with 2 shelves
 
 The user approved dream-2026-12-05.md on 2026-12-05, from a deep run on docker-manged-agent. Build: a ticket in review that an agent can prove is work and holds a stop (a guard change, with an independent check before the release); one card for each expired login with the check at the start and before a stop, in the smaller form with no banner at once; at most 3 milestones in work and a line of the brief on each new ticket; a memory archive with a move that needs no approval for records and run results, and a search by fit. The user asked how existing projects get it: memory archive --auto runs in each project at the roll-out, with a list to undo. Also 5 actions on the board and the rules of docker-manged-agent. Next step: build and continue.
+
+### D227 - 2026-12-05 - Design after 3 checks: a ticket in review has 2 states, a login is checked only on request, the memory sort moves exact copies only
+
+On 2026-12-05 three independent checks found defects in releases 92 to 94. Two designs failed 2 fix rounds and were replaced. A ticket in review is free work for an agent or is handed to the owner with a reason. An agent that cannot prove it uses a way that the owner sees: a login wait, a question, a blocker, or Later. No private hold. A login check runs only in access check, in status, and on the card answer, never inside next or the stop hook, because a check inside next locked the board. memory archive --auto moves only an entry whose text is equal to another entry, and lists other candidates for an agent to read. Rules by words or types moved live decisions.
 
 # Try it yourself
 

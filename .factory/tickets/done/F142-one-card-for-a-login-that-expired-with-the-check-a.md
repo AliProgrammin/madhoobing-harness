@@ -6,6 +6,7 @@ blocked-by: []
 waiting-on:
 owner: agent
 made: 91
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -33,3 +34,12 @@ In a test project with a login whose check command fails: record 2 tickets that 
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Commits
+
+- eef3abb F141: M28 - a ticket in review is work, one card for an expired login, at most 3 milestones in work, 2 memory shelves, and a plan is shown only on the review page
+- bd741e2 F141 F142: no lock inside a lock, login checks only on request, no hidden hold
+
+## Checks
+
+- 2026-12-05 green: cd madhoob-harness && nice npm test

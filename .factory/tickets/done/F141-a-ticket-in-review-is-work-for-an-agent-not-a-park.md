@@ -6,6 +6,7 @@ blocked-by: []
 waiting-on:
 owner: agent
 made: 91
+session: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
 ---
 
 ## Goal
@@ -34,3 +35,15 @@ In a test project: move a ticket to in review, run `./factory next`, and read th
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Commits
+
+- b8939c4 F141: plan approved - dream run 2, milestone M28 and its tickets
+- eef3abb F141: M28 - a ticket in review is work, one card for an expired login, at most 3 milestones in work, 2 memory shelves, and a plan is shown only on the review page
+- 9f2a83e F141: fix round 1 - no login check in the stop hook, a board check that hangs never allows a stop, milestones in work count agent work only, a safe memory archive, duplicate ids refused, and a review that an agent cannot leave
+- 84160d6 F141 F144: design change - 2 review states, the memory sort moves exact copies only
+- bd741e2 F141 F142: no lock inside a lock, login checks only on request, no hidden hold
+
+## Checks
+
+- 2026-12-05 green: cd madhoob-harness && nice npm test

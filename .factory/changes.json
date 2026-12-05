@@ -2,6 +2,46 @@
   "version": 1,
   "entries": [
     {
+      "id": "F144",
+      "title": "A memory with 2 shelves: the index for rules and live decisions, an archive for records, and a search by fit",
+      "behavior": "Built, with 3 independent checks and their corrections",
+      "where": "this Mac, harness version 95 in 10 projects",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "F143",
+      "title": "A board that shows what matters: at most 3 milestones in work, and each ticket names its line of the brief",
+      "behavior": "Built, with 3 independent checks and their corrections",
+      "where": "this Mac, harness version 95 in 10 projects",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "F142",
+      "title": "One card for a login that expired, with the check at the start of a session and before a stop",
+      "behavior": "Built, with 3 independent checks and their corrections",
+      "where": "this Mac, harness version 95 in 10 projects",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
+      "id": "F141",
+      "title": "A ticket in review is work for an agent, not a parking place",
+      "behavior": "Built, with 3 independent checks and their corrections",
+      "where": "this Mac, harness version 95 in 10 projects",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": "90321ef0-95dd-4b0d-a8c7-ed605a430e21"
+    },
+    {
       "id": "F125",
       "title": "A slop check: the agent runs the lint of the project on the files that it changed, before it says done",
       "behavior": "The lint skills are in all projects, and the harness repository has the lint as a pilot with no rule changed",
