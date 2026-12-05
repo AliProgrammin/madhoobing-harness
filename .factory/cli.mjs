@@ -232,7 +232,7 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
-    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted", "open", "apply", "mark-ready", "short"].includes(name)) {
+    if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted", "open", "apply", "mark-ready", "short", "breaks-live", "archive", "auto"].includes(name)) {
       flags[name] = true;
     } else if (name === "yes") {
       // F128: --yes "<what occurs on yes>" on ask and ticket wait. Alone, as in size --clean --yes, it is a switch.
@@ -250,7 +250,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests", "reviewed"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests", "reviewed", "login", "cannot", "waits"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1570,6 +1570,16 @@ function readTickets(root) {
         proof: PROOF_KINDS.includes(String(data.proof || "").trim().toLowerCase()) ? String(data.proof).trim().toLowerCase() : "",
         later: String(data.later || "").trim(),
         laterWhy: String(data["later-why"] || "").trim(),
+        // M28: what a ticket in review waits for (proof, user or ticket), why, since when, and a
+        // recorded reason why an agent cannot prove it now. A ticket that waits on a login of the
+        // access list. A bug that breaks live use, free of the limit of milestones in work.
+        reviewWaits: REVIEW_KINDS.includes(String(data["review-waits"] || "").trim().toLowerCase()) ? String(data["review-waits"]).trim().toLowerCase() : "",
+        reviewWhy: String(data["review-why"] || "").trim(),
+        reviewSince: String(data["review-since"] || "").trim(),
+        reviewCannot: String(data["review-cannot"] || "").trim(),
+        login: String(data.login || "").trim(),
+        loginSince: String(data["login-since"] || "").trim(),
+        breaksLive: /^(yes|true)$/i.test(String(data["breaks-live"] || "").trim()),
         status,
         file,
         path: path.relative(root, full),
@@ -2223,13 +2233,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "91";
+const VERSION = "92";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  92: "a ticket in review that an agent can prove is work, one card for a login that expired, at most 3 milestones in work, a memory with an archive, and a plan is shown only on the review page",
   91: "a proof file is found in each working copy and must be a real image or video, a milestone check goes stale after new work, a removed line cannot skip the ticket rules, and Later respects a session that holds a ticket",
   90: "a ticket has for whom and why and how to try it, a screenshot or a video on request, 3 first lines in each status, a milestone check, a mode for a known scope, a Later list, and a session that stopped by an error shows",
   89: "a second ask with the same text replaces its context, and a card that is written again keeps its first asking session",
@@ -2840,6 +2851,7 @@ const SHIPPED_HOOK_HASHES = [
   "08a525c4ef6ac66e73883ed4c747c62e43827110457263cf5f2bd389d36bc760", // .factory/hooks/context-recovery.mjs
   "133a79f3d44f5bcd12d6e64de73aee73b02f874412cd0cf2b36db3c1ac0b64bf", // .factory/hooks/context-recovery.mjs
   "2a3c949ce462b618fd336bf38112faf0baf3a6247becee4e5c6eeeef41b26176", // .factory/hooks/context-recovery.mjs
+  "3b6f110023046ecc0228cb76765bc53381a668ebd2a3c1a7631a1f8d74980943", // .factory/hooks/context-recovery.mjs
   "5848d72459f0c628fa926bea8883921a5e77d04e4efa9f0a23354f82e5d708ed", // .factory/hooks/context-recovery.mjs
   "87f2503d1d12a78c61bf69674b582d623af0c76ea22e98ac20d7f3380d8af2ff", // .factory/hooks/context-recovery.mjs
   "ca7b988867db8a87485055d0c6b1dc7aafa25b6c2a8ae5e1c2df2645948be1d3", // .factory/hooks/context-recovery.mjs
@@ -3242,86 +3254,86 @@ const SHIPPED_SKILL_FILES = new Set([
   "3479ba24987c", "34ce566c5a05", "350fa9c6f4cb", "3556dc8beef5", "357b19acc7ef", "35f1799c69a7",
   "362190c7d3f4", "363003cd9927", "36968cab7259", "37add1b25606", "37defe4f29d1", "38347be136da",
   "3869418a784e", "389b5c2c6a96", "389ecf2dcaf8", "38a5cfcb5033", "38e7de4049f3", "39006087d565",
-  "397b81639710", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9", "3d7eb6f9c1f2",
-  "3db1f710b0d6", "3dc1d38a2d1f", "3dcde0d10ba7", "3edbdf9889c9", "3f26a342c4de", "3f3e54cae72b",
-  "401f65d709ce", "40c87038b5f7", "41434abb14bd", "428f7e481788", "43780abcf10a", "460429f1d0cf",
-  "4610ff358be2", "4753dc17755c", "47e6b148b606", "47edbdfaf270", "48b1b024c2c2", "48e0d02a8a01",
-  "494426367a30", "498e24fd2c27", "49a0f9d70480", "49c727db10a8", "49f073653ac3", "4a16fff7c261",
-  "4a8678058c17", "4abcab5b8ee9", "4abe51a54188", "4b379aff87ce", "4b82bd146e1d", "4d16bbf46b97",
-  "4d405a06b9f1", "4db83fa39ae6", "4e5d410349eb", "4e5edcb5ed08", "4e780c380249", "4e8bc700acb2",
-  "4ea8e05d0f88", "4eb05b2c8948", "4ff23f8943af", "50010db9e446", "501691487b4a", "505616ebf73d",
-  "51319196939e", "51592b206ae9", "5213f799fe30", "52707e218c63", "528bba857b84", "52be6f5d9d6c",
-  "530e0dec4408", "54a74498cf5f", "5520e97b177f", "55e690ab981e", "56283668947a", "56285b28b0ff",
-  "5636d8347312", "56500b1f9d2f", "56682ea98d78", "567efd379af6", "56adecdc40af", "56eeabaa3f6d",
-  "57b92682554b", "57da67f12c93", "58052394dde0", "581571c0e4ad", "58220fe7abc8", "587609a76b46",
-  "5878eb11019b", "58f73473ab3a", "592277edb7fd", "59d788213014", "59fd621b7fb6", "5a0cf93f13f1",
-  "5a175082e135", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529", "5bc4c4181f16", "5c13360ee8fc",
-  "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e", "607561090d61", "60790fbfe2fd",
-  "60ee849849a7", "63c002257ee1", "63f2c07cc42b", "644457c4c4f7", "64802d14087f", "649456714a15",
-  "64b40d73626b", "64cbea818db2", "656c0e16318b", "65e5d753ceb4", "6664fe3422ff", "667d87198dcd",
-  "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67a39557950a", "67bf16323a5b", "67f3ac72d9f9",
-  "68658cb949db", "6926fa9a882e", "695fde57b9b0", "6996198844d6", "69f75264b311", "6a729b362d2a",
-  "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82",
-  "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99", "71be31e1c44c", "7293a994851b",
-  "729b2d477965", "72c1fc7b14ac", "72dfec68faf7", "72e73c57d79e", "72f8e981520f", "7322cf8dda42",
-  "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d", "7759deb0302d", "77be96ba858b",
-  "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304",
-  "7b04f16b6e4c", "7b55cdd6eda6", "7bc2f90135c7", "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8",
-  "7e7469ca1b7e", "7ecc07226fa9", "803be126a508", "80ac9cbcef10", "81b541672293", "81df45f83b1b",
-  "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea", "843e8ce38ae8", "850b018a6b22",
-  "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e", "861709bcc4e7", "8638974ced71",
-  "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450", "87e14749104b", "88016418b43b",
-  "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e",
-  "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c",
-  "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f", "8daab3852907", "8db4a13a428c",
-  "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7", "8f9425969670", "9057c207550f",
-  "905e318d3664", "91e65bc7ebba", "9205e222bc65", "9216714f5560", "923062ddfd0e", "927c5bb0ba9c",
-  "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da", "937756b4bab7", "93d9bf9d9e62",
-  "93f54f13767b", "94309ecd136d", "945d8d523ee7", "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4",
-  "96aef9d20c46", "96bea201747c", "98244db22d90", "98b556120a80", "98de7e524fa6", "9a3854be402a",
-  "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2",
-  "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957",
-  "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b", "9ed569418edc", "9fa9e5cd55b0",
-  "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874",
-  "a13e82d8e3eb", "a146842ed93c", "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b",
-  "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486",
-  "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51",
-  "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d",
-  "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65",
-  "accd7fc589ad", "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0",
-  "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70",
-  "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6",
-  "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537",
-  "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53",
-  "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb",
-  "ba6dae79b058", "ba8905ab865f", "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3",
-  "bbfb8f7c359c", "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011",
-  "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bf8a03ee1541", "bffa706b760c",
-  "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1",
-  "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f",
-  "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03",
-  "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181",
-  "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168",
-  "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2",
-  "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6",
-  "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71",
-  "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad",
-  "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02",
-  "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2",
-  "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63",
-  "df90dba20b66", "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b",
-  "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8",
-  "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5",
-  "e488a113ac28", "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe",
-  "e748d9f91d5b", "e76ee604d86a", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db",
-  "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449",
-  "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845",
-  "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1",
-  "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17",
-  "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60",
-  "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43",
-  "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca",
-  "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
+  "397b81639710", "3a78f13dd4ad", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9",
+  "3d7eb6f9c1f2", "3db1f710b0d6", "3dc1d38a2d1f", "3dcde0d10ba7", "3e571688efa2", "3edbdf9889c9",
+  "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "40c87038b5f7", "41434abb14bd", "428f7e481788",
+  "43780abcf10a", "460429f1d0cf", "4610ff358be2", "4753dc17755c", "47e6b148b606", "47edbdfaf270",
+  "48b1b024c2c2", "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49a0f9d70480", "49c727db10a8",
+  "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188", "4b379aff87ce",
+  "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1", "4db83fa39ae6", "4e5d410349eb", "4e5edcb5ed08",
+  "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88", "4eb05b2c8948", "4ff23f8943af", "50010db9e446",
+  "501691487b4a", "505616ebf73d", "51319196939e", "51592b206ae9", "5213f799fe30", "52707e218c63",
+  "528bba857b84", "52be6f5d9d6c", "530e0dec4408", "54a74498cf5f", "5520e97b177f", "55e690ab981e",
+  "56283668947a", "56285b28b0ff", "5636d8347312", "56500b1f9d2f", "56682ea98d78", "567efd379af6",
+  "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "58052394dde0", "581571c0e4ad",
+  "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd", "59d788213014",
+  "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529",
+  "5bc4c4181f16", "5c13360ee8fc", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e",
+  "607561090d61", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "63f2c07cc42b", "644457c4c4f7",
+  "64802d14087f", "649456714a15", "64b40d73626b", "64cbea818db2", "656c0e16318b", "65e5d753ceb4",
+  "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67a39557950a",
+  "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "6926fa9a882e", "695fde57b9b0", "6996198844d6",
+  "69f75264b311", "6a729b362d2a", "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d",
+  "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99",
+  "71be31e1c44c", "7293a994851b", "729b2d477965", "72c1fc7b14ac", "72dfec68faf7", "72e73c57d79e",
+  "72f8e981520f", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d",
+  "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee",
+  "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bc2f90135c7", "7bdf487f45a0",
+  "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9", "803be126a508", "80ac9cbcef10",
+  "81b541672293", "81df45f83b1b", "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea",
+  "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e",
+  "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450",
+  "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2",
+  "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e",
+  "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f",
+  "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7",
+  "8f9425969670", "9057c207550f", "905e318d3664", "91e65bc7ebba", "9205e222bc65", "9216714f5560",
+  "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da",
+  "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "94309ecd136d", "945d8d523ee7", "95afe21035cb",
+  "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46", "96bea201747c", "98244db22d90", "98b556120a80",
+  "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866",
+  "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03",
+  "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b",
+  "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163", "a0be737841d8", "a0c4f4739e1a",
+  "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c", "a276d8709676", "a3b871663906",
+  "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1", "a5703f1a6ed0",
+  "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d", "a836d0768014",
+  "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde", "aa1e6dfab074",
+  "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35", "ac9621c65f00",
+  "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ad80a650ea14", "ae0cb018f48a",
+  "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad", "b0ad24ef9ee2",
+  "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041", "b3142cf1b0aa",
+  "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db", "b6f62a929dbd",
+  "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72",
+  "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688", "b9f359aa2ba9",
+  "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f", "bac1f91cee19", "baead405a85b",
+  "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d",
+  "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531", "bf4606970333",
+  "bf8a03ee1541", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b",
+  "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af", "c397d1132329",
+  "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb",
+  "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13",
+  "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd",
+  "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932",
+  "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c", "cf32c660c336",
+  "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5", "d1172df11f68",
+  "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc",
+  "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f",
+  "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e", "da7851d2c89a",
+  "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152",
+  "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a", "e18522629c6a",
+  "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7",
+  "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed", "e3cc50387e95",
+  "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81", "e514889a77d2", "e581c8501176",
+  "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e76ee604d86a", "e7d56048a38d", "e7dda932da4b",
+  "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5",
+  "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3",
+  "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd",
+  "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460", "f71f31b1151d",
+  "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f",
+  "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224",
+  "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00",
+  "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -4343,9 +4355,12 @@ function cmdUpdate(positional, flags) {
   if (divergence) lines.push(`  ${divergence}`);
   const driftText = driftLines(drift);
   if (driftText) lines.push(driftText.trimStart());
+  // F144: one time, how many records the memory archive can take.
+  const memorySort = memorySortNote(root);
+  if (memorySort) lines.push(`  ${memorySort}`);
 
   out(
-    { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
+    { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement, ...(memorySort ? { memorySort } : {}),
       surfaces, ...(DRY_RUN ? { dryRun: true } : {}), ...(retiredHooks.length ? { retired: retiredHooks } : {}),
       ...(kept.length ? { kept } : {}), ...(divergence ? { divergence, extraLines } : {}),
       ...(codexNote ? { codexSkillsNote: codexNote } : {}),
@@ -5276,7 +5291,15 @@ function cmdTicketNew(root, positional, flags) {
 
   // The brief lines the ticket serves. Only a project with a brief writes the line at all.
   const { brief, serves } = parseServes(root, flags.serves);
+  // F143: in a project with a brief, each new ticket names its line, or says outside and why.
+  if (brief && !serves.length) {
+    fail("needs-serves", `${PATHS.brief} exists, so a new ticket names the line that it serves: --serves <R1,R2>, or --serves outside --why "<reason>". The lines: ${brief.map((l) => `${l.id}. ${l.text}`).join("; ") || "none"}`, { command: `${FACTORY} brief` });
+  }
+  const outsideWhy = serves.includes("OUTSIDE") ? oneLine(String(flags.why || ""), "--why").replace(/\s+/g, " ").trim() : "";
+  if (brief && serves.includes("OUTSIDE") && !outsideWhy) fail("needs-serves", `a ticket outside the brief says why: --serves outside --why "<reason>"`, { command: `${FACTORY} brief` });
   const servesLine = !brief && !serves.length ? null : `serves:${serves.length ? " " + servesValue(serves) : ""}`;
+  const typeName = (flags.type || "feature").toLowerCase();
+  if (flags["breaks-live"] && typeName !== "bug") fail("bad-args", "--breaks-live is for a bug that breaks live use: add --type bug");
   oneLine(flags.touches, "--touches");
   const touches = flags.touches === undefined ? [] : parseTouches(root, flags.touches);
 
@@ -5332,6 +5355,8 @@ function cmdTicketNew(root, positional, flags) {
       "waiting-on:",
       `owner: ${owner}`,
       ...(servesLine ? [servesLine] : []),
+      ...(outsideWhy ? [`outside-why: ${redact(root, outsideWhy)}`] : []),
+      ...(flags["breaks-live"] ? ["breaks-live: yes"] : []),
       ...(touches.length ? [`touches: [${touches.join(", ")}]`] : []),
       ...(goalProof ? [`proof: ${goalProof}`] : []),
       // F132: the owner checks apply to a ticket made from this version on.
@@ -5604,6 +5629,15 @@ function cmdEvidence(root, kind, positional) {
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
   if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] [--context "<what the work is>"] [--tried "<what you tried>"] [--blocker "<name>"] [--to requester|admin]   # or --clear`);
+  // F142: a ticket that needs a login waits on the login, with no question of its own.
+  if (flags.login !== undefined) {
+    if (flags.clear || what || flags.needs) fail("bad-args", `--login takes no question, no --needs and no --clear: ${FACTORY} ticket wait ${id} --login "<name of a login in ## Access>"`);
+    return waitOnLogin(root, id, flags.login);
+  }
+  if (flags.clear) {
+    const t = findTicket(root, id);
+    if (t?.login) withBoardLock(root, () => dropFields(root, findTicket(root, id), (key) => key === "login" || key === "login-since"));
+  }
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
       command: `${FACTORY} ticket wait ${id} "Can you make an admin token at /settings/api-tokens? - default: I test against the sandbox" --needs access --yes "I test the admin page against the live API with your token" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
@@ -6026,6 +6060,8 @@ function cmdTicketMove(root, positional, flags = {}) {
   }
   const recordFeed = status === "done" && (flags.behavior !== undefined || flags.where !== undefined || flags.status !== undefined);
   if (recordFeed && flags.status !== undefined) inferChangeStatus(flags.where, flags.status);
+  const review = status === "in-review" && flags.waits !== undefined ? reviewAtMove(flags) : null;
+  if (flags.waits !== undefined && status !== "in-review") fail("bad-args", "--waits goes with the move to in-review");
   const me = callerOf(flags);
   if (flags.as) beat(root, me);
 
@@ -6033,7 +6069,7 @@ function cmdTicketMove(root, positional, flags = {}) {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     const from = guardHeld(root, ticket, flags);
-    const { body, human } = moveTicket(root, ticket, status, me, from);
+    const { body, human } = moveTicket(root, ticket, status, me, from, review);
     if (recordFeed) {
       body.change = recordChange(root, {
         id: ticket.id,
@@ -6070,9 +6106,14 @@ function cmdStart(root, positional, flags = {}) {
   const slotLine = slotInfo
     ? `\n  slot ${slotInfo.slot} (${slotInfo.name})${slotInfo.again ? " - already yours" : ""}`
     : "";
+  // F144: the memory that fits the words of the ticket, from the index and the archive.
+  let fit = null;
+  try {
+    fit = memoryFit(root, findTicket(root, id));
+  } catch {}
   out(
-    { ...moved.body, command: "start", ...(slotInfo ? { slot: slotInfo } : {}) },
-    moved.human + slotLine,
+    { ...moved.body, command: "start", ...(slotInfo ? { slot: slotInfo } : {}), ...(fit ? { memory: fit } : {}) },
+    moved.human + slotLine + memoryFitLines(fit),
   );
 }
 
@@ -6158,7 +6199,7 @@ function cmdTicketRelease(root, positional, flags = {}) {
 }
 
 /** Move one ticket and say what the move did. The caller holds the board lock. */
-function moveTicket(root, ticket, status, session, takenFrom) {
+function moveTicket(root, ticket, status, session, takenFrom, review = null) {
   // F132, F133: a ticket that an owner cannot read cold, or with no proof that the user asked
   // for, does not reach in-review or done. The refusal exits before anything moves.
   const unclear = ownerCheck(root, ticket, status);
@@ -6213,6 +6254,11 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.later && ["in-progress", "in-review", "done"].includes(status)) dropFields(root, moved, (key) => key === "later" || key === "later-why");
     // F136: the clock of a scope with a budget starts at its first ticket in progress.
     if (status === "in-progress") startBudgetClock(root, ticket.milestone);
+    // F141: a ticket in review says what it waits for. With no word from the agent: a live proof.
+    if (status === "in-review") {
+      setReviewWaits(root, moved, review?.kind || ticket.reviewWaits || "proof", review ? review.why : ticket.reviewWhy);
+      setField(root, moved, "review-since", new Date(attentionNow()).toISOString());
+    }
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;
     if ((status === "in-progress" || status === "in-review") && holder) writeClaim(root, ticket.id, holder, "move");
@@ -8085,7 +8131,8 @@ const MEMORY_TRY = "# Try it yourself";
 const ENTRY_RE = /^### (D\d{3,}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
 // The kind of fact a line holds. An entry with no `Type:` line is a decision, so a file from
 // before version 74 stays valid and its index does not change.
-const MEMORY_TYPES = ["correction", "preference", "decision", "rule", "pointer"];
+// F144: a record of a finished ticket and the result of a run live in the archive, not in the index.
+const MEMORY_TYPES = ["correction", "preference", "decision", "rule", "pointer", "record", "run-result"];
 // A line that no session opened for this many days is a candidate to leave.
 const MEMORY_STALE_DAYS = 30;
 // The limit warning names at most this many candidates.
@@ -8101,10 +8148,12 @@ const memoryUseFile = (root) => path.join(root, PATHS.state, "memory-use.json");
 function memoryMeta(text) {
   const meta = { type: "decision", checkOn: null };
   for (const line of String(text).split("\n")) {
-    const type = line.match(/^Type: ([a-z]+)\s*$/);
+    const type = line.match(/^Type: ([a-z-]+)\s*$/);
     const check = line.match(/^Check again on: (\d{4}-\d{2}-\d{2})\s*$/);
+    const archived = line.match(/^Archived: (\d{4}-\d{2}-\d{2})(?: - (.*))?$/);
     if (type && MEMORY_TYPES.includes(type[1])) meta.type = type[1];
     else if (check) meta.checkOn = check[1];
+    else if (archived) Object.assign(meta, { archived: archived[1], archivedWhy: (archived[2] || "").trim() });
     else break;
   }
   return meta;
@@ -8125,7 +8174,7 @@ function memoryAges(root, entries) {
   const used = memoryUseRead(root);
   const now = today();
   const limit = new Date(Date.now() - MEMORY_STALE_DAYS * 86400000).toISOString().slice(0, 10);
-  return entries.filter((e) => !memoryDead(e)).map((e) => {
+  return entries.filter((e) => !memoryDead(e) && !e.archived).map((e) => {
     const opened = /^\d{4}-\d{2}-\d{2}$/.test(used[e.id] || "") ? used[e.id] : null;
     const lastUsed = opened && opened > e.date ? opened : e.date;
     return { id: e.id, date: e.date, title: e.title, type: e.type || "decision", checkOn: e.checkOn || null, lastUsed, stale: lastUsed <= limit, checkDue: Boolean(e.checkOn && e.checkOn <= now) };
@@ -8335,7 +8384,7 @@ function aroundIndex(text) {
 function memoryIndexLines(entries) {
   // The type is a suffix, and a decision has none: the id, the date and the title stay where
   // each reader of the index expects them, and an old file gives the same index.
-  return entries.filter((e) => !memoryDead(e)).map((e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}`);
+  return entries.filter((e) => !memoryDead(e) && !e.archived).map((e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}`);
 }
 
 function memoryWrite(root, entries, tail, keep = {}) {
@@ -8348,12 +8397,13 @@ function memoryWrite(root, entries, tail, keep = {}) {
     MEMORY_INDEX_NOTE,
     "",
     ...(index.length ? index : ["- (no decisions yet)"]),
+    ...archiveIndexLine(entries),
     "",
     ...kept(keep.post),
     "## Entries",
     "",
     ...kept(keep.lead),
-    ...entries.filter((e) => !memoryDead(e)).flatMap(memoryEntryLines),
+    ...entries.filter((e) => !memoryDead(e) && !e.archived).flatMap(memoryEntryLines),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
   const eol = ((fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").match(/\r\n?|\n/) || ["\n"])[0];
@@ -8418,10 +8468,12 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const id = memoryNextId(mem.entries);
     // A new decision on the same topic keeps the type of the one it replaces.
     const type = typeFlag || (old ? old.type : null) || "decision";
-    const meta = [type !== "decision" ? `Type: ${type}` : "", checkOn ? `Check again on: ${checkOn}` : ""].filter(Boolean).join("\n");
+    // F144: a record of a ticket or the result of a run goes to the archive at once.
+    const shelved = ARCHIVE_TYPES.includes(type);
+    const meta = [shelved ? `Archived: ${today()} - a ${type}, not a rule` : "", type !== "decision" ? `Type: ${type}` : "", checkOn ? `Check again on: ${checkOn}` : ""].filter(Boolean).join("\n");
     const said = rest.join(" ").trim();
     // Text of the user that starts as a meta line would change the type or the check date.
-    if (/^(Type|Check again on): /.test(said)) {
+    if (/^(Type|Check again on|Archived): /.test(said)) {
       fail("bad-args", "the text starts with a `Type:` or `Check again on:` line. Use --type and --check-on, or reword that line.", { command: "factory help memory" });
     }
     const text = [meta, said, supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
@@ -8435,7 +8487,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     if (mark.supersededBy || mark.retired) {
       fail("bad-args", "the text ends with a line that marks a decision as superseded or retired. Put that line elsewhere in the text.", { command: "factory help memory" });
     }
-    const entry = { id, date: today(), title: title.trim(), text, type, checkOn, supersededBy: null, retired: false };
+    const entry = { id, date: today(), title: title.trim(), text, type, checkOn, supersededBy: null, retired: false, ...(shelved ? { archived: today() } : {}) };
     mem.entries.push(entry);
     if (old) {
       old.supersededBy = id;
@@ -8458,11 +8510,11 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const hint = `These open tickets name the same thing. Check each one against the decision before other work. Cancel or change the ones that the decision removes: ${FACTORY} ticket move <id> cancelled, with the reason in the ticket.`;
     const named = supersedes ? namingDecision(root, supersedes) : null;
     out(
-      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), type, checkOn, supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn, candidates } : {}),
+      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), type, checkOn, archived: shelved, supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn, candidates } : {}),
         ...(named ? { naming: named.items, namingHint: named.hint } : {}),
         ...(similarWarn ? { similar: similar.map((e) => ({ id: e.id, title: e.title })), similarWarning: similarWarn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
-      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
+      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${shelved ? `\n  a ${type} goes to the archive at once: ${FACTORY} memory find <words> finds it` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
         (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : "") + (named ? named.lines : ""),
     );
   });
@@ -8909,6 +8961,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     );
   }
 
+  // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
+  const loginsFreed = refreshLogins(root);
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
@@ -8979,9 +9033,12 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const scoutLine = scoutNotice
     ? `Brownfield trust check: ${scoutNotice.file} found ${scoutNotice.summary}. Verify claims against code, schema, and git before trusting inherited docs, comments, or tests.`
     : "";
+  // F141: the old tickets in review that say nothing of what they wait for, one time for each list.
+  const unset = reviewUnset(root, tickets, { mark: !peek });
   const say = (obj, human) => {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
-    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
+    human += (loginsFreed.length ? `\n\n${freedLine(loginsFreed)}` : "") + (unset ? `\n\nreview: ${unset.hint}` : "");
+    const body = { command: "next", ...withScoutHint, ...counts, ...(loginsFreed.length ? { loginsFreed } : {}), ...(unset ? { reviewUnset: unset } : {}), ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
     out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") +
       (saidNo.length ? `\n\nanswers of the user:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
@@ -8998,11 +9055,17 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const held = []; // in-progress or in-review under another session's id
   const parkedByUser = []; // F128: the user said not yet. next gives it to nobody.
   const laterWork = []; // F137: in Later, not for now. next gives it to nobody.
+  const onLogin = []; // F142: waits on a login of the access list: one card for the login.
+  const reviewHeld = []; // F141: in review for the user or for another ticket: no work for an agent.
+  const cannotNow = []; // F141: a live proof that an agent recorded it cannot run now, for 24 hours.
   let holder;
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.parked) parkedByUser.push(t);
     else if (t.later) laterWork.push(t);
+    else if (t.login) onLogin.push(t);
+    else if (t.status === "in-review" && (t.reviewWaits === "user" || t.reviewWaits === "ticket")) reviewHeld.push(t);
+    else if (t.status === "in-review" && t.reviewWaits === "proof" && cannotHolds(t)) cannotNow.push(t);
     else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
@@ -9018,8 +9081,19 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   // every ticket that serves a line of the brief.
   const briefIds = new Set((readBrief(root) || []).map((l) => l.id));
   const outside = (t) => briefNow !== null && !t.serves.some((s) => briefIds.has(s));
+  // F141: proof tickets in review, the oldest first. F143: new work of the milestones in work, the
+  // oldest milestone first; a bug that breaks live use first of all; a ticket of a milestone that is
+  // not in work last.
+  const inWork = milestonesInWork(tickets);
+  const workRank = (t) => (t.breaksLive ? [0, 0] : !t.milestone ? [1, inWork.length] : inWork.includes(t.milestone.toUpperCase()) ? [1, inWork.indexOf(t.milestone.toUpperCase())] : [2, 0]);
+  const byWork = (a, b) => {
+    if (a.status === "in-review" && b.status === "in-review") return reviewSince(root, a) - reviewSince(root, b);
+    if (a.status !== "todo" || b.status !== "todo") return 0;
+    const [x, y] = [workRank(a), workRank(b)];
+    return x[0] - y[0] || x[1] - y[1];
+  };
   unblocked.sort(
-    (a, b) => outside(a) - outside(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.id.localeCompare(b.id),
+    (a, b) => outside(a) - outside(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || byWork(a, b) || a.id.localeCompare(b.id),
   );
 
   // An open question of this session (factory ask) waits on the user. Work in the session's
@@ -9034,6 +9108,14 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   // a question that the goal itself waits on (--blocks-goal) leaves nothing to hand out.
   let handout = unblocked;
   if (asked.some((q) => q.blocksGoal)) handout = [];
+  // F143: with the limit of milestones in work reached, no ticket opens a new milestone. Nothing is
+  // refused: next gives the work of the milestones in work, and says what waits.
+  const workLimit = milestonesInWorkLimit(root);
+  const notInWork = inWork.length < workLimit ? [] : handout.filter((t) => t.status === "todo" && t.milestone && !t.breaksLive && !inWork.includes(t.milestone.toUpperCase()));
+  handout = handout.filter((t) => !notInWork.includes(t));
+  const limitLine = notInWork.length
+    ? `${notInWork.map((t) => t.id).join(", ")} ${notInWork.length === 1 ? "waits" : "wait"}: ${inWork.length} milestones are in work (${inWork.join(", ")}), and milestones-in-work in ${PATHS.config} is ${workLimit}. Finish one of them first.`
+    : "";
 
   if (!handout.length) {
     record(null, null);
@@ -9131,8 +9213,13 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     if (laterWork.length) {
       parts.push(`${laterWork.map((t) => t.id).join(", ")} ${laterWork.length === 1 ? "is" : "are"} in Later: not for now. ${FACTORY} ticket now <id> brings one back.`);
     }
-    if (unblocked.length) {
-      parts.push(`${unblocked.map((t) => t.id).join(", ")} ${unblocked.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
+    for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and next frees ${list.length === 1 ? "it" : "them"} when the login works.`);
+    for (const t of reviewHeld) parts.push(t.reviewWaits === "user" ? `${t.id} waits for the user to try it.` : `${t.id} waits for ${t.reviewWhy || "another ticket"}.`);
+    for (const t of cannotNow) parts.push(`${t.id} waits for a live proof that an agent cannot run now: ${t.reviewCannot.replace(/^\S+\s*/, "")}. next gives it again after 24 hours.`);
+    if (limitLine) parts.push(limitLine);
+    const freeButHeld = unblocked.filter((t) => !notInWork.includes(t));
+    if (freeButHeld.length && asked.length) {
+      parts.push(`${freeButHeld.map((t) => t.id).join(", ")} ${freeButHeld.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
     }
     const reason = `Nothing unblocked. ${parts.join(" ")}`;
     return say(
@@ -9148,6 +9235,9 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(rings.length ? { cycles: rings } : {}),
         ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
+        ...(onLogin.length ? { logins: [...loginWaits(onLogin)].map(([login, list]) => ({ login, items: list.map((t) => t.id) })) } : {}),
+        ...(reviewHeld.length || cannotNow.length ? { review: [...reviewHeld, ...cannotNow].map((t) => ({ item: t.id, waits: t.reviewWaits, ...(cannotHolds(t) ? { cannot: t.reviewCannot } : {}) })) } : {}),
+        ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
@@ -9216,6 +9306,13 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
           (reviewGates
             ? " Only at a review gate before the handoff does it wait: ask, then stop. After the handoff, record it with ticket wait and continue."
             : parked);
+  // F141: a ticket that waits for a live proof is work for an agent: prove it, then done.
+  const proving = pick.status === "in-review" && pick.reviewWaits === "proof";
+  if (proving) {
+    hint = proofHint(pick) + (known ? knownLine : " Low risk: check it yourself. Normal risk: green checks and one review (your own structured review or a second agent). Use blind verification only at a milestone end, before a push, or for high risk. Use browser-qa for a UI journey.") +
+      (reviewGates ? " Only at a review gate before the handoff does it wait: ask, then stop. After the handoff, record it with ticket wait and continue." : parked);
+  }
+  if (limitLine) hint += ` ${limitLine}`;
 
   const entry = record(pick.id, pick.status);
   const pendingMove = reviewGates
@@ -9305,6 +9402,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       ...(stalled ? { stalled } : {}),
       ...(firstSlice ? { firstSlice: { milestone: home.id, path: home.path } } : {}),
       ...(over ? { overBudget: over } : {}),
+      ...(proving ? { review: { waits: "proof", since: new Date(reviewSince(root, pick)).toISOString() } } : {}),
+      ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
       ...(known ? { mode: "known" } : {}),
       ...(ordering ? { ordering } : {}),
       ...(warnings.length ? { warnings } : {}),
@@ -9318,6 +9417,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       (handoff ? `\n  ${hint}\n\n  Hand-off:\n  ${handoff.replace(/\n/g, "\n  ")}` : "") +
       (stalled ? `\n  ${hint}` : firstSlice && !handoff ? `\n  ${firstSlice}` : "") +
       (over && !stalled ? `\n  ${over.hint}` : "") +
+      (proving && !stalled && !handoff ? `\n  ${proofHint(pick)}` : "") +
+      (limitLine ? `\n  ${limitLine}` : "") +
       (known && !stalled ? `\n ${knownLine}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
       warningLines(warnings),
@@ -9375,172 +9476,6 @@ function blockerNumbers(root, waiting, limited) {
   };
 }
 
-// ─────────────────────────────────────────── attention: what the questions cost the user (F122)
-
-// Each question to the user leaves 2 lines in one append-only file: one when it is asked, one
-// when it is answered. The file is local state, like questions.json: it holds question text,
-// and an append-only file that each worktree writes does not merge. Each line is JSON:
-//   { at, event: "asked", kind: "ask"|"wait"|"review", id, text, default? }
-//   { at, event: "answered", kind, id, answer?, usedDefault?, asked?, questions?: [{ text, usedDefault }] }
-//   { at, event: "closed", kind, id }      - the question left with no answer
-//   { at, event: "answered", ..., usedDefault: true, byTimeLimit: true, minutes } - F120: the
-//     time limit took the default; at is the end of the limit, not the time of the check
-const ATTENTION_FILE = ["state", "attention.jsonl"];
-const ATTENTION_DAYS = 7;
-
-/** The time now. FACTORY_NOW sets it, so that a test gets exact numbers. */
-function attentionNow() {
-  const set = Date.parse(process.env.FACTORY_NOW || "");
-  return Number.isFinite(set) ? set : Date.now();
-}
-
-/** One line in the attention file. A failed write never stops the command. */
-function recordAttention(root, entry) {
-  if (!root) return;
-  try {
-    const file = path.join(root, HOME, ...ATTENTION_FILE);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, JSON.stringify({ at: new Date(attentionNow()).toISOString(), ...entry }) + "\n");
-  } catch {}
-}
-
-/** True when the answer is the recorded default: the same words, or the word "default". */
-function tookDefault(answer, dflt) {
-  const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "").trim();
-  if (!norm(dflt) || !norm(answer)) return false;
-  return norm(answer) === norm(dflt) || ["default", "the default", "take the default"].includes(norm(answer));
-}
-
-/** The answered questions in the feedback of a plan review. An answer line that ends with
- *  "(your recommendation)" is the default. */
-function reviewAnswers(feedback) {
-  const found = [];
-  let title = null;
-  for (const line of String(feedback || "").split(/\r?\n/)) {
-    const head = line.match(/^#{1,6}\s+Q\d+[.:]\s*(.+?)(?:\s*\(lines? [^)]*\))?\s*$/);
-    const answer = line.match(/^Answer:\s*(.*)$/);
-    if (head) title = head[1];
-    else if (answer && title !== null) {
-      found.push({ text: title, usedDefault: /\(your recommendation\)\s*$/.test(answer[1]) });
-      title = null;
-    } else if (/^#{1,6}\s/.test(line)) title = null;
-  }
-  return found;
-}
-
-/** The end of a plan review: an answer, or a page that closed with no answer. */
-function reviewAttention(root, id, review) {
-  if (!review || review.decision === "dismissed") return recordAttention(root, { event: "closed", kind: "review", id });
-  recordAttention(root, { event: "answered", kind: "review", id, ...(typeof review.at === "string" ? { at: review.at } : {}), questions: reviewAnswers(review.feedback) });
-}
-
-/** The topic of a question: for a plan question, the title before the first colon. For each
- *  other question, and for a plan title with no colon, the first 3 words. */
-function questionTopic(kind, text) {
-  const t = String(text || "").replace(/\s+/g, " ").trim();
-  const colon = t.indexOf(":");
-  const head = kind === "review" && colon > 0 ? t.slice(0, colon) : t.split(" ").slice(0, 3).join(" ");
-  return head.replace(/[?.!,;:]+$/, "").trim();
-}
-
-/** The cost of the questions in the last 7 days, read from the attention file. Work facts
- *  only: it counts minutes that passed, and it estimates nothing. */
-function attentionNumbers(root) {
-  const now = attentionNow();
-  const from = now - ATTENTION_DAYS * 86_400_000;
-  let raw = "";
-  try {
-    raw = fs.readFileSync(path.join(root, HOME, ...ATTENTION_FILE), "utf8");
-  } catch {}
-  const events = raw.split("\n").flatMap((line) => {
-    try {
-      const e = JSON.parse(line);
-      const t = Date.parse(e.at);
-      return e && e.kind && e.id && Number.isFinite(t) && t <= now ? [{ ...e, t }] : [];
-    } catch {
-      return [];
-    }
-  }).map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
-
-  // Pair each asked line with the next answered or closed line of the same question.
-  const open = new Map();
-  const waits = [];
-  for (const e of events) {
-    const key = `${e.kind}:${e.id}`;
-    let w = open.get(key);
-    if (e.event === "asked") {
-      // A question asked again while it is open is the same wait.
-      if (w) Object.assign(w, { text: e.text || w.text, default: e.default || "" });
-      else {
-        w = { kind: e.kind, text: e.text || "", default: e.default || "", asked: e.t, end: null, answers: null };
-        open.set(key, w);
-        waits.push(w);
-      }
-      continue;
-    }
-    if (e.event !== "answered" && e.event !== "closed") continue;
-    if (!w) {
-      // A question from before this file: its answer line carries the asked time.
-      const asked = Date.parse(e.asked);
-      if (e.event !== "answered" || !Number.isFinite(asked) || asked > e.t) continue;
-      w = { kind: e.kind, text: e.text || "", default: e.default || "", asked, end: null, answers: null };
-      waits.push(w);
-    }
-    open.delete(key);
-    w.end = e.t;
-    // F120: the time limit took the default. The wait ends, but the user gave no answer: it
-    // counts for the blocked time, not for the answers, the median or the default share.
-    if (e.event === "answered" && e.byTimeLimit) continue;
-    if (e.event === "answered") {
-      const mark = (v) => (typeof v === "boolean" ? v : null);
-      w.answers = e.kind === "review" && Array.isArray(e.questions) && e.questions.length
-        ? e.questions.map((q) => ({ text: String(q.text || ""), usedDefault: mark(q.usedDefault) }))
-        : [{ text: w.text, usedDefault: mark(e.usedDefault) }];
-    }
-  }
-
-  const recent = waits.filter((w) => (w.end ?? now) >= from);
-  const answered = recent.filter((w) => w.answers);
-  // Blocked time: the minutes with 1 or more open waits. An ask with a default holds no work.
-  const spans = recent
-    .filter((w) => w.kind !== "ask" || !w.default)
-    .map((w) => [Math.max(w.asked, from), w.end ?? now])
-    .sort((a, b) => a[0] - b[0]);
-  let blockedMs = 0;
-  let reach = -Infinity;
-  for (const [start, end] of spans) {
-    if (end > reach) blockedMs += end - Math.max(start, reach);
-    reach = Math.max(reach, end);
-  }
-  const times = answered.map((w) => w.end - w.asked).sort((a, b) => a - b);
-  const mid = times.length >> 1;
-  const medianMs = !times.length ? null : times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2;
-  const marks = answered.flatMap((w) => w.answers).filter((a) => a.usedDefault !== null);
-  const defaults = marks.filter((a) => a.usedDefault).length;
-
-  // A topic where the last 3 answers were the default, with the last one in the 7 days.
-  const topics = new Map();
-  for (const w of waits.filter((x) => x.answers).sort((a, b) => a.end - b.end)) {
-    for (const a of w.answers) {
-      const topic = questionTopic(w.kind, a.text);
-      if (a.usedDefault === null || !topic) continue;
-      const seen = topics.get(topic.toLowerCase()) || { topic, run: 0, last: 0 };
-      topics.set(topic.toLowerCase(), { topic, run: a.usedDefault ? seen.run + 1 : 0, last: w.end });
-    }
-  }
-  return {
-    days: ATTENTION_DAYS,
-    questions: recent.reduce((n, w) => n + (w.answers ? w.answers.length : 1), 0),
-    answered: answered.reduce((n, w) => n + w.answers.length, 0),
-    blockedMinutes: Math.round(blockedMs / 60_000),
-    medianAnswerMinutes: medianMs === null ? null : Math.round(medianMs / 60_000),
-    defaultAnswers: defaults,
-    comparedAnswers: marks.length,
-    defaultShare: marks.length ? Math.round((defaults / marks.length) * 100) / 100 : null,
-    defaultTopics: [...topics.values()].filter((t) => t.run >= 3 && t.last >= from).map((t) => ({ topic: t.topic, times: t.run })).sort((a, b) => b.times - a.times || a.topic.localeCompare(b.topic)),
-  };
-}
-
 /** What makes this install differ from the harness, said by status and next: hooks that no
  *  version shipped (review 2d.3), an agreement that update keeps at an old version because it
  *  holds lines of the project (UPD-H2), and git hooks that git does not run (UPD-L6). */
@@ -9577,6 +9512,7 @@ function boardStanding(root, tickets) {
 
 function cmdStatus(root) {
   applyDefaultAfter(root);
+  const loginsFreed = refreshLogins(root);
   const decided = decidedList(root);
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);
@@ -9603,7 +9539,7 @@ function cmdStatus(root) {
 
   // F134, F136, F137, F138: where we are first, then the logins, the mode, Later and the stops.
   const { where, access, mode, later, stalled, checksOff, head } = ownerStatus(root, tickets);
-  const lines = ["status", ...head];
+  const lines = ["status", ...head, ...(loginsFreed.length ? [`  ${freedLine(loginsFreed)}`] : [])];
   lines.push("  in progress:", ...(inProgress.length
     ? inProgress.map((t) => `    ${t.item.padEnd(6)} ${t.title}  - ` +
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
@@ -9678,7 +9614,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", where, access, mode, later, stalled, checksOff, inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", where, access, mode, later, stalled, checksOff, ...(loginsFreed.length ? { loginsFreed } : {}), inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -9839,7 +9775,8 @@ function cmdBrief(root, positional, flags) {
       fs.writeFileSync(file, before.replace(/\n*$/, "\n") + `R${top + 1}. ${text}\n`);
       return `R${top + 1}`;
     });
-    return out({ status: "ok", command: "brief add", id, text, path: PATHS.brief }, `${id}  ${text}\n  added to ${PATHS.brief}. Point a ticket at it: ${FACTORY} ticket serves <id> ${id}`);
+    const catchAll = catchAllWarnings([{ id, text }]);
+    return out({ status: "ok", command: "brief add", id, text, path: PATHS.brief, ...(catchAll.length ? { catchAll } : {}) }, `${id}  ${text}\n  added to ${PATHS.brief}. Point a ticket at it: ${FACTORY} ticket serves <id> ${id}` + catchAll.map((w) => `\n  warning: ${w}`).join(""));
   } else if (sub && sub !== "outside") {
     fail("bad-args", "brief takes: set, add, outside, or nothing to print it", { command: "factory help brief" });
   }
@@ -9863,7 +9800,7 @@ function cmdBrief(root, positional, flags) {
   const noTicket = lines.filter((l) => !l.tickets).length;
   const unverifiedDone = lines.reduce((sum, l) => sum + Math.max(0, l.done - l.verified), 0);
   const twice = [...new Set(lines.map((l) => l.id).filter((id, i, all) => all.indexOf(id) !== i))];
-  const warning = twice.length ? `${twice.join(", ")} ${twice.length === 1 ? "is" : "are"} in the brief more than once. Give each line its own id.` : "";
+  const warning = [twice.length ? `${twice.join(", ")} ${twice.length === 1 ? "is" : "are"} in the brief more than once. Give each line its own id.` : "", ...(sub === "set" ? catchAllWarnings(brief) : [])].filter(Boolean).join(" ");
   const formatLine = (l) => {
     if (!l.tickets) return "no ticket";
     if (!l.done) return `${plural(l.tickets, "ticket")}, 0 done`;
@@ -10654,6 +10591,8 @@ function questionCards(root, offset = 0) {
     if (!q.needs) legacy.push({ ...base, on: q.text });
     else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], yes: q.yes || "", recommend: q.recommend || "", why: q.why || "", blocker: q.blocker || "", rechecked: q.rechecked || null, on: q.text });
   }
+  // F142: one card for each expired login with tickets that wait, not one for each ticket.
+  cards.push(...loginCards(root, readTickets(root)));
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   const byBlocker = new Map();
   for (const c of cards) if (c.blocker) byBlocker.set(blockerKey(c.blocker), [...(byBlocker.get(blockerKey(c.blocker)) || []), c]);
@@ -10816,6 +10755,11 @@ function renderQuestionPage(root, order, plan = null) {
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
+    if (card.login) {
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
+      continue;
+    }
     const { options, recommended } = cardOptions(card);
     lines.push(":::question", `${headline(card)}: ${card.question}`, "");
     if (cardKind(card) === "old") lines.push(OLD_CARD_LINE, "");
@@ -10841,7 +10785,7 @@ function staleCards(cards) {
     return !Number.isFinite(t) || t <= limit;
   };
   return cards
-    .filter((c) => Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
+    .filter((c) => !c.login && Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -10870,7 +10814,7 @@ function pageCards(order, page) {
 function noChoiceCards(cards) {
   const choices = '--option "<label> - <what it means and what it costs>" --option "<label> - <what it means and what it costs>"';
   return cards
-    .filter((c) => cardKind(c) === "old")
+    .filter((c) => !c.login && cardKind(c) === "old")
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -11323,6 +11267,7 @@ function applyQuestionReview(root, review, { record = null } = {}) {
   const skipped = [];
   const used = new Set();
   const groupAnswers = [];
+  const loginAnswers = [];
   const clean = (s) => (s ? redact(root, oneLine(String(s).replace(/[\r\n]+/g, " "), "the answer")) : "");
   for (const a of all) {
     const ref = refOf(a.header);
@@ -11338,6 +11283,10 @@ function applyQuestionReview(root, review, { record = null } = {}) {
       continue;
     }
     const card = hits[0];
+    if (card.login) {
+      loginAnswers.push({ card, a });
+      continue;
+    }
     if (card.group) {
       groupAnswers.push({ ...groupOfAnswer(a, card), n: a.n, note: clean(a.note) });
       continue;
@@ -11448,6 +11397,12 @@ function applyQuestionReview(root, review, { record = null } = {}) {
       followed.push(...followBlocker(root, p.name, p.state));
     }
   });
+  // F142: a login card: check the login again, or park its tickets.
+  for (const { card, a } of loginAnswers) {
+    const r = applyLoginAnswer(root, card, a, stamp);
+    if (r) applied.push({ n: a.n, ticket: null, question: card.question, ...r });
+    else skipped.push({ n: a.n, header: a.header, item: card.item, why: `a login card takes one of its 2 buttons: "${RENEWED}" or "Not yet"` });
+  }
   const page = writeQuestionPage(root);
   // F128: the cards that were not on the page of this review wait on the next page.
   const seen = new Set((record?.cards || []).map((c) => c.item));
@@ -12361,17 +12316,20 @@ function whereStanding(root, tickets) {
   const active = milestones.filter((m) => open.some((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()));
   const last = [...milestones].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).pop();
   const goal = (active.length ? active : last ? [last] : []).map((m) => `${m.id} ${m.title}`.trim()).join("; ");
-  const noTicket = lines ? lines.filter((l) => !l.tickets).length : 0;
+  const briefNoTicket = lines ? lines.filter((l) => !l.tickets).map((l) => l.id) : [];
+  const noTicket = briefNoTicket.length;
+  const proofWaits = proofWaitsStanding(root, tickets);
   const names = open.slice(0, 3).map((t) => t.title || t.id).join("; ");
   const left = finished
     ? "Nothing is left."
     : [
         open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "",
         theirs.length ? forYou : "",
-        noTicket ? `${plural(noTicket, "line")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
+        proofWaits.count ? `${plural(proofWaits.count, "ticket")} ${proofWaits.count === 1 ? "waits" : "wait"} for a live proof by an agent, the oldest for ${plural(proofWaits.oldestDays, "day")}.` : "",
+        noTicket ? `${briefNoTicket.join(", ")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
       ].filter(Boolean).join(" ") || `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
   const expired = accessList(root).filter((l) => l.state === "expired").map((l) => l.name);
-  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length };
+  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length, proofWaits, briefNoTicket };
 }
 
 function whereLines(where) {
@@ -12775,6 +12733,677 @@ function cmdMilestoneBudget(root, positional) {
     );
   });
 }
+// ─────────────────────────────────────────── a ticket in review is work (F141)
+
+// A ticket in review waits for one thing: a live proof that an agent can run (proof), a try by the
+// user (user), or another ticket (ticket). A proof ticket is free work for an agent; the other two
+// hold no stop. With no word from the agent, the move to in-review records proof: "an agent can
+// prove it" is the safe reading for the time of the user.
+const REVIEW_KINDS = ["proof", "user", "ticket"];
+// An agent that cannot prove a ticket now records why. The reason holds for this long.
+const CANNOT_PROVE_MS = 24 * 60 * 60_000;
+
+/** The time of a recorded "cannot prove it now", or null. */
+const cannotAt = (t) => {
+  const at = Date.parse(String(t.reviewCannot || "").split(" ")[0]);
+  return Number.isFinite(at) ? at : null;
+};
+
+/** True while the reason of an agent that cannot prove a ticket holds. */
+const cannotHolds = (t) => {
+  const at = cannotAt(t);
+  return at !== null && attentionNow() - at < CANNOT_PROVE_MS;
+};
+
+/** When a ticket started to wait in review: review-since, or the time its file last changed. */
+function reviewSince(root, t) {
+  const at = Date.parse(t.reviewSince || "");
+  if (Number.isFinite(at)) return at;
+  try {
+    return fs.statSync(path.join(root, t.path)).mtimeMs;
+  } catch {
+    return attentionNow();
+  }
+}
+
+/** Record what a ticket in review waits for. The caller holds the board lock. */
+function setReviewWaits(root, ticket, kind, why) {
+  const since = reviewSince(root, ticket);
+  setField(root, ticket, "review-waits", kind);
+  setField(root, ticket, "review-why", why ? redact(root, why) : "");
+  if (!ticket.reviewSince) setField(root, ticket, "review-since", new Date(since).toISOString());
+  if (ticket.reviewCannot) setField(root, ticket, "review-cannot", "");
+}
+
+/** The kind and reason that a move to in-review records: --waits and --why, or proof. */
+function reviewAtMove(flags) {
+  const kind = flags?.waits === undefined ? "proof" : String(flags.waits).toLowerCase();
+  if (!REVIEW_KINDS.includes(kind)) fail("bad-args", `--waits takes one of: ${REVIEW_KINDS.join(", ")}`, { command: "factory help ticket" });
+  return { kind, why: flags?.why ? oneLine(String(flags.why), "--why").replace(/\s+/g, " ").trim() : "" };
+}
+
+/** factory ticket review <id> proof|user|ticket ["<why or which ticket>"] [--cannot "<why>"] */
+function cmdTicketReview(root, positional, flags) {
+  const [id, given, ...rest] = positional;
+  const usage = `${FACTORY} ticket review <id> proof|user|ticket ["<why, or which ticket>"]   # or proof --cannot "<why, and what is needed>"`;
+  const kind = String(given || "").toLowerCase();
+  if (!id || !REVIEW_KINDS.includes(kind)) fail("bad-args", usage, { command: "factory help ticket" });
+  const why = oneLine(rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
+  const cannot = flags.cannot === undefined ? null : oneLine(String(flags.cannot), "--cannot").replace(/\s+/g, " ").trim();
+  if (cannot !== null && kind !== "proof") fail("bad-args", "--cannot goes with proof: it records why an agent cannot prove the ticket now");
+  if (cannot === "") fail("bad-args", `say why you cannot prove it now, and what is needed: ${usage}`);
+  // A login that expired is no reason in words: the ticket waits on the login, and one card asks for it.
+  const login = cannot ? accessLogins(root).find((l) => new RegExp(`(^|[^\\w])${l.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`, "i").test(cannot)) : null;
+  if (login) fail("use-login", `the reason names the login ${login.name}. A ticket that needs a login waits on it, and one card asks the user: ${FACTORY} ticket wait ${id} --login "${login.name}"`, { command: `${FACTORY} ticket wait ${id} --login "${login.name}"` });
+  withBoardLock(root, () => {
+    const tickets = readTickets(root);
+    const ticket = tickets.find((t) => t.id.toUpperCase() === String(id).toUpperCase());
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: only open work waits in review`);
+    if (kind === "ticket") {
+      const named = (why.match(/\b[FBC]\d{3,}\b/gi) || []).map((x) => x.toUpperCase());
+      if (!named.length || !named.every((n) => tickets.some((t) => t.id.toUpperCase() === n) && n !== ticket.id.toUpperCase())) {
+        fail("bad-args", `name the ticket that ${ticket.id} waits for: ${FACTORY} ticket review ${ticket.id} ticket "<id of the other ticket>"`);
+      }
+    }
+    guardHeld(root, ticket, flags);
+    setReviewWaits(root, ticket, kind, why);
+    if (cannot) setField(root, ticket, "review-cannot", `${new Date(attentionNow()).toISOString()} ${redact(root, cannot)}`);
+    const words = {
+      proof: cannot
+        ? `${ticket.id} waits for a live proof, and you cannot prove it now: ${cannot}. next gives it again after 24 hours.`
+        : `${ticket.id} waits for a live proof by an agent: it is free work, and next gives it before new work.`,
+      user: `${ticket.id} waits for the user to try it. It holds no stop.`,
+      ticket: `${ticket.id} waits for ${why}. It holds no stop.`,
+    }[kind];
+    out({ status: "ok", command: "ticket review", item: ticket.id, waits: kind, why: why || null, ...(cannot ? { cannot } : {}), path: ticket.path }, words);
+  });
+}
+
+/** The proof tickets of the board, for the 3 lines: their count and the age of the oldest. */
+function proofWaitsStanding(root, tickets) {
+  const proof = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "proof");
+  const oldest = proof.length ? Math.min(...proof.map((t) => reviewSince(root, t))) : null;
+  return { count: proof.length, oldestDays: oldest === null ? null : Math.max(0, Math.floor((attentionNow() - oldest) / 86_400_000)) };
+}
+
+/** The hint of next for a proof ticket. */
+const proofHint = (t) =>
+  `${t.id} waits for a live proof. Prove each "Done when" line on the environment that it names: run it there, keep a screenshot or a log, and record it with ${FACTORY} ticket evidence ${t.id} <path> "<what it shows, on which environment>". Then ${FACTORY} ticket move ${t.id} done. If you cannot prove it now: ${FACTORY} ticket review ${t.id} proof --cannot "<why, and what is needed>".`;
+
+/** The old tickets in review with no field, said one time for each list of them. */
+function reviewUnset(root, tickets, { mark }) {
+  const ids = tickets.filter((t) => t.status === "in-review" && !t.reviewWaits).map((t) => t.id);
+  if (!ids.length) return null;
+  const file = path.join(root, HOME, "state", "review-unset-said");
+  const key = ids.join(",");
+  try {
+    if (fs.readFileSync(file, "utf8").trim() === key) return null;
+  } catch {}
+  if (mark) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, key + "\n");
+  }
+  return { tickets: ids, hint: `${plural(ids.length, "ticket")} in review ${ids.length === 1 ? "says" : "say"} nothing of what ${ids.length === 1 ? "it waits" : "they wait"} for: ${ids.join(", ")}. Set it for each one: ${FACTORY} ticket review <id> proof|user|ticket ["<why, or which ticket>"]. proof is work for an agent; user and ticket hold no stop.` };
+}
+
+// ─────────────────────────────────────────── a ticket waits on a login (F142)
+
+// A login that expired is one card, not one question for each ticket. A ticket that needs it
+// records `login: <name>`, with no question of its own. next, status and the stop check run the
+// check of such a login when its last result is older than this, and free the tickets when it works.
+const LOGIN_RECHECK_MS = 30 * 60_000;
+const RENEWED = "I renewed it - check again";
+
+/** Run the check command of one login: ok, expired or unknown. No output is kept or printed. */
+function runLoginCheck(root, login) {
+  if (!login.check) return "unknown";
+  const r = spawnSync(login.check, { cwd: root, shell: true, stdio: "ignore", timeout: ACCESS_LIMIT_MS, killSignal: "SIGKILL" });
+  const known = r.status !== null && !r.error && r.status !== 126 && r.status !== 127;
+  return !known ? "unknown" : r.status === 0 ? "ok" : "expired";
+}
+
+/** Run the checks of the named logins and keep the states. */
+function checkLogins(root, names) {
+  const state = readAccessState(root);
+  const checked = new Date().toISOString();
+  for (const login of accessLogins(root).filter((l) => names.includes(l.name))) state[login.name] = { state: runLoginCheck(root, login), checked };
+  const file = path.join(root, HOME, ...ACCESS_STATE);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
+  return state;
+}
+
+/** The open tickets that wait on each login, not parked. */
+function loginWaits(tickets) {
+  const map = new Map();
+  for (const t of tickets) if (OPEN_STATUSES.includes(t.status) && t.login && !t.parked) map.set(t.login, [...(map.get(t.login) || []), t]);
+  return map;
+}
+
+/** Check each login that tickets wait on when its last result is older than 30 minutes, and free
+ *  the tickets of each login that works. Returns [{ item, login }]. */
+function refreshLogins(root) {
+  const waits = loginWaits(readTickets(root));
+  if (!waits.size) return [];
+  const before = readAccessState(root);
+  const due = [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS));
+  const state = due.length ? checkLogins(root, due) : before;
+  const free = [...waits.entries()].filter(([name]) => state[name]?.state === "ok");
+  if (!free.length) return [];
+  return withBoardLock(root, () => {
+    const freed = [];
+    for (const [name] of free) {
+      for (const t of readTickets(root).filter((x) => x.login === name)) {
+        dropFields(root, t, (key) => key === "login" || key === "login-since");
+        freed.push({ item: t.id, login: name });
+      }
+    }
+    return freed;
+  });
+}
+
+const freedLine = (freed) => `the login ${[...new Set(freed.map((f) => f.login))].join(", ")} works again: ${freed.map((f) => f.item).join(", ")} ${freed.length === 1 ? "is" : "are"} free work now.`;
+
+/** ticket wait <id> --login "<name>": the ticket waits on a login of the access list. */
+function waitOnLogin(root, id, given) {
+  const name = oneLine(String(given), "--login").trim();
+  const logins = accessLogins(root);
+  const login = logins.find((l) => l.name.toLowerCase() === name.toLowerCase());
+  if (!login) fail("unknown-login", `${JSON.stringify(name)} is not a login of "## Access" in ${PROJECT_RULES}. The logins: ${logins.length ? logins.map((l) => l.name).join(", ") : "none"}.`);
+  if (!login.check) fail("login-no-check", `the login ${login.name} has no check command, so nothing can see when it works again. Add one to its line in "## Access" of ${PROJECT_RULES}: check: \`<a command that exits 0 while the login works>\``);
+  const state = checkLogins(root, [login.name])[login.name].state;
+  if (state === "ok") fail("login-works", `the check of ${login.name} passes now: the login works. Continue the work of ${id}.`);
+  withBoardLock(root, () => {
+    const ticket = findTicket(root, id);
+    if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
+    if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: nothing waits on it`);
+    setField(root, ticket, "login", login.name);
+    if (!ticket.loginSince) setField(root, ticket, "login-since", new Date(attentionNow()).toISOString());
+    const waiting = (loginWaits(readTickets(root)).get(login.name) || []).length;
+    out(
+      { status: "ok", command: "ticket wait", item: ticket.id, login: login.name, state, waiting, path: ticket.path },
+      `${ticket.id} waits on the login ${login.name} (${state}). It is no question of its own: the question page has one card for the login, now with ${plural(waiting, "ticket")}. ` +
+        `next checks the login every 30 minutes and frees the tickets when it works. Do the other work now.`,
+    );
+  });
+}
+
+/** One card for each expired login with tickets that wait. */
+function loginCards(root, tickets) {
+  const state = readAccessState(root);
+  const logins = accessLogins(root);
+  return [...loginWaits(tickets).entries()]
+    .filter(([name]) => state[name]?.state === "expired")
+    .map(([name, waiting]) => {
+      const line = (rulesSection(readRules(root), "Access") || []).find((l) => l.startsWith(`- ${name}:`)) || "";
+      const renew = (line.match(/renews? by ([^,]+?)(?:,\s*check:|$)/i) || [])[1]?.trim() || logins.find((l) => l.name === name)?.check || "";
+      const asked = waiting.map((t) => t.loginSince).filter(Boolean).sort()[0] || null;
+      return {
+        login: name,
+        item: `L-${name}`,
+        ticket: null,
+        header: noColon(`${name} login expired`),
+        question: `${plural(waiting.length, "ticket")} wait`,
+        titles: waiting.map((t) => t.title || t.id),
+        tickets: waiting.map((t) => t.id),
+        renew,
+        asked,
+        session: null,
+        needs: "access",
+      };
+    });
+}
+
+const loginOptions = (card) => [RENEWED, `${NOT_YET} - the ${plural(card.tickets.length, "ticket")} ${card.tickets.length === 1 ? "is" : "are"} parked until you open them`];
+
+/** The answer to a login card: check the login again, or park its tickets. */
+function applyLoginAnswer(root, card, a, stamp) {
+  const said = String((Array.isArray(a.parts) && a.parts[0]) || a.raw || "").trim();
+  if (sameText(said, RENEWED) || said.startsWith(RENEWED)) {
+    const state = checkLogins(root, [card.login])[card.login].state;
+    if (state !== "ok") return { item: card.item, header: card.header, answer: `still ${state}: the check of ${card.login} does not pass, and the card stays`, effect: "login" };
+    const freed = refreshLogins(root);
+    for (const f of freed) recordAnswerChange(root, { item: f.item, question: card.header, answer: `the ${card.login} login works again: the ticket is free`, session: "" });
+    return { item: card.item, header: card.header, answer: `the ${card.login} login works: ${freed.map((f) => f.item).join(", ")} ${freed.length === 1 ? "is" : "are"} free`, effect: "login" };
+  }
+  if (said.startsWith(NOT_YET)) {
+    withBoardLock(root, () => {
+      for (const t of readTickets(root).filter((x) => card.tickets.includes(x.id))) {
+        setField(root, t, "parked", stamp);
+        setField(root, t, "parked-by", "login");
+      }
+    });
+    return { item: card.item, header: card.header, answer: `${card.tickets.join(", ")} parked. ${FACTORY} ticket unpark <id> brings one back`, effect: "login", parked: false };
+  }
+  return null;
+}
+
+// ─────────────────────────────────────────── milestones in work, and the brief link (F143)
+
+const MILESTONES_IN_WORK = 3;
+
+/** The limit of milestones in work: `milestones-in-work:` in .factory/config, or 3. */
+function milestonesInWorkLimit(root) {
+  const n = Number(readConfig(root)["milestones-in-work"]);
+  return Number.isInteger(n) && n > 0 ? n : MILESTONES_IN_WORK;
+}
+
+/** The ids of the milestones in work: a ticket in progress or in review, or a done ticket and
+ *  open work. Oldest first, by number. */
+function milestonesInWork(tickets) {
+  const by = new Map();
+  for (const t of tickets) {
+    if (!t.milestone) continue;
+    const key = t.milestone.toUpperCase();
+    by.set(key, [...(by.get(key) || []), t]);
+  }
+  return [...by.entries()]
+    .filter(([, own]) => own.some((t) => t.status === "in-progress" || t.status === "in-review") || (own.some((t) => t.status === "done") && own.some((t) => OPEN_STATUSES.includes(t.status))))
+    .map(([id]) => id)
+    .sort((a, b) => (Number(a.replace(/\D/g, "")) || 0) - (Number(b.replace(/\D/g, "")) || 0) || a.localeCompare(b));
+}
+
+// A line of the brief that fits each ticket says nothing of what must work. The rule, with no
+// model: a line that names all the work (every, each, all, any + ticket, task, item, issue or
+// work), everything, or the backlog or the board as a whole.
+const CATCH_ALL = /\b(?:every|each|all|any)\s+(?:of\s+the\s+)?(?:open\s+|other\s+|remaining\s+)?(?:tickets?|tasks?|items?|issues?|work)\b|\beverything\b|\b(?:the\s+)?(?:whole\s+|entire\s+)?(?:backlog|board)\b/i;
+
+function catchAllWarnings(lines) {
+  return lines.filter((l) => CATCH_ALL.test(l.text)).map((l) => `${l.id} fits each ticket: "${l.text}". A line of the brief says what must work for the user. Write it that way, or remove it.`);
+}
+
+// ─────────────────────────────────────────── where the user sees a plan
+
+const PLAN_RECENT_MS = 24 * 60 * 60_000;
+
+/** factory review --list: the plans that wait for the user or that changed in the last 24 hours,
+ *  with the review address of one that a review shows now, then the 3 first lines of status. It
+ *  opens no page and starts no process. */
+function cmdReviewList(root) {
+  const dir = path.join(root, PATHS.plans);
+  let live = null;
+  try {
+    const st = JSON.parse(fs.readFileSync(path.join(root, HOME, "state", "review.json"), "utf8"));
+    if (Number.isInteger(Number(st.pid)) && pidAlive(Number(st.pid)) && Array.isArray(st.pages)) live = { url: st.url || null, pages: st.pages.map((p) => projectRel(root, path.resolve(root, p))) };
+  } catch {}
+  const plans = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
+    .filter((f) => /\.(?:md|markdown)$/i.test(f) && `${PATHS.plans}${f}` !== QUESTION_PAGE)
+    .flatMap((f) => {
+      const rel = `${PATHS.plans}${f}`;
+      const full = path.join(root, rel);
+      const changed = fs.statSync(full).mtimeMs;
+      const reviewing = Boolean(live?.pages.includes(rel));
+      const answered = fs.existsSync(reviewFileFor(full)) && fs.statSync(reviewFileFor(full)).mtimeMs >= changed;
+      if (!reviewing && Date.now() - changed > PLAN_RECENT_MS) return [];
+      const title = fs.readFileSync(full, "utf8").match(/^#\s+(.+)$/m)?.[1]?.trim() || f.replace(/\.(?:md|markdown)$/i, "");
+      return [{ title, path: rel, changed: new Date(changed).toISOString(), review: reviewing ? live.url : null, answered }];
+    })
+    .sort((a, b) => Number(Boolean(b.review)) - Number(Boolean(a.review)) || b.changed.localeCompare(a.changed));
+  const where = whereStanding(root, readTickets(root));
+  const lines = whereLines(where);
+  out(
+    { status: "ok", command: "review --list", plans, where },
+    (plans.length
+      ? plans.map((p) => `${p.title}\n  ${p.path}${p.review ? `\n  on the review page now: ${p.review}` : p.answered ? "\n  the user answered it" : `\n  show it: ${FACTORY} review ${p.path}`}`).join("\n")
+      : "No plan waits for the user, and no plan changed in the last 24 hours.") +
+      `\n\n${lines.join("\n")}`,
+  );
+}
+// ─────────────────────────────────────────── a memory with 2 shelves (F144)
+
+// The index holds what an agent must know in each session: rules, preferences and live decisions.
+// The archive holds the record of what was done: an entry keeps its file in .factory/memory/,
+// carries the line `Archived: <date>`, and leaves the index and the entries of memory.md. Nothing
+// is deleted. `memory find` and `start` read both shelves.
+const ARCHIVE_TYPES = ["record", "run-result"];
+const NEVER_AUTO_TYPES = ["rule", "preference", "correction", "pointer"];
+// Words that keep an entry in the index: a line about money, security or credentials, or the
+// user's own words, goes to the user, never to the archive by a command.
+const KEEP_WORDS = /\b(?:money|spend\w*|budgets?|usd|cost limits?|security|secrets?|credentials?|keys?|tokens?|passwords?|production|delet\w*)\b|\bthe user\b/i;
+// A title that starts with a ticket or milestone id is the record of that work.
+const RECORD_TITLE = /^(?:[FBC]\d{3,}|M\d+)\b/;
+
+/** The line at the end of the index that names the archive, or nothing. */
+function archiveIndexLine(entries) {
+  const n = entries.filter((e) => !memoryDead(e) && e.archived).length;
+  return n ? ["", `Archive: ${plural(n, "entry", "entries")}. Find one with ${FACTORY} memory find <words>`] : [];
+}
+
+/** The text of an entry with or without the Archived line at its top. */
+function shelve(e, why) {
+  e.text = [`Archived: ${today()}${why ? ` - ${why}` : ""}`, e.text].filter(Boolean).join("\n");
+  e.archived = today();
+}
+function unshelve(e) {
+  e.text = e.text.split("\n").filter((l, i, all) => !(/^Archived: \d{4}-\d{2}-\d{2}/.test(l) && all.slice(0, i).every((x) => /^(Type|Check again on|Archived): /.test(x)))).join("\n").replace(/^\n+/, "");
+  delete e.archived;
+}
+
+/** Why `memory archive --auto` keeps an entry in the index, or "" when it moves. */
+function autoKeep(e) {
+  if (memoryDead(e) || e.archived) return "not in the index";
+  if (NEVER_AUTO_TYPES.includes(e.type)) return `a ${e.type}`;
+  if (KEEP_WORDS.test(`${e.title}\n${e.text}`)) return "it names money, security, credentials, production, a deletion or the user";
+  if (!ARCHIVE_TYPES.includes(e.type) && !RECORD_TITLE.test(e.title)) return "not a record of a ticket or of a run";
+  return "";
+}
+
+/** The entries that `memory archive --auto` moves. */
+const autoMoves = (entries) => entries.filter((e) => !autoKeep(e));
+
+function readMemoryEntry(root, id) {
+  const mem = memoryRequireNew(root);
+  const e = mem.entries.find((x) => x.id === String(id || "").toUpperCase());
+  if (!e) fail("no-such-entry", `no memory entry ${id || "(none given)"}`, { command: "factory memory list" });
+  return { mem, e };
+}
+
+/** factory memory archive <id> ["<why>"] | --auto [--dry-run] */
+function cmdMemoryArchive(root, positional, flags) {
+  if (flags.auto) return memoryArchiveAuto(root, Boolean(flags["dry-run"]));
+  const [id, ...rest] = positional;
+  if (!id) fail("bad-args", `${FACTORY} memory archive <id> ["<why>"]   # or --auto [--dry-run]`, { command: "factory help memory" });
+  const why = oneLine(rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
+  withBoardLock(root, () => {
+    const { mem, e } = readMemoryEntry(root, id);
+    if (memoryDead(e)) fail("not-live", `${e.id} is ${e.retired ? "retired" : "superseded"}: it is not in the index`);
+    if (e.archived) fail("already-archived", `${e.id} is in the archive since ${e.archived}`, { command: `${FACTORY} memory restore ${e.id}` });
+    shelve(e, why);
+    // The file first: the entry leaves memory.md only when its file holds it.
+    memoryWriteEntryFile(root, e);
+    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    out({ status: "ok", command: "memory archive", id: e.id, why: why || null, index: count }, `${e.id} is in the archive: it left the index, and its file stays. ${FACTORY} memory restore ${e.id} brings it back.\n  index: ${plural(count, "line")}`);
+  });
+}
+
+/** factory memory restore <id> */
+function cmdMemoryRestore(root, positional) {
+  const [id] = positional;
+  if (!id) fail("bad-args", `${FACTORY} memory restore <id>`, { command: "factory help memory" });
+  withBoardLock(root, () => {
+    const { mem, e } = readMemoryEntry(root, id);
+    if (!e.archived) fail("not-archived", `${e.id} is not in the archive`);
+    unshelve(e);
+    memoryWriteEntryFile(root, e);
+    const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
+    out({ status: "ok", command: "memory restore", id: e.id, index: count }, `${e.id} is back in the index.\n  index: ${plural(count, "line")}`);
+  });
+}
+
+function memoryArchiveAuto(root, dry) {
+  withBoardLock(root, () => {
+    const mem = memoryRequireNew(root);
+    const moves = autoMoves(mem.entries);
+    const kept = mem.entries.filter((e) => !memoryDead(e) && !e.archived && autoKeep(e));
+    let list = null;
+    if (!dry && moves.length) {
+      for (const e of moves) {
+        shelve(e, "a record, moved by memory archive --auto");
+        memoryWriteEntryFile(root, e);
+      }
+      memoryWrite(root, mem.entries, mem.tail, mem.keep);
+      list = `${PATHS.artifacts}memory-archive-${today()}.md`;
+      const file = path.join(root, list);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const head = fs.existsSync(file) ? "" : `# Memory moved to the archive on ${today()}\n\nEach line names the command that undoes the move.\n\n`;
+      fs.appendFileSync(file, head + moves.map((e) => `- ${e.id} ${e.title} - undo: ${FACTORY} memory restore ${e.id}`).join("\n") + "\n");
+    }
+    const index = memoryIndexLines(mem.entries).length;
+    out(
+      { status: "ok", command: "memory archive --auto", dryRun: dry, moved: moves.map((e) => ({ id: e.id, title: e.title })), kept: kept.length, index, ...(list ? { list } : {}) },
+      `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(moves.length, "entry", "entries")} to the archive: ${moves.length ? moves.map((e) => e.id).join(", ") : "none"}` +
+        `\n  ${plural(kept.length, "entry", "entries")} ${kept.length === 1 ? "stays" : "stay"} in the index: rules, preferences, corrections, pointers, live decisions, and each line about money, security, credentials or the user` +
+        (list ? `\n  the list with the undo command for each move: ${list}` : "") +
+        `\n  index: ${plural(index, "line")}` + (dry && moves.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
+    );
+  });
+}
+
+/** The live entries with the count of shared main words, the best first. */
+function memoryMatches(entries, words) {
+  return entries
+    .filter((e) => !memoryDead(e))
+    .map((e) => {
+      const have = new Set(`${e.title}\n${e.text}`.toLowerCase().match(/[a-z0-9]+/g) || []);
+      return { e, shared: words.filter((w) => wordForms(w).some((f) => have.has(f))).length };
+    })
+    .filter((m) => m.shared > 0)
+    .sort((a, b) => b.shared - a.shared || a.e.id.localeCompare(b.e.id));
+}
+
+const shelfLine = (e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}${e.archived ? " (archive)" : ""}`;
+
+/** factory memory find <words>: the index and the archive, at most 10, by shared words. */
+function cmdMemoryFind(root, positional) {
+  const words = decisionWords(positional.join(" "));
+  if (!words.length) fail("bad-args", `${FACTORY} memory find <words>`, { command: "factory help memory" });
+  const found = memoryMatches(memoryRequireNew(root).entries, words).slice(0, 10);
+  out(
+    { status: "ok", command: "memory find", words, found: found.map(({ e, shared }) => ({ id: e.id, date: e.date, title: e.title, type: e.type || "decision", archived: Boolean(e.archived), shared })) },
+    found.length ? found.map(({ e }) => shelfLine(e)).join("\n") + `\n  open one: ${FACTORY} memory show <id>` : `no entry has the words ${words.join(", ")}`,
+  );
+}
+
+/** memory list --archive, or memory list --type <type>. */
+function cmdMemoryListShelf(root, flags) {
+  const mem = memoryRequireNew(root);
+  const type = flags.type ? String(flags.type).toLowerCase() : "";
+  const list = mem.entries.filter((e) => !memoryDead(e) && (flags.archive ? e.archived : !e.archived) && (!type || (e.type || "decision") === type));
+  out(
+    { status: "ok", command: "memory list", shelf: flags.archive ? "archive" : "index", type: type || null, entries: list.map((e) => ({ id: e.id, date: e.date, title: e.title, type: e.type || "decision", archived: e.archived || null })) },
+    list.length ? list.map(shelfLine).join("\n") : `no entry${type ? ` of the type ${type}` : ""} ${flags.archive ? "in the archive" : "in the index"}`,
+  );
+}
+
+/** What `start` shows: at most 5 entries of both shelves that fit the title and the goal of the
+ *  ticket (2 shared main words, or a shared ticket id), and the count of rules in the index. */
+function memoryFit(root, ticket) {
+  const mem = memoryRead(root);
+  if (mem.shape !== "new") return null;
+  const body = parseFrontmatter(fs.readFileSync(path.join(root, ticket.path), "utf8")).body;
+  const goal = (body.match(/^## Goal\s*\n([\s\S]*?)(?=\n## |$)/m) || [])[1] || "";
+  const text = `${ticket.title}\n${goal.replace(GOAL_GUIDE, "")}`;
+  const ids = new Set([ticket.id.toUpperCase(), ...(text.match(/\b[FBCM]\d{2,}\b/g) || []).map((x) => x.toUpperCase())]);
+  const words = decisionWords(text).filter((w) => !/^[fbcm]\d+$/.test(w));
+  const fits = memoryMatches(mem.entries, words)
+    .concat(mem.entries.filter((e) => !memoryDead(e)).map((e) => ({ e, shared: 0 })))
+    .filter(({ e, shared }, i, all) => all.findIndex((x) => x.e.id === e.id) === i && (shared >= 2 || [...ids].some((id) => new RegExp(`\\b${id}\\b`, "i").test(`${e.title}\n${e.text}`))))
+    .slice(0, 5)
+    .map(({ e }) => e);
+  const rules = mem.entries.filter((e) => !memoryDead(e) && !e.archived && e.type === "rule").length;
+  return { entries: fits.map((e) => ({ id: e.id, title: e.title, archived: Boolean(e.archived), line: shelfLine(e) })), rules };
+}
+
+/** The lines that `start` prints, or "". */
+function memoryFitLines(fit) {
+  if (!fit) return "";
+  return (fit.entries.length ? `\n  memory that fits this ticket:${fit.entries.map((e) => `\n  ${e.line}`).join("")}` : "") +
+    `\n  ${plural(fit.rules, "rule")} ${fit.rules === 1 ? "is" : "are"} in the index: ${FACTORY} memory list --type rule`;
+}
+
+/** factory update says one time how many entries `memory archive --auto` can move. */
+function memorySortNote(root) {
+  const marker = path.join(root, HOME, "state", "memory-sort-said");
+  if (DRY_RUN || fs.existsSync(marker)) return "";
+  let n = 0;
+  try {
+    const mem = memoryRead(root);
+    if (mem.shape === "new") n = autoMoves(mem.entries).length;
+  } catch {
+    return "";
+  }
+  if (!n) return "";
+  fs.mkdirSync(path.dirname(marker), { recursive: true });
+  fs.writeFileSync(marker, new Date().toISOString() + "\n");
+  return `the memory index holds ${plural(n, "record")} of tickets or runs. ./factory memory archive --auto --dry-run shows them, and ./factory memory archive --auto moves them to the archive with an undo list. Rules and lines about money, security or credentials stay.`;
+}
+// ─────────────────────────────────────────── attention: what the questions cost the user (F122)
+
+// Each question to the user leaves 2 lines in one append-only file: one when it is asked, one
+// when it is answered. The file is local state, like questions.json: it holds question text,
+// and an append-only file that each worktree writes does not merge. Each line is JSON:
+//   { at, event: "asked", kind: "ask"|"wait"|"review", id, text, default? }
+//   { at, event: "answered", kind, id, answer?, usedDefault?, asked?, questions?: [{ text, usedDefault }] }
+//   { at, event: "closed", kind, id }      - the question left with no answer
+//   { at, event: "answered", ..., usedDefault: true, byTimeLimit: true, minutes } - F120: the
+//     time limit took the default; at is the end of the limit, not the time of the check
+const ATTENTION_FILE = ["state", "attention.jsonl"];
+const ATTENTION_DAYS = 7;
+
+/** The time now. FACTORY_NOW sets it, so that a test gets exact numbers. */
+function attentionNow() {
+  const set = Date.parse(process.env.FACTORY_NOW || "");
+  return Number.isFinite(set) ? set : Date.now();
+}
+
+/** One line in the attention file. A failed write never stops the command. */
+function recordAttention(root, entry) {
+  if (!root) return;
+  try {
+    const file = path.join(root, HOME, ...ATTENTION_FILE);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, JSON.stringify({ at: new Date(attentionNow()).toISOString(), ...entry }) + "\n");
+  } catch {}
+}
+
+/** True when the answer is the recorded default: the same words, or the word "default". */
+function tookDefault(answer, dflt) {
+  const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "").trim();
+  if (!norm(dflt) || !norm(answer)) return false;
+  return norm(answer) === norm(dflt) || ["default", "the default", "take the default"].includes(norm(answer));
+}
+
+/** The answered questions in the feedback of a plan review. An answer line that ends with
+ *  "(your recommendation)" is the default. */
+function reviewAnswers(feedback) {
+  const found = [];
+  let title = null;
+  for (const line of String(feedback || "").split(/\r?\n/)) {
+    const head = line.match(/^#{1,6}\s+Q\d+[.:]\s*(.+?)(?:\s*\(lines? [^)]*\))?\s*$/);
+    const answer = line.match(/^Answer:\s*(.*)$/);
+    if (head) title = head[1];
+    else if (answer && title !== null) {
+      found.push({ text: title, usedDefault: /\(your recommendation\)\s*$/.test(answer[1]) });
+      title = null;
+    } else if (/^#{1,6}\s/.test(line)) title = null;
+  }
+  return found;
+}
+
+/** The end of a plan review: an answer, or a page that closed with no answer. */
+function reviewAttention(root, id, review) {
+  if (!review || review.decision === "dismissed") return recordAttention(root, { event: "closed", kind: "review", id });
+  recordAttention(root, { event: "answered", kind: "review", id, ...(typeof review.at === "string" ? { at: review.at } : {}), questions: reviewAnswers(review.feedback) });
+}
+
+/** The topic of a question: for a plan question, the title before the first colon. For each
+ *  other question, and for a plan title with no colon, the first 3 words. */
+function questionTopic(kind, text) {
+  const t = String(text || "").replace(/\s+/g, " ").trim();
+  const colon = t.indexOf(":");
+  const head = kind === "review" && colon > 0 ? t.slice(0, colon) : t.split(" ").slice(0, 3).join(" ");
+  return head.replace(/[?.!,;:]+$/, "").trim();
+}
+
+/** The cost of the questions in the last 7 days, read from the attention file. Work facts
+ *  only: it counts minutes that passed, and it estimates nothing. */
+function attentionNumbers(root) {
+  const now = attentionNow();
+  const from = now - ATTENTION_DAYS * 86_400_000;
+  let raw = "";
+  try {
+    raw = fs.readFileSync(path.join(root, HOME, ...ATTENTION_FILE), "utf8");
+  } catch {}
+  const events = raw.split("\n").flatMap((line) => {
+    try {
+      const e = JSON.parse(line);
+      const t = Date.parse(e.at);
+      return e && e.kind && e.id && Number.isFinite(t) && t <= now ? [{ ...e, t }] : [];
+    } catch {
+      return [];
+    }
+  }).map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
+
+  // Pair each asked line with the next answered or closed line of the same question.
+  const open = new Map();
+  const waits = [];
+  for (const e of events) {
+    const key = `${e.kind}:${e.id}`;
+    let w = open.get(key);
+    if (e.event === "asked") {
+      // A question asked again while it is open is the same wait.
+      if (w) Object.assign(w, { text: e.text || w.text, default: e.default || "" });
+      else {
+        w = { kind: e.kind, text: e.text || "", default: e.default || "", asked: e.t, end: null, answers: null };
+        open.set(key, w);
+        waits.push(w);
+      }
+      continue;
+    }
+    if (e.event !== "answered" && e.event !== "closed") continue;
+    if (!w) {
+      // A question from before this file: its answer line carries the asked time.
+      const asked = Date.parse(e.asked);
+      if (e.event !== "answered" || !Number.isFinite(asked) || asked > e.t) continue;
+      w = { kind: e.kind, text: e.text || "", default: e.default || "", asked, end: null, answers: null };
+      waits.push(w);
+    }
+    open.delete(key);
+    w.end = e.t;
+    // F120: the time limit took the default. The wait ends, but the user gave no answer: it
+    // counts for the blocked time, not for the answers, the median or the default share.
+    if (e.event === "answered" && e.byTimeLimit) continue;
+    if (e.event === "answered") {
+      const mark = (v) => (typeof v === "boolean" ? v : null);
+      w.answers = e.kind === "review" && Array.isArray(e.questions) && e.questions.length
+        ? e.questions.map((q) => ({ text: String(q.text || ""), usedDefault: mark(q.usedDefault) }))
+        : [{ text: w.text, usedDefault: mark(e.usedDefault) }];
+    }
+  }
+
+  const recent = waits.filter((w) => (w.end ?? now) >= from);
+  const answered = recent.filter((w) => w.answers);
+  // Blocked time: the minutes with 1 or more open waits. An ask with a default holds no work.
+  const spans = recent
+    .filter((w) => w.kind !== "ask" || !w.default)
+    .map((w) => [Math.max(w.asked, from), w.end ?? now])
+    .sort((a, b) => a[0] - b[0]);
+  let blockedMs = 0;
+  let reach = -Infinity;
+  for (const [start, end] of spans) {
+    if (end > reach) blockedMs += end - Math.max(start, reach);
+    reach = Math.max(reach, end);
+  }
+  const times = answered.map((w) => w.end - w.asked).sort((a, b) => a - b);
+  const mid = times.length >> 1;
+  const medianMs = !times.length ? null : times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2;
+  const marks = answered.flatMap((w) => w.answers).filter((a) => a.usedDefault !== null);
+  const defaults = marks.filter((a) => a.usedDefault).length;
+
+  // A topic where the last 3 answers were the default, with the last one in the 7 days.
+  const topics = new Map();
+  for (const w of waits.filter((x) => x.answers).sort((a, b) => a.end - b.end)) {
+    for (const a of w.answers) {
+      const topic = questionTopic(w.kind, a.text);
+      if (a.usedDefault === null || !topic) continue;
+      const seen = topics.get(topic.toLowerCase()) || { topic, run: 0, last: 0 };
+      topics.set(topic.toLowerCase(), { topic, run: a.usedDefault ? seen.run + 1 : 0, last: w.end });
+    }
+  }
+  return {
+    days: ATTENTION_DAYS,
+    questions: recent.reduce((n, w) => n + (w.answers ? w.answers.length : 1), 0),
+    answered: answered.reduce((n, w) => n + w.answers.length, 0),
+    blockedMinutes: Math.round(blockedMs / 60_000),
+    medianAnswerMinutes: medianMs === null ? null : Math.round(medianMs / 60_000),
+    defaultAnswers: defaults,
+    comparedAnswers: marks.length,
+    defaultShare: marks.length ? Math.round((defaults / marks.length) * 100) / 100 : null,
+    defaultTopics: [...topics.values()].filter((t) => t.run >= 3 && t.last >= from).map((t) => ({ topic: t.topic, times: t.run })).sort((a, b) => b.times - a.times || a.topic.localeCompare(b.topic)),
+  };
+}
+
 // ─────────────────────────────────────────── review & diagram (built-in Harness Plannotator)
 
 const REVIEW_PORTS = Array.from({ length: 10 }, (_, i) => 4390 + i);
@@ -14762,7 +15391,7 @@ const HELP = {
       "Shorthand for `factory ticket done <id>`. Appends or updates the ticket in .factory/changes.json (and regenerates .factory/changes.md) with status inferred from --where (live when matching live or http(s)://, blocked when matching blocked, else built) unless --status is passed explicitly.",
   },
   memory: {
-    usage: 'factory memory add "<title>" ["<text>"] [--type correction|preference|decision|rule|pointer] [--check-on <YYYY-MM-DD>] | supersede <id> "<title>" ["<text>"] [--type <type>] [--check-on <date>] | retire <id> "<why>" | show <id> | list | index',
+    usage: 'factory memory add "<title>" ["<text>"] [--type correction|preference|decision|rule|pointer|record|run-result] [--check-on <YYYY-MM-DD>] | supersede <id> "<title>" ["<text>"] [--type <type>] [--check-on <date>] | retire <id> "<why>" | show <id> | list | index',
     summary: "The decisions file with an index a session reads and entries it opens by id. add writes a decision; supersede replaces one; retire removes one that is no longer true.",
     detail:
       ".factory/memory.md has two parts. `## Index` is generated: one line per decision that is still true, `- D012 <date> - <title>`, and it is all a session reads at the start. `## Entries` holds each live decision in full under `### D012 - <date> - <title>`. An older `# Try it yourself` section at the end is never touched: its place is now .factory/verify.md. add appends an entry with the next id and today's date and rebuilds the index; it warns from 100 index lines and always writes: 120 lines is a target, not a refusal, because a file every session reads must stay short and a decision must never be lost. Two commands free a line. supersede adds a new decision on the same topic and marks the old one `Superseded by:`. retire marks a decision that is no longer true, and that nothing replaces, `Retired: <date> - <why>`. Either way the old entry leaves the index and moves, every word kept, to .factory/memory-archive.md, where show still finds it. Do not merge unrelated decisions into one entry to free a line: that hides them. show prints one entry, from either file. list prints the index. index rebuilds it from the entries. add refuses on a file in the shape before version 14 (dated bullets) and says how to convert it. add and supersede then list each open ticket (todo, in-progress, in-review, blocked) whose title or body has every main word of the new title, as whole words in the singular or the plural, without stop words such as no, not, the or remove. Check each one against the decision, and cancel or change the ones that it removes. With no match nothing more is printed. Save: a correction of the user (on the second time), a preference, a decision that the code does not show, a rule that a test proved, a pointer to outside information. Do not save: what the code or git records, release notes, one-time state, a single case (save the rule), a procedure with steps (that is a skill). --type says which kind of fact the line is: correction, preference, decision, rule or pointer. Without it the type is decision, and supersede keeps the type of the old line. The entry holds it as a first line `Type: <type>`, and the index line ends with `[<type>]` for each type other than decision. --check-on <YYYY-MM-DD> writes a first line `Check again on: <date>` for a fact that can go out of date. add and supersede warn when a live line has a similar title, name its id and still write: the titles share 2 main words or more, and 60% or more of the main words of the shorter title. show records the date of use in .factory/state/memory-use.json, which git does not track. list marks a line that is at or past its check date, and a line that no session opened for 30 days; a line that was never opened counts from its own date. The warning from 100 lines names at most 5 candidates to leave: the lines past their check date first, then the lines not opened for 30 days, the oldest first. The CLI only names them: a line leaves the index only through supersede or retire.",
@@ -14920,6 +15549,19 @@ HELP.status.detail +=
   " M27: status starts with 3 lines: finished or not (with the lines of the brief that work), where to open it (the lines of \"## Where to open it\" in .factory/project.md, \"- <environment>: <url>\"), and what is left, with each expired login. --json returns where: { finished, goal, linesWork, linesTotal, open: [{ env, url }], left, expired }, access: [{ name, state, checked }], mode (steps or known), later: [{ item, title, why, since, kind: later|parked, question, blocker }] and stalled: [{ session, host, since, minutes, tickets }] and checksOff, the moves since the last report that the ticket check let through while it was off; each one is a warning line in the move, a line in the changes log and a warning in the report. A session is stalled when it holds a ticket in progress, has no sign of life for 10 minutes or more, and its last turn did not end with an allowed stop of the stop check, which records each allowed stop. report starts with the same 3 lines.";
 HELP.review.detail += " When the user sends the page, the last line of the output is \"The user sent the page. Read the answers above and continue.\" (not with --json), and .factory/state/answered.json gets { at, kind: plan or questions, title, file, session }. Start the command as a background job of your host with a time limit, never in a detached shell, so the end of the command wakes the session.";
 HELP.questions.detail += " questions --open ends the same way as review: the last line says that the user sent the page, and .factory/state/answered.json gets kind questions.";
+// M28: a ticket in review is work, a login is one card, milestones in work, two memory shelves.
+HELP.ticket.usage += '\nfactory ticket review <id> proof|user|ticket ["<why, or which ticket>"] [--cannot "<why, and what is needed>"]\nfactory ticket move <id> in-review [--waits proof|user|ticket] [--why "<why, or which ticket>"]\nfactory ticket wait <id> --login "<name in ## Access>"\nfactory ticket new "<title>" --type bug --breaks-live';
+HELP.ticket.detail +=
+  " F141: a ticket in review says what it waits for in review-waits: proof (a live proof that an agent can run), user (a try by the user) or ticket (another ticket, named in the reason). The move to in-review records proof when --waits is not given. A proof ticket is free work: next gives it before new work, the oldest first, with the order to prove each Done when line on the environment that it names and then move it to done; the stop check therefore does not let the session stop while one is open. --cannot records why an agent cannot prove it now; next gives it again after 24 hours. A reason that names a login of the access list is refused: wait on the login. user and ticket hold no stop. next gives one push that lists the tickets in review with no review-waits. F142: wait --login makes a ticket wait on a login of \"## Access\" that has a check command, with no question of its own; the check runs first, and a login that works is refused. The question page has one card for each expired login with waiting tickets: \"I renewed it - check again\" runs the check and frees the tickets when it passes, Not yet parks them. next, status and the stop check run the check of such a login when its last result is older than 30 minutes, and free the tickets of a login that works. wait <id> --clear ends a login wait. F143: in a project with .factory/brief.md, new needs --serves <lines>, or --serves outside --why \"<reason>\". --breaks-live (bugs only) marks a bug that breaks live use: it is free of the limit of milestones in work, and next gives it first.";
+HELP.next.detail +=
+  " F143: at most milestones-in-work (in .factory/config, 3 by default) milestones are in work: a milestone with a ticket in progress or in review, or with a done ticket and open tickets. next gives the work of the milestones in work first, the oldest milestone first, and a ticket of another milestone only while fewer are in work; it says in one line which tickets wait for this reason. Nothing is refused.";
+HELP.brief.detail += " F143: set and add warn about a line that fits each ticket: a line with every, each, all or any before ticket, task, item, issue or work, or the word everything, or the backlog or the board as a whole.";
+HELP.memory.usage += '\nfactory memory archive <id> ["<why>"] | --auto [--dry-run]\nfactory memory restore <id>\nfactory memory find <words>\nfactory memory list --archive | --type <type>';
+HELP.memory.detail +=
+  " F144: the archive is the second shelf. An archived entry keeps its file in .factory/memory/ with the line \"Archived: <date>\", and leaves the index and the entries of memory.md; the index ends with one line that counts the archive. restore brings it back. find searches the index and the archive, at most 10 results, by shared words of the title and the text. archive --auto moves each record: an entry whose title starts with a ticket or milestone id, or of the type record or run-result; never a rule, a preference, a correction or a pointer, and never an entry that names money, spend, budget, USD, a cost limit, security, a secret, a credential, a key, a token, a password, production, a deletion or the user. It writes .factory/artifacts/memory-archive-<date>.md with the undo command for each move. add --type record|run-result goes to the archive at once. start prints at most 5 entries of both shelves that fit the title and the goal of the ticket (2 shared main words or a shared id), and the count of rules. update says one time how many entries archive --auto can move. The index warning counts the index only.";
+HELP.status.detail += " M28: where also has proofWaits: { count, oldestDays } for the tickets in review that wait for a live proof, and briefNoTicket: the brief lines with no ticket. The Left line names both.";
+HELP.review.usage += "\nfactory review --list";
+HELP.review.detail += " --list prints the plans that wait for the user or that changed in the last 24 hours, with the review address of one that a review shows now, and the 3 first lines of status. It opens no page and starts no process. Answer 'where can I see the plan' with this output.";
 HELP.memory.detail += " supersede and retire also print each open ticket and each open question whose text names the old decision id. Check each one, and cancel or update it. Nothing changes by itself.";
 
 function cmdHelp(positional) {
@@ -15023,6 +15665,7 @@ function main(argv) {
     case "changes":
       return cmdChanges(requireRoot(flags), flags);
     case "review":
+      if (flags.list) return cmdReviewList(requireRoot(flags));
       return cmdReview(positional, flags);
     case "diagram":
       return cmdDiagram(positional, flags);
@@ -15062,10 +15705,14 @@ function main(argv) {
       if (sub === "supersede") return cmdMemoryAdd(root, positional.slice(1), flags, String(positional[0] || "").toUpperCase());
       if (sub === "retire") return cmdMemoryRetire(root, positional);
       if (sub === "show") return cmdMemoryShow(root, positional);
+      if ((sub === "list" || !sub) && (flags.archive || flags.type)) return cmdMemoryListShelf(root, flags);
       if (sub === "list" || !sub) return cmdMemoryList(root);
+      if (sub === "archive") return cmdMemoryArchive(root, positional, flags);
+      if (sub === "restore") return cmdMemoryRestore(root, positional);
+      if (sub === "find") return cmdMemoryFind(root, positional);
       if (sub === "index") return cmdMemoryIndex(root);
       if (sub === "migrate") return fail("removed", "memory migrate left in version 43.");
-      return fail("bad-args", "memory takes: add, supersede, retire, show, list, index", { command: "factory help memory" });
+      return fail("bad-args", "memory takes: add, supersede, retire, show, list, index, archive, restore, find", { command: "factory help memory" });
     }
     case "goal": {
       const root = requireRoot(flags);
@@ -15124,8 +15771,9 @@ function main(argv) {
       if (sub === "evidence") return cmdEvidence(root, "ticket", positional);
       if (sub === "proof") return cmdTicketProof(root, positional);
       if (sub === "later") return cmdTicketLater(root, positional, flags);
+      if (sub === "review") return cmdTicketReview(root, positional, flags);
       if (sub === "now") return cmdTicketNow(root, positional, flags);
-      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, unpark, recheck, block, serves, touches, checks, evidence, proof, later, now, list, show", { command: "factory help ticket" });
+      return fail("bad-args", "ticket takes: new, move, done, release, own, wait, unpark, recheck, block, serves, touches, checks, evidence, proof, later, now, review, list, show", { command: "factory help ticket" });
     }
     case "milestone": {
       const root = requireRoot(flags);
