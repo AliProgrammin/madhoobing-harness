@@ -459,15 +459,21 @@ function decideBoard(input) {
     const who = [...(input.sessionId ? ["--session", String(input.sessionId)] : []), ...(input.sharedGoalMarker ? ["--shared"] : [])];
     const run = spawnSync(jsRuntime(), [cli, "next", "--json", "--peek", ...who], { cwd: root, encoding: "utf8", timeout: PEEK_LIMIT_MS });
     if (run.error?.code === "ETIMEDOUT" || (run.status === null && run.signal)) return { timedOut: true };
-    // M28: one id on 2 tickets makes next refuse the board. That is no reason to stop: it blocks.
-    if (run.status !== 0 && run.stdout) {
+    // M28: a board check that fails is no reason to stop: it blocks with the first line of the
+    // error. One id on 2 tickets names the id.
+    if (run.status !== 0) {
+      let err = null;
       try {
-        const err = JSON.parse(run.stdout);
-        const id = err?.error?.code === "duplicate-id" ? (String(err.error.message).match(/\b([A-Z]\d{3,}) is in/) || [])[1] || "" : "";
-        if (err?.error?.code === "duplicate-id") return { duplicate: `The board has one id on 2 tickets: ${id}. Correct it, then run ./factory next.` };
+        err = JSON.parse(run.stdout)?.error || null;
       } catch {}
+      if (err?.code === "duplicate-id") {
+        const id = (String(err.message).match(/\b([A-Z]\d{3,}) is in/) || [])[1] || "";
+        return { broken: `The board has one id on 2 tickets: ${id}. Correct it, then run ./factory next.` };
+      }
+      const line = String(err?.message || run.stderr || run.stdout || `next exited ${run.status}`).trim().split("\n")[0].replace(/^error:\s*/, "");
+      return { broken: `The board check failed: ${line}. Correct it, then run ./factory next.` };
     }
-    if (run.status !== 0 || !run.stdout) return null;
+    if (!run.stdout) return null;
     try {
       return JSON.parse(run.stdout);
     } catch {
@@ -630,7 +636,7 @@ function decideBoard(input) {
 
     next = peek();
     if (next?.timedOut) return boardTimeout();
-    if (next?.duplicate) return boardTimeout(next.duplicate);
+    if (next?.broken) return boardTimeout(next.broken);
     const told = decidedPush(next);
     if (told) return told;
     working = jobs.filter((job) => !isService(job, checks));
@@ -694,11 +700,29 @@ function decideBoard(input) {
     fs.rmSync(jobChecks, { force: true });
     next = peek();
     if (next?.timedOut) return boardTimeout();
-    if (next?.duplicate) return boardTimeout(next.duplicate);
+    if (next?.broken) return boardTimeout(next.broken);
     const told = decidedPush(next);
     if (told) return told;
   }
   if (!next) return ALLOW;
+
+  // F142: no free work, and tickets wait on a login. The hook runs no login check: it pushes one
+  // time in this turn, so that a login renewed with no word from the owner is seen. The turn is
+  // kept in its own file, because the said-once store is cleared on each stop with no work.
+  if (next.action === "stop" && Array.isArray(next.logins) && next.logins.length) {
+    const n = next.logins.reduce((sum, l) => sum + (l.items?.length || 0), 0);
+    const file = path.join(stateDir, `keep-going-logins-${session}`);
+    const turn = String(lastTurnEnd(root, session) ?? "first");
+    let said = "";
+    try {
+      said = fs.readFileSync(file, "utf8");
+    } catch {}
+    if (said !== turn) {
+      fs.mkdirSync(stateDir, { recursive: true });
+      fs.writeFileSync(file, turn);
+      return { kind: "push", reason: `${n} ${n === 1 ? "ticket waits" : "tickets wait"} on a login. Run ./factory access check. If the login works, ${n === 1 ? "it is" : "they are"} free.` };
+    }
+  }
 
   // A milestone target that is not met is work with no ticket: one change, then one scored
   // run. The push is keyed to the ledger, so it is said once per new run (D022). An agent
@@ -757,26 +781,11 @@ function decideBoard(input) {
   // While next hands out work, the stop gets the same pushes as for any other work. The stop
   // with questions comes only when no work is left: then the question page is ready.
 
-  // The review gates are a per-project switch (the review-gates skill), and they decide who
-  // in-review waits for. With them on, a ticket may genuinely be parked for the user, so the
-  // nudge is said once and then held. With them off, nothing on the board waits on the user:
-  // in-review is work this agent finishes - verify it and move it to done - so it is pushed
-  // like any other work. in-progress is pushed too: `next --session` already walked past a
-  // ticket another session holds, and a delegated build that runs is a background job above.
+  // M28: a ticket in review that next hands out waits for a live proof: it is work, with review
+  // gates on too, and gets the push like any other work. A ticket for the owner's try is never
+  // handed out. in-progress is pushed too: `next --session` already walked past a ticket another
+  // session holds, and a delegated build that runs is a background job above.
   const gates = Boolean(next.reviewGates);
-  // M28: a ticket that waits for a live proof is work, with review gates on too: it gets the push.
-  if (next.status === "in-review" && gates && !outside && next.review?.waits !== "proof") {
-    fs.rmSync(counter, { force: true });
-    const res = sayOnce(
-      `${next.item}:${next.status}`,
-      `${next.item} is in ${next.status} and still open. If it belongs to this goal, finish its checks and review. If it waits at a review gate, say what you need and stop.`,
-    );
-    if (res.kind === "allow") {
-      const push = pushUnreportedChanges();
-      if (push) return push;
-    }
-    return res;
-  }
 
   let count = 0;
   try {

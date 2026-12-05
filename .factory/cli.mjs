@@ -1576,10 +1576,11 @@ function readTickets(root) {
         later: String(data.later || "").trim(),
         laterWhy: String(data["later-why"] || "").trim(),
         // M28: a ticket in review waits for a live proof by an agent (proof) or for the owner's try
-        // (user). Any other value, and no value on a ticket made from version 90 on, is proof. A ticket
-        // from before with no value is "" (one push of next asks for it). A ticket that waits on a
-        // login of the access list. A bug that breaks live use, free of the limit of milestones in work.
+        // (user). Any other value, and no value, is proof. A ticket from before version 90 with no
+        // value is old: one push of next names it. A ticket that waits on a login of the access
+        // list. A bug that breaks live use, free of the limit of milestones in work.
         reviewWaits: reviewKind(data),
+        reviewOld: reviewOld(data),
         reviewWhy: String(data["review-why"] || "").trim(),
         reviewSince: String(data["review-since"] || "").trim(),
         login: String(data.login || "").trim(),
@@ -1720,9 +1721,17 @@ function withBoardLock(root, fn) {
   return withDirLock(path.join(sharedDir(root), "board.lock"), fn);
 }
 
+// The lock folders this process holds now. A second take of one of them in the same process runs
+// its function at once: a command that holds the board lock and calls a part that takes it again
+// never waits on itself.
+const LOCKS_HELD = new Set();
+
 /** Run fn while this process holds the lock folder `lock`. mkdir is atomic, so one process
- *  at a time holds it. A lock older than LOCK_STALE_MS belongs to a dead process. */
+ *  at a time holds it. A lock older than LOCK_STALE_MS belongs to a dead process. The lock is
+ *  re-entrant within one process. */
 function withDirLock(lock, fn) {
+  const key = path.resolve(lock);
+  if (LOCKS_HELD.has(key)) return fn();
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   // The lock names its holder, so a lock that a killed process left is taken over at once, and
   // a holder releases only its own lock (audit CLI-M5).
@@ -1771,9 +1780,11 @@ function withDirLock(lock, fn) {
   // after the finally below, which has already let the next process in - so the owner check
   // keeps it from deleting *their* lock.
   let held = true;
+  LOCKS_HELD.add(key);
   const release = () => {
     if (!held) return;
     held = false;
+    LOCKS_HELD.delete(key);
     try {
       if (fs.readFileSync(owner, "utf8") === me) fs.rmSync(lock, { recursive: true, force: true });
     } catch {}
@@ -2238,13 +2249,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "94";
+const VERSION = "95";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  95: "no lock inside a lock, a login is checked only on request, and no hold that the owner cannot see",
   94: "a ticket in review has 2 states only: work for an agent, or handed to the owner; the memory sort moves exact copies only; login checks run at the same time",
   93: "a login check that hangs cannot open a stop, the limit of milestones never hides free work, the automatic memory sort moves only run results and marked records, and a ticket in review cannot be left with a weak reason",
   92: "a ticket in review that an agent can prove is work, one card for a login that expired, at most 3 milestones in work, a memory with an archive, and a plan is shown only on the review page",
@@ -2867,6 +2879,7 @@ const SHIPPED_HOOK_HASHES = [
   "66cc282b025b1edf96f4401330ed38cb6295f8c0c446b1acbe2757b5221232a4", // .factory/hooks/cursor.mjs
   "99f31749a8ae47643403045869d05a37101268baa1bcc0a0f537c6a720aad222", // .factory/hooks/cursor.mjs
   "f7941d1fd9ed2f30e15726de7dab81cdc191ae49c7780aca5e20b6fd76489637", // .factory/hooks/cursor.mjs
+  "04cde213215b05347d221d0e0992e05a8fa43e4992010f25d81953104ad41d8d", // .factory/hooks/engine.mjs
   "1a1a40b6a7a048b55aac202a71aae970290316fef65d6fcaaf58e11f64760f58", // .factory/hooks/engine.mjs
   "1a7a0ea033cc647d47f099a2732065045a1f267ad55ca5f9b59f07f33234cf0a", // .factory/hooks/engine.mjs
   "1e0d8302a6fb8cddf83f2532f2bf23c1a164de32ddacf7ef0690726d8cce91e5", // .factory/hooks/engine.mjs
@@ -3312,38 +3325,38 @@ const SHIPPED_SKILL_FILES = new Set([
   "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60",
   "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582",
   "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
-  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
-  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
-  "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb",
-  "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f",
-  "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37",
-  "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17",
-  "bf10c6d4d531", "bf4606970333", "bf8a03ee1541", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f",
-  "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436",
-  "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1",
-  "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b",
-  "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6",
-  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810",
-  "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797",
-  "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14",
-  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9",
-  "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5",
-  "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1",
-  "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
-  "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4",
-  "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3",
-  "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f",
-  "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81",
-  "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e76ee604d86a",
-  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
-  "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
-  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f",
-  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
-  "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd",
-  "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b",
-  "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59",
-  "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a",
-  "ff3d52f2b1c1", "ff4e1134091a",
+  "b2b824a1d5aa", "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce",
+  "b61ef403cc45", "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333",
+  "b7c552a884f6", "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143",
+  "b96a97c869cb", "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058",
+  "ba8905ab865f", "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c",
+  "bc67b2ddba37", "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485",
+  "becdf4bcde17", "bf10c6d4d531", "bf4606970333", "bf8a03ee1541", "bffa706b760c", "c05f1e85b890",
+  "c061e39c3e0f", "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463",
+  "c2b7c71b8436", "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb",
+  "c5b04daf23d1", "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec",
+  "c65c367c776b", "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521",
+  "c8ed9f50f1c6", "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63",
+  "cc5c48888810", "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5",
+  "ce987f6cf797", "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7",
+  "d08a2652ac14", "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab",
+  "d2595ceeb3b9", "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5",
+  "d56f58f7aad5", "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc",
+  "d93db82165a1", "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45",
+  "dbf69e95e79c", "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66",
+  "e042339a54d4", "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc",
+  "e3115b0fdfb3", "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6",
+  "e39f980e026f", "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28",
+  "e4e3356d4c81", "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b",
+  "e76ee604d86a", "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6",
+  "e999335222a3", "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0",
+  "ee5060116dbf", "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7",
+  "f1e7c36b878f", "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf",
+  "f5a619b368f4", "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62",
+  "f8fdd30f09fd", "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6",
+  "fb2dd2130b5b", "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6",
+  "fc9fa661fd59", "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557",
+  "fef9cc5ece0a", "ff3d52f2b1c1", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -6387,8 +6400,7 @@ function moveTicket(root, ticket, status, session, takenFrom, review = null) {
         `Write why in ${rel} under "## Notes" - the file is the record of the decision, which is the reason ` +
         `it is cancelled and not deleted.` +
         (waiting.length
-          ? ` ${waiting.map((t) => t.id).join(", ")} still ${waiting.length === 1 ? "names" : "name"} it in blocked-by and a cancelled ticket never reaches done/, ` +
-            `so they are stuck until you run ${FACTORY} ticket block <id> --clear or cancel them too.`
+          ? ` ${waiting.map((t) => t.id).join(", ")} ${waiting.length === 1 ? "names" : "name"} it in blocked-by: a cancelled blocker holds nothing back, so ${waiting.length === 1 ? "it is" : "they are"} free work now.`
           : "");
       if (waiting.length) body.blocking = waiting.map((t) => t.id);
       human += `\n  ${body.hint}`;
@@ -7550,7 +7562,7 @@ function cmdGoalDone(root, positional, flags = {}) {
   // are the ones it worked in, or every active one after `goal continue`. Work that waits on
   // a person, is blocked, belongs to a person or is held by another session does not count.
   const tickets = readTickets(root);
-  const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
+  const doneIds = settledIds(root, tickets);
   const { all, milestones: scope } = goalScope(root, session, tickets);
   const open = tickets.filter((t) =>
     // A ticket this session builds counts, with or without a milestone (audit CLI-H5).
@@ -8256,7 +8268,7 @@ function memoryReadDir(root) {
     }
     const parsed = memoryParseEntries(text);
     if (parsed.length) {
-      found.push(...parsed.map((e) => ({ ...e, file })));
+      found.push(...parsed.map((e) => Object.assign(e, { file })));
       continue;
     }
     const { data, body } = parseFrontmatter(text);
@@ -8357,11 +8369,18 @@ function memoryParseEntries(body) {
   for (const line of body.split("\n")) {
     const m = line.match(ENTRY_RE);
     if (m) {
-      current = { id: m[1], date: m[2], title: m[3].trim(), lines: [] };
+      current = { id: m[1], date: m[2], title: m[3].trim(), lines: [], rawTitle: m[3] };
       entries.push(current);
     } else if (current) current.lines.push(line);
   }
   for (const e of entries) {
+    // The text letter for letter: only the blank lines that separate it from the headers go.
+    // A write keeps it, and memory archive --auto moves an entry only when its title and this
+    // text are identical to an older entry's. Neither is printed.
+    const verbatim = e.lines.join("\n").replace(/^\n+|\n+$/g, "");
+    Object.defineProperty(e, "verbatim", { value: verbatim, enumerable: false });
+    Object.defineProperty(e, "exact", { value: `${e.rawTitle}\n${verbatim}`, enumerable: false });
+    delete e.rawTitle;
     e.text = e.lines.join("\n").trim();
     Object.assign(e, memoryMeta(e.text));
     e.supersededBy = memoryMark(e.text).supersededBy;
@@ -8441,7 +8460,9 @@ function memoryWrite(root, entries, tail, keep = {}) {
 }
 
 function memoryEntryLines(e) {
-  return [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""];
+  // An entry as it was read, while no command changed its text: a space at a line end stays.
+  const text = typeof e.verbatim === "string" && e.verbatim.trim() === e.text ? e.verbatim : e.text;
+  return [`### ${e.id} - ${e.date} - ${e.title}`, "", text, ""];
 }
 
 function memoryNextId(entries) {
@@ -8986,13 +9007,18 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     );
   }
 
-  // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
-  const loginsFreed = refreshLogins(root, { peek });
+  // F142: next runs no login check. A login wait reads the saved result; access check, status and
+  // the card run the checks.
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
   const doneIds = new Set([...tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()), ...archivedTicketIds(root)]);
   const cancelledIds = new Set(tickets.filter((t) => t.status === "cancelled").map((t) => t.id.toUpperCase()));
+  // M28: a cancelled blocker holds nothing back, and a login wait whose login left the access list
+  // holds nothing: the ticket is free, with one line that says why.
+  const settled = settledIds(root, tickets);
+  const logins = accessLogins(root);
+  const accessState = readAccessState(root);
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
   const counts = { ...boardCounts(tickets), ...(cancelledIds.size ? { cancelled: cancelledIds.size } : {}) };
   // Who is asking. A session that claimed work under its own name gets it back; every
@@ -9062,8 +9088,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const unset = reviewUnset(root, tickets, { mark: !peek });
   const say = (obj, human) => {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
-    human += (loginsFreed.length ? `\n\n${freedLine(loginsFreed)}` : "") + (unset ? `\n\nreview: ${unset.hint}` : "");
-    const body = { command: "next", ...withScoutHint, ...counts, ...(loginsFreed.length ? { loginsFreed } : {}), ...(unset ? { reviewUnset: unset } : {}), ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
+    human += unset ? `\n\nreview: ${unset.hint}` : "";
+    const body = { command: "next", ...withScoutHint, ...counts, ...(unset ? { reviewUnset: unset } : {}), ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
     out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") +
       (saidNo.length ? `\n\nanswers of the user:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
@@ -9084,16 +9110,16 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const reviewHeld = []; // F141: in review for the owner's try: no work for an agent.
   let holder;
   for (const t of open) {
-    const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
+    const missing = t.blockedBy.filter((b) => !settled.has(b.toUpperCase()));
     if (t.parked) parkedByUser.push(t);
     else if (t.later) laterWork.push(t);
-    else if (t.login) onLogin.push(t);
+    else if (t.login && !loginGoneWhy(t, logins, accessState)) onLogin.push(t);
     else if (t.status === "in-review" && t.reviewWaits === "user") reviewHeld.push(t);
     else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
     else if (t.waitingOn) waiting.push(t);
-    else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
+    else if (missing.length) blocked.push({ ...t, missing });
     else unblocked.push(t);
   }
 
@@ -9207,15 +9233,6 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         `${blocked.length} item${blocked.length === 1 ? "" : "s"} blocked, waiting on ${on.join(", ")}, which ${on.length === 1 ? "does" : "do"} not exist or ${on.length === 1 ? "is" : "are"} not in done/.`,
       );
     }
-    // A blocker that was cancelled will never reach done/, so the ticket behind it is
-    // parked for good unless somebody clears the order. That is not "blocked", it is broken.
-    const dead = [...new Set(blocked.flatMap((t) => t.dead))];
-    if (dead.length) {
-      parts.push(
-        `${dead.join(", ")} ${dead.length === 1 ? "was" : "were"} cancelled and will never reach done/, so ` +
-          `${blocked.filter((t) => t.dead.length).map((t) => t.id).join(", ")} can never unblock: ${FACTORY} ticket block <id> --clear, or cancel ${blocked.filter((t) => t.dead.length).length === 1 ? "it" : "them"} too.`,
-      );
-    }
     // A ring of blocked-by is the one board state a session cannot read its way out of:
     // every ticket on it points at another that is also waiting, so counting what they wait
     // on says nothing. Name the ring, say the word, and name the way out.
@@ -9245,7 +9262,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     if (laterWork.length) {
       parts.push(`${laterWork.map((t) => t.id).join(", ")} ${laterWork.length === 1 ? "is" : "are"} in Later: not for now. ${FACTORY} ticket now <id> brings one back.`);
     }
-    for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and next frees ${list.length === 1 ? "it" : "them"} when the login works.`);
+    for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and ${FACTORY} access check frees ${list.length === 1 ? "it" : "them"} when the login works.`);
     for (const t of reviewHeld) parts.push(`${t.id} waits for the user to try it.`);
     if (limitLine) parts.push(limitLine);
     const freeButHeld = unblocked.filter((t) => !notInWork.includes(t));
@@ -9262,7 +9279,6 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
-        ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
@@ -9307,12 +9323,19 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       `ask ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${reason}\n  ${hint}`,
     );
   }
+  // M28: a hold that ended by itself is said with the ticket: a cancelled blocker, a login gone.
+  const cancelledBlockers = pick.blockedBy.filter((b) => cancelledIds.has(b.toUpperCase()));
+  const doneBlockers = pick.blockedBy.filter((b) => !cancelledIds.has(b.toUpperCase()));
+  const released = [
+    ...cancelledBlockers.map((b) => `${tickets.find((t) => t.id.toUpperCase() === b.toUpperCase())?.title || b} was cancelled, so this ticket is free.`),
+    ...(pick.login ? [loginGoneWhy(pick, logins, accessState)].filter(Boolean) : []),
+  ];
   const why =
-    pick.status === "in-progress" || pick.status === "in-review"
+    (pick.status === "in-progress" || pick.status === "in-review"
       ? `${pick.id} is already in ${pick.status}; finish it before starting anything new.`
-      : pick.blockedBy.length
-        ? `${pick.blockedBy.join(" and ")} ${pick.blockedBy.length === 1 ? "is" : "are"} in done/; ${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`
-        : `${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`;
+      : doneBlockers.length
+        ? `${doneBlockers.join(" and ")} ${doneBlockers.length === 1 ? "is" : "are"} in done/; ${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`
+        : `${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`) + released.map((l) => ` ${l}`).join("");
 
   // in-progress waits on a build; with review-gates off (default 3-lane flow), tickets go
   // straight from in-progress to done via `./factory done`. in-review still works when used.
@@ -10796,7 +10819,7 @@ function renderQuestionPage(root, order, plan = null) {
       continue;
     }
     if (card.login) {
-      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...(card.noAnswer ? ["The check did not answer in 5 seconds: the login can be expired, or the network is slow.", ""] : []), `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...(card.noAnswer ? ["The check did not answer in its time limit: the login can be expired, or the network is slow.", ""] : []), `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
@@ -12311,28 +12334,16 @@ function accessList(root) {
 function cmdAccess(root, positional) {
   const sub = positional[0] || "list";
   if (!["list", "check"].includes(sub)) fail("bad-args", "access takes: check, list", { command: "factory help access" });
-  if (sub === "check") {
-    const state = readAccessState(root);
-    const checked = new Date().toISOString();
-    for (const login of accessLogins(root)) {
-      if (!login.check) {
-        state[login.name] = { state: "unknown", checked };
-        continue;
-      }
-      // No output is kept or printed: a check command can print a token.
-      const r = spawnSync(login.check, { cwd: root, shell: true, stdio: "ignore", timeout: ACCESS_LIMIT_MS, killSignal: "SIGKILL" });
-      const known = r.status !== null && !r.error && r.status !== 126 && r.status !== 127;
-      state[login.name] = { state: !known ? "unknown" : r.status === 0 ? "ok" : "expired", checked };
-    }
-    const file = path.join(root, HOME, ...ACCESS_STATE);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
-  }
+  // The checks run side by side, in one limit for all. No output is kept or printed: a check
+  // command can print a token. A login that works frees the tickets that wait on it.
+  if (sub === "check") checkLogins(root, accessLogins(root).map((l) => l.name), ACCESS_LIMIT_MS);
+  const freed = sub === "check" ? freeLoginTickets(root) : [];
   const list = accessList(root);
   const expired = list.filter((l) => l.state === "expired").map((l) => l.name);
   out(
-    { status: "ok", command: `access ${sub}`, access: list, expired },
+    { status: "ok", command: `access ${sub}`, access: list, expired, ...(freed.length ? { loginsFreed: freed } : {}) },
     (list.length ? list.map((l) => `  ${l.name.padEnd(20)} ${l.state}${l.checked ? `  (checked ${l.checked.slice(0, 16).replace("T", " ")})` : ""}`).join("\n") : `no login in "## Access" of ${PROJECT_RULES}`) +
+      (freed.length ? `\n  ${freedLine(freed)}` : "") +
       (expired.length ? `\n  expired: ${expired.join(", ")}. Tell the user now, before the user leaves: the work that needs it waits.` : "") +
       (sub === "list" && list.length ? `\n  ${FACTORY} access check runs the "check:" command of each login.` : ""),
   );
@@ -12445,7 +12456,21 @@ function laterList(root, tickets) {
       const b = asleep.get(t.blockedBy.find((x) => asleep.has(x.toUpperCase())).toUpperCase());
       return { item: t.id, title: t.title, why: `waits for ${b.title || b.id}, which is ${b.later ? "in Later" : "parked"}`, since: b.later || b.parked, kind: "later", question: null, blocker: null };
     });
-  return [...later, ...behind, ...parked];
+  // A ticket in the blocked/ folder waits for a change outside the board: it shows, with what it
+  // waits for.
+  const title = (id) => tickets.find((x) => x.id.toUpperCase() === id.toUpperCase())?.title || id;
+  const stalled = tickets
+    .filter((t) => t.status === "blocked" && !t.later && !t.parked)
+    .map((t) => ({
+      item: t.id,
+      title: t.title,
+      why: t.blockedBy.length ? `waits for ${t.blockedBy.map(title).join(", ")}` : t.waitingOn || "it needs a change outside this board",
+      since: null,
+      kind: "blocked",
+      question: null,
+      blocker: null,
+    }));
+  return [...later, ...behind, ...stalled, ...parked];
 }
 
 // ─────────────────────────────────────────── the parts of status for the owner
@@ -12792,13 +12817,11 @@ function cmdMilestoneBudget(root, positional) {
 // owner sees: a wait on a login, a question, a blocked-by, or Later.
 const REVIEW_KINDS = ["proof", "user"];
 
-/** The review state of a ticket file: user, proof, or "" for a ticket from before version 90
- *  with no value. Any other value is proof. */
-function reviewKind(data) {
-  const raw = String(data["review-waits"] || "").trim().toLowerCase();
-  if (raw === "user") return "user";
-  return raw || String(data.made || "").trim() ? "proof" : "";
-}
+/** The review state of a ticket file: user, else proof - also for any other value and for no value. */
+const reviewKind = (data) => (String(data["review-waits"] || "").trim().toLowerCase() === "user" ? "user" : "proof");
+
+/** A ticket from before version 90 with no review value: proof work, said one time by next. */
+const reviewOld = (data) => !String(data["review-waits"] || "").trim() && !String(data.made || "").trim();
 
 /** When a ticket started to wait in review: review-since, or the time its file last changed. */
 function reviewSince(root, t) {
@@ -12857,9 +12880,24 @@ function cmdTicketReview(root, positional, flags) {
   });
 }
 
-/** The proof tickets of the board, for the 3 lines: their count and the age of the oldest. */
+/** The ids that hold no ticket back: done, archived, or cancelled (a cancelled ticket never
+ *  reaches done, so a ticket behind it is free). */
+function settledIds(root, tickets) {
+  return new Set([...tickets.filter((t) => t.status === "done" || t.status === "cancelled").map((t) => t.id.toUpperCase()), ...archivedTicketIds(root)]);
+}
+
+/** The proof tickets that an agent can work on now, for the 3 lines: their count and the age of
+ *  the oldest. A ticket in Later, parked, with an open blocker, or that waits on a login or on a
+ *  question is not counted. */
 function proofWaitsStanding(root, tickets) {
-  const proof = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "proof");
+  const settled = settledIds(root, tickets);
+  const logins = accessLogins(root);
+  const state = readAccessState(root);
+  const proof = tickets.filter(
+    (t) =>
+      t.status === "in-review" && t.reviewWaits === "proof" && t.owner === AGENT_OWNER && !t.later && !t.parked && !t.waitingOn &&
+      !(t.login && !loginGoneWhy(t, logins, state)) && t.blockedBy.every((b) => settled.has(b.toUpperCase())),
+  );
   const oldest = proof.length ? Math.min(...proof.map((t) => reviewSince(root, t))) : null;
   return { count: proof.length, oldestDays: oldest === null ? null : Math.max(0, Math.floor((attentionNow() - oldest) / 86_400_000)) };
 }
@@ -12964,7 +13002,7 @@ const proofLines = (t) => [
 
 /** The old tickets in review with no field, said one time for each list of them. */
 function reviewUnset(root, tickets, { mark }) {
-  const ids = tickets.filter((t) => t.status === "in-review" && !t.reviewWaits).map((t) => t.id);
+  const ids = tickets.filter((t) => t.status === "in-review" && t.reviewOld).map((t) => t.id);
   if (!ids.length) return null;
   const file = path.join(root, HOME, "state", "review-unset-said");
   const key = ids.join(",");
@@ -12981,15 +13019,14 @@ function reviewUnset(root, tickets, { mark }) {
 // ─────────────────────────────────────────── a ticket waits on a login (F142)
 
 // A login that expired is one card, not one question for each ticket. A ticket that needs it
-// records `login: <name>`, with no question of its own. next, status and the stop check run the
-// check of such a login when its last result is older than this, and free the tickets when it works.
+// records `login: <name>`, with no question of its own. A login check runs only on request: access
+// check, status (a result that is not ok, once in this time), and the answer "I renewed it" on the
+// card. next and the stop hook run none. A check that says ok frees the tickets of the login.
 const LOGIN_RECHECK_MS = 30 * 60_000;
 const RENEWED = "I renewed it - check again";
 
-// The checks of several logins run side by side, with one time limit for all of them: 5 seconds
-// for next, status and ticket wait; 2 seconds in the stop hook path (next --peek).
+// The checks of several logins run side by side, with one time limit of 5 seconds for all of them.
 const LOGIN_CHECK_MS = 5_000;
-const LOGIN_PEEK_MS = 2_000;
 
 // A small runner in a child process: it starts each check in its own process group, stops each one
 // that passes the limit, and prints the results as JSON. No output of a check is kept or printed.
@@ -13044,38 +13081,42 @@ function loginWaits(tickets) {
   return map;
 }
 
-/** Check each login that tickets wait on when its last result is older than 30 minutes, and free
- *  the tickets of each login that works. In the stop hook path (peek) the checks get 2 seconds in
- *  all: ok frees the tickets and is saved, anything else keeps the saved state. Returns
- *  [{ item, login }]. */
-function refreshLogins(root, { peek = false } = {}) {
-  const waits = loginWaits(readTickets(root));
-  if (!waits.size) return [];
-  const before = readAccessState(root);
-  const due = [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS));
-  let state = before;
-  if (due.length && !peek) state = checkLogins(root, due);
-  if (due.length && peek) {
-    const results = runLoginChecks(root, accessLogins(root).filter((l) => due.includes(l.name)), LOGIN_PEEK_MS);
-    const works = Object.keys(results).filter((name) => results[name].state === "ok");
-    if (works.length) {
-      state = readAccessState(root);
-      for (const name of works) state[name] = { state: "ok", checked: new Date().toISOString() };
-      fs.writeFileSync(path.join(root, HOME, ...ACCESS_STATE), JSON.stringify(state, null, 2) + "\n");
-    }
-  }
-  const free = [...waits.entries()].filter(([name]) => state[name]?.state === "ok");
-  if (!free.length) return [];
+/** Why the login wait of a ticket holds no more, or "": its login left the access list, has no
+ *  check command, or its check command does not exist. Such a ticket is free work again. */
+function loginGoneWhy(t, logins, state) {
+  if (!t.login) return "";
+  const login = logins.find((l) => l.name.toLowerCase() === t.login.toLowerCase());
+  if (!login) return `The login ${t.login} is not in the access list any more, so ${t.id} is free.`;
+  if (!login.check) return `The login ${t.login} has no check command any more, so ${t.id} is free.`;
+  if (state[login.name]?.note === "missing") return `The check command of the login ${t.login} does not exist, so ${t.id} is free.`;
+  return "";
+}
+
+/** Free the tickets of each login whose saved result is ok. Returns [{ item, login }]. */
+function freeLoginTickets(root) {
+  const state = readAccessState(root);
+  const works = [...loginWaits(readTickets(root)).keys()].filter((name) => state[name]?.state === "ok");
+  if (!works.length) return [];
   return withBoardLock(root, () => {
     const freed = [];
-    for (const [name] of free) {
-      for (const t of readTickets(root).filter((x) => x.login === name)) {
-        dropFields(root, t, (key) => key === "login" || key === "login-since");
-        freed.push({ item: t.id, login: name });
-      }
+    for (const t of readTickets(root).filter((x) => works.includes(x.login))) {
+      dropFields(root, t, (key) => key === "login" || key === "login-since");
+      freed.push({ item: t.id, login: t.login });
     }
     return freed;
   });
+}
+
+/** status: check each login that tickets wait on, with no saved result or a result that is not ok
+ *  and older than 30 minutes, side by side in 5 seconds; save each result and free the tickets of
+ *  each login that works. The caller holds no lock. Returns [{ item, login }]. */
+function refreshLogins(root) {
+  const waits = loginWaits(readTickets(root));
+  if (!waits.size) return [];
+  const saved = readAccessState(root);
+  const due = [...waits.keys()].filter((name) => !saved[name] || (saved[name].state !== "ok" && !(Date.now() - Date.parse(saved[name].checked || "") < LOGIN_RECHECK_MS)));
+  if (due.length) checkLogins(root, due);
+  return freeLoginTickets(root);
 }
 
 const freedLine = (freed) => `the login ${[...new Set(freed.map((f) => f.login))].join(", ")} works again: ${freed.map((f) => f.item).join(", ")} ${freed.length === 1 ? "is" : "are"} free work now.`;
@@ -13087,12 +13128,12 @@ function waitOnLogin(root, id, given) {
   const login = logins.find((l) => l.name.toLowerCase() === name.toLowerCase());
   if (!login) fail("unknown-login", `${JSON.stringify(name)} is not a login of "## Access" in ${PROJECT_RULES}. The logins: ${logins.length ? logins.map((l) => l.name).join(", ") : "none"}.`);
   if (!login.check) fail("login-no-check", `the login ${login.name} has no check command, so nothing can see when it works again. Add one to its line in "## Access" of ${PROJECT_RULES}: check: \`<a command that exits 0 while the login works>\``);
-  // A result younger than 30 minutes stands: the same check runs once in 30 minutes.
+  // The saved result stands. A check runs only when no result is saved yet.
   const saved = readAccessState(root)[login.name];
-  const result = Date.now() - Date.parse(saved?.checked || "") < LOGIN_RECHECK_MS ? saved : checkLogins(root, [login.name])[login.name];
+  const result = saved?.state ? saved : checkLogins(root, [login.name])[login.name];
   const state = result.state;
   if (result.note === "missing") fail("login-check-missing", `the check command of ${login.name} does not exist on this machine (${login.check}). Correct the check: part of its line in "## Access" of ${PROJECT_RULES}.`);
-  if (state === "ok") fail("login-works", `the check of ${login.name} passes now: the login works. Continue the work of ${id}.`);
+  if (state === "ok") fail("login-works", `the saved result of ${login.name} is ok${saved?.checked ? ` (checked ${saved.checked.slice(0, 16).replace("T", " ")})` : ""}: the login works. Continue the work of ${id}. When it does not work, run ${FACTORY} access check, then wait again.`);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
@@ -13103,7 +13144,7 @@ function waitOnLogin(root, id, given) {
     out(
       { status: "ok", command: "ticket wait", item: ticket.id, login: login.name, state, waiting, path: ticket.path },
       `${ticket.id} waits on the login ${login.name} (${state}). It is no question of its own: the question page has one card for the login, now with ${plural(waiting, "ticket")}. ` +
-        `next checks the login every 30 minutes and frees the tickets when it works. Do the other work now.`,
+        `${FACTORY} access check frees the tickets when the login works. Do the other work now.`,
     );
   });
 }
@@ -13112,7 +13153,7 @@ function waitOnLogin(root, id, given) {
 function loginCards(root, tickets) {
   const state = readAccessState(root);
   const logins = accessLogins(root);
-  return [...loginWaits(tickets).entries()]
+  return [...loginWaits(tickets.filter((t) => !loginGoneWhy(t, logins, state))).entries()]
     .filter(([name]) => state[name]?.state === "expired" || state[name]?.note === "timeout")
     .map(([name, waiting]) => {
       const line = (rulesSection(readRules(root), "Access") || []).find((l) => l.startsWith(`- ${name}:`)) || "";
@@ -13143,7 +13184,7 @@ function applyLoginAnswer(root, card, a, stamp) {
   if (sameText(said, RENEWED) || said.startsWith(RENEWED)) {
     const state = checkLogins(root, [card.login])[card.login].state;
     if (state !== "ok") return { item: card.item, header: card.header, answer: `still ${state}: the check of ${card.login} does not pass, and the card stays`, effect: "login" };
-    const freed = refreshLogins(root);
+    const freed = freeLoginTickets(root);
     for (const f of freed) recordAnswerChange(root, { item: f.item, question: card.header, answer: `the ${card.login} login works again: the ticket is free`, session: "" });
     return { item: card.item, header: card.header, answer: `the ${card.login} login works: ${freed.map((f) => f.item).join(", ")} ${freed.length === 1 ? "is" : "are"} free`, effect: "login" };
   }
@@ -13333,11 +13374,14 @@ function unshelve(e) {
  *  to the list "An agent must read each of these". An id of 2 entries is listed and not touched. */
 function autoPlan(mem) {
   const dupIds = new Set((mem.duplicates || []).map((d) => d.id));
-  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived);
-  const full = (e) => `${e.title}\n${e.text}`;
+  // The id number decides which entry is older: D998 comes before D1000.
+  const num = (e) => Number(e.id.slice(1));
+  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived).sort((a, b) => num(a) - num(b));
+  // Identical letter for letter, with no trim: a space or a blank line more is another entry.
+  const full = (e) => e.exact ?? `${e.title}\n${e.text}`;
   const plan = { move: [], read: [], duplicate: [], keep: [] };
   for (const e of live) {
-    const older = live.find((o) => o.id < e.id && !dupIds.has(o.id) && full(o) === full(e));
+    const older = live.find((o) => num(o) < num(e) && !dupIds.has(o.id) && full(o) === full(e));
     if (dupIds.has(e.id)) plan.duplicate.push(e);
     else if (older) plan.move.push({ e, why: `an exact copy of ${older.id}` });
     else if (ARCHIVE_TYPES.includes(e.type) || RECORD_TITLE.test(e.title) || (RUN_ID.test(e.title) && RESULT_WORD.test(full(e)))) plan.read.push(e);
@@ -15755,7 +15799,7 @@ const HELP = {
     usage: 'factory ticket new "<title>" [--type feature|bug|chore] [--milestone <id>] [--blocked-by <ids>] [--owner <who>] [--serves <R1,R2|outside>] [--touches <path,path>]\nfactory ticket move <id> <' + ALL_STATUSES.join("|") + '> [--take] [--as <name>]\nfactory ticket done <id> "<command>"... [--take] [--as <name>]\nfactory ticket release <id> [--take] [--as <name>]\nfactory ticket own <id> <owner> | --clear\nfactory ticket wait <id> "<what you need from the user> - default: <what you do>" [--context "<what the work is>"] [--tried "<what you tried>"] [--to requester|admin] --needs money|access|no-undo|people|direction|look|limit|other [--why "<why none of the 7 fits>"] (--yes "<what occurs on yes>" | --option "<label> - <detail>"...) [--recommend <label|yes|no>] [--blocker "<name>"] [--default "<what you do>"] [--undo "<how to reverse the default>"] | --clear ["<the answer>"]\nfactory ticket unpark <id>\nfactory ticket recheck <id> "<what you checked>"\nfactory ticket block <id> <blocker-ids...> | --clear\nfactory ticket serves <id> <R1,R2|outside>\nfactory ticket touches <id> <path,path>\nfactory ticket list [--status <s>] [--milestone <id>] [--owner <who>]\nfactory ticket show <id>\nfactory ticket checks <id> [--receipt <json-file>] "<command>"...\nfactory ticket evidence <id> <path> ["<what it shows>"]',
     summary: "Create, list, show, move, close, release, own, and record checks and evidence on tickets.",
     detail:
-      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so anything still naming it in blocked-by is stuck; cancelling says so and names the tickets to clear. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it. It needs --needs <reason>, as ask does (factory help ask): with no reason from the 7, it records nothing. --default \"<what you do>\" is the same as \" - default: <what you do>\" in the text. --option \"<label> - <detail>\" gives its card an option on the question page (factory help questions). Each wait records its start in `waiting-since:`, and `needs:` and `options:` in the ticket. A wait blocks only its own ticket: next still hands out each other free ticket and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. --context records, in the ticket's `context:` field, what the work is, in one line: the user reads the question cold. status, next, report and the wait line of the stop hook show it after the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>`, when there is no --context and when there is no --tried, and it always records the wait. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. --undo \"<how to reverse the default>\" marks a wait whose default the agent can reverse, as on ask (factory help ask): after the time limit of `default-after:` the CLI clears the wait, takes the default as the answer and records the decision as Q<n> in the list of ask --decided. The ticket keeps the mark in its `undo:` and `waiting-since:` fields. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
+      "Status is the folder, so a ticket file has no status field. The four flow folders are todo, in-progress, in-review and done. Two more sit off the flow and next never returns either: cancelled/ is work no longer wanted - the ticket stays on the board and stays searchable, because deleting the file destroys the record of deciding to drop it - and blocked/ is work whose progress needs a real external change. A cancelled ticket never reaches done/, so it holds nothing back: a ticket that names it in blocked-by is free work, next says so with that ticket, and cancelling names those tickets. Ids are F/B/C plus three digits, allocated as highest+1. Everything resolves by id, so renaming the slug is safe. Moving is a file move and never edits the contents, except that it clears waiting-on: the move is the proof that whatever the ticket waited for arrived. own records which person holds a ticket. It defaults to `agent`, and any other value is a person: next skips it for everyone, `next --as <that name>` still returns it to whoever claimed it, and `own <id> --clear` hands it back. A person's ticket never blocks a milestone. A session is different: a move to in-progress records the session running the command in the ticket's `session:` field (FACTORY_SESSION, or CLAUDE_CODE_SESSION_ID under Claude Code), a move to todo clears it, and it never changes what a milestone requires. A ticket is held by a live session: the session of an in-progress or in-review ticket, or the session that a plain next handed it to in the last 30 minutes. A session is live while it has a heartbeat younger than 30 minutes. Each move, done and release of a ticket that another live session holds exits 2, names the holder and points to next. --take does it on purpose: the taker holds the ticket now, and the old holder reads a warning at its next command. A child agent whose environment also names its parent's session id (a Codex child inside a Claude session) moves its parent's tickets, and the parent's id stays on them. --as <name> names a person or the app as the caller, and the name holds a ticket like a session. A command with no session id and no --as is a person at a terminal: the move goes through and the holder hears it. release gives a held ticket back: it stays in its folder with no session, and the next session that asks gets it. done records the checks it names, as checks does, and moves the ticket to done with the warnings of a move to done; the separate commands still work. Claims and heartbeats live in the git folder that every worktree of the repository shares (git rev-parse --git-common-dir, under factory/), so a ticket held in one worktree is held in all of them; a project with no git keeps them in .factory/state. wait records what a ticket needs from a person - a credential, an account, a product decision - so next skips it. It needs --needs <reason>, as ask does (factory help ask): with no reason from the 7, it records nothing. --default \"<what you do>\" is the same as \" - default: <what you do>\" in the text. --option \"<label> - <detail>\" gives its card an option on the question page (factory help questions). Each wait records its start in `waiting-since:`, and `needs:` and `options:` in the ticket. A wait blocks only its own ticket: next still hands out each other free ticket and the stop hook counts the stop as legitimate; announcing it in a message instead is what the hook refuses. A wait names the default the agent takes if the user does not answer. An order, a priority or a reversible choice is not a wait: take a default, record it with `factory memory add`, and keep building. --tried records, in the ticket's `tried:` field, what the agent tried with its own tools before the step went to the user; status and next show it with the question, and it leaves with the wait. --context records, in the ticket's `context:` field, what the work is, in one line: the user reads the question cold. status, next, report and the wait line of the stop hook show it after the question, and it leaves with the wait. wait warns when the same text already waits on another ticket, when the text names no `- default: <what you do>`, when there is no --context and when there is no --tried, and it always records the wait. `wait <id> --clear \"<the answer>\"` records what the user answered, for the attention numbers of status. --undo \"<how to reverse the default>\" marks a wait whose default the agent can reverse, as on ask (factory help ask): after the time limit of `default-after:` the CLI clears the wait, takes the default as the answer and records the decision as Q<n> in the list of ask --decided. The ticket keeps the mark in its `undo:` and `waiting-since:` fields. A move that clears a wait prints the question it cleared. In cloud mode (.factory/config says `mode: cloud`) wait also sends the question out through .factory/state/outbox.jsonl: --to says who answers it, and without --to a question about access, credentials, permissions, tokens, environments or deploys goes to the admin and anything else to the requester. block sets ordering on a ticket that already exists, because an order written as prose in the body binds nobody and next never reads it. new warns about shape - a blocker more than three tickets now wait on, a milestone that has become one serial chain - and warns only. checks --receipt accepts caller-reported JSON with command, environment, full revision, worktree (clean or SHA-256), scope array, exitCode 0, startedAt and durationMs. It does not execute commands or grant proof reuse. Legacy checks writes a dated green line into the ticket's `## Checks` section, and every move rewrites its `## Commits` section from the commits whose message names the id - both live in the ticket because a transcript does not survive a compaction. evidence adds a file that proves the ticket - a verify report, a screenshot, a log - to its `## Evidence` section as `- <date> <path> - <what it shows>`, marked `(local only)` when git ignores the file; it refuses a path that does not exist and never lists a path twice. A move to in-review or done links, by itself, every file under .factory/artifacts/ whose name carries the ticket id as a whole word (verify-F003.md, F003-reset-form.png) and says what it linked. A move to done warns, and still moves, when a Done-when line names an environment (a url, live, staging, production, dev) and the ticket links no evidence: exit code 0 proves the command, and one real run on that environment proves the feature. show --json returns the section as evidence: [{ date, path, note, local }], and its status field is the folder of the ticket, not ok. evidence refuses a path outside the project. --serves names the lines of .factory/brief.md that the ticket serves, for example --serves R1,R3, or --serves outside. A line that is not in the brief is an error. In a project with a brief, new writes a `serves:` line in each ticket. serves sets that line on a ticket that exists, for example after the user says yes to work outside the brief. --touches names the folders and files that the ticket changes, relative to the project root, in a `touches:` line; touches sets that line on a ticket that exists. A path that leaves the project root is an error; a path that does not exist yet is fine. It refuses no work.",
   },
   agent: {
     usage: 'factory agent start <name> --ticket <id> --brief "<what it was asked to do>" [--kind <kind>]\nfactory agent done <name>\nfactory agent list [--all]',
@@ -15817,7 +15861,7 @@ HELP.access = {
   usage: "factory access [list] | access check",
   summary: "Check the logins of the access list before the user leaves, and say which expired.",
   detail:
-    "Reads \"## Access\" of .factory/project.md: one line for each login, \"- <login>: <state>, expires <when>, renews by <how>\", with an optional \"check: `<command>`\". check runs the command of each login in the project root with a time limit of 20 seconds and no input: exit 0 marks it ok, another exit code marks it expired, and a time limit, a missing command or a login with no check marks it unknown. It keeps no output and prints none, so a token never shows. The states go to .factory/state/access.json. list prints each login with its last state. status --json returns access: [{ name, state, checked }], and the first 3 lines of status and report name each expired login.",
+    "Reads \"## Access\" of .factory/project.md: one line for each login, \"- <login>: <state>, expires <when>, renews by <how>\", with an optional \"check: `<command>`\". check runs the commands of all logins side by side in the project root, with one time limit of 20 seconds and no input: exit 0 marks it ok, another exit code marks it expired, and a time limit, a missing command or a login with no check marks it unknown. It keeps no output and prints none, so a token never shows. The states go to .factory/state/access.json, and a login that works frees the tickets that wait on it. list prints each login with its last state. status --json returns access: [{ name, state, checked }], and the first 3 lines of status and report name each expired login.",
 };
 HELP.ticket.usage += '\nfactory ticket show <id> --short\nfactory ticket proof <id> screenshot|video|none\nfactory ticket later <id> "<why it is not for now>"\nfactory ticket now <id>';
 HELP.ticket.detail +=
@@ -15835,7 +15879,7 @@ HELP.questions.detail += " questions --open ends the same way as review: the las
 // M28: a ticket in review is work, a login is one card, milestones in work, two memory shelves.
 HELP.ticket.usage += '\nfactory ticket review <id> proof|user [--why "<what only you can try, and why I cannot>"]\nfactory ticket move <id> in-review [--waits proof|user] [--why "<what only you can try>"]\nfactory ticket wait <id> --login "<name in ## Access>"\nfactory ticket new "<title>" --type bug --breaks-live';
 HELP.ticket.detail +=
-  " F141: a ticket in review has 2 states in review-waits. proof (the default, and the reading of no value on a ticket made from version 90 on, or of any other value): free work for an agent - next gives it before new work, the oldest first, with the order to prove each Done when line on the environment that it names and then move it to done, and the stop check holds the session while one is open. user: handed to the owner with review <id> user --why \"<5 words or more>\"; it holds no stop, status --json counts it in where.yourTry: { count, oldestDays }, and the question page shows these tickets in one try card. An agent that cannot prove a ticket now uses one of 4 exits that the owner sees, each true only while it holds: wait --login, a question (wait with --needs), block (a blocked-by), or later. block refuses a ring of blocked-by, also through 3 tickets, and a blocker that is cancelled; a ticket blocked by one in Later or parked shows in the Later list of status. next gives one push that lists the tickets in review from before version 90 with no review-waits. F142: wait --login makes a ticket wait on a login of \"## Access\" that has a check command, with no question of its own: a recent result stands, else the check runs, and a login that works, or whose check command does not exist, is refused. The question page has one card for each expired login with waiting tickets, or whose check did not answer: \"I renewed it - check again\" runs the check and frees the tickets when it passes, Not yet parks them. next, status and ticket wait run the checks of such logins side by side, with one limit of 5 seconds for all, when the last result is older than 30 minutes; each result is saved, unknown after the limit, so a check runs once in 30 minutes. In the stop hook path (next --peek) the due checks get 2 seconds in all: ok frees the tickets, anything else keeps the saved state. wait <id> --clear ends a login wait. F143: in a project with .factory/brief.md, new needs --serves <lines>, or --serves outside --why \"<reason>\". --breaks-live (bugs only) marks a bug that breaks live use: it is free of the limit of milestones in work, and next gives it before each ticket that the asking session does not have in progress, proof tickets too.";
+  " F141: a ticket in review has 2 states in review-waits. proof (the default, and the reading of no value or of any other value): free work for an agent - next gives it before new work, the oldest first, with the order to prove each Done when line on the environment that it names and then move it to done, and the stop check holds the session while one is open. user: handed to the owner with review <id> user --why \"<5 words or more>\"; it holds no stop, status --json counts it in where.yourTry: { count, oldestDays }, and the question page shows these tickets in one try card. An agent that cannot prove a ticket now uses one of 4 exits that the owner sees, each true only while it holds: wait --login, a question (wait with --needs), block (a blocked-by), or later. block refuses a ring of blocked-by, also through 3 tickets, and a blocker that is cancelled. A blocker that is cancelled later holds nothing back: the ticket is free, and next says \"<title> was cancelled, so this ticket is free.\" with it. A ticket blocked by one in Later or parked, and a ticket in blocked/ (kind blocked), show in the Later list of status. where.proofWaits and the Left line count only the proof tickets that are free now: not in Later, parked, blocked, or waiting on a login or a question. A ticket in review from before version 90 with no review-waits is proof work too; next names them in one push. F142: wait --login makes a ticket wait on a login of \"## Access\" that has a check command, with no question of its own: the saved result stands, and the check runs only when no result is saved yet; a login whose result is ok, or whose check command does not exist, is refused. A login wait whose login left the access list, or has no check command, or whose check command does not exist, holds nothing: the ticket is free, and next says why with it. The question page has one card for each expired login with waiting tickets, or whose check did not answer: \"I renewed it - check again\" runs the check and frees the tickets when it passes, Not yet parks them. A login check runs only on request, in 3 places: access check, status, and the answer \"I renewed it\". status checks the logins that tickets wait on with no saved result, or with a result that is not ok and older than 30 minutes, side by side in one limit of 5 seconds, outside any lock, and saves each result. A check that says ok frees the tickets of the login. next and the stop hook run no check: when no work is free and a ticket waits on a login, the stop hook pushes one time in the turn to run access check. wait <id> --clear ends a login wait. F143: in a project with .factory/brief.md, new needs --serves <lines>, or --serves outside --why \"<reason>\". --breaks-live (bugs only) marks a bug that breaks live use: it is free of the limit of milestones in work, and next gives it before each ticket that the asking session does not have in progress, proof tickets too.";
 HELP.next.detail +=
   " F143: at most milestones-in-work (in .factory/config, 3 by default) milestones are in work: a milestone with a ticket that an agent can work on now - in progress, or in review for a live proof - with no hold. next gives the work of the milestones in work first, the oldest milestone first, and says in one line which tickets of other milestones wait; with no free ticket in them it gives the oldest free ticket of another milestone. next never stops while a free ticket is on the board. A bug with --breaks-live comes before each ticket that the asking session does not have in progress.";
 HELP.brief.detail += " F143: set and add warn about a line about the work items of the project: every, each, all, any, finish or close, then within 3 words ticket, tickets, backlog, open work or the board.";
