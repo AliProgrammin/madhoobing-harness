@@ -3,16 +3,16 @@ id: C047
 title: Run the session review on the 4 projects above the memory target
 milestone: M24
 blocked-by: []
-waiting-on: Do you approve the memory clean-up proposals of the 4 large projects: 30 cards in 4 plan files named memory-cleanup-2026-12-03.md? - default: No memory line changes
+waiting-on: Do I apply the 30 memory clean-up proposals in 4 projects? - default: no memory line changes
 owner: agent
 session:
-tried: The 4 pages exist: .factory/plans/memory-cleanup-2026-12-03.md in docker-manged-agent, Agentic-lab, orlan-claude and this repository.
-context: The memory of 4 large projects is above its target, so agents can miss an old decision. An agent read each memory and wrote 30 proposals: lines to retire, to merge, or to move to a skill. A merge keeps each fact. No memory line changed. The proposals are on 4 pages, one for each project.
-waiting-since: 2026-12-04T12:28:39.876Z
+tried: The 4 proposal pages exist: .factory/plans/memory-cleanup-2026-12-03.md in docker-manged-agent, Agentic-lab, orlan-claude and this repository.
+context: The memory files of 4 large projects are above their size target, so agents can miss an old decision. I wrote 30 proposals: retire a line, merge two lines, or move a line to a skill. A merge keeps each fact.
+waiting-since: 2026-12-08T07:47:41.215Z
 needs: direction
-options: Show me the 4 pages - I open them one by one in the review page, and you answer each proposal | Apply only the exact duplicates - I retire lines that repeat another line word for word, and the other proposals stay open | Drop the proposals - no memory line changes, and the 4 projects stay above the target
-recommend: Show me the 4 pages
-asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
+options: Apply all 30 - I apply them and list each change in my report | Show me first - I open the 4 proposal pages for your review | Leave the memory - no line changes
+recommend: Apply all 30 - each change is a git commit, so you can undo any single line later
+asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
 ---
 
 ## Goal

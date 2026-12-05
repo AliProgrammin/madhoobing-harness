@@ -1,0 +1,3 @@
+### D229 - 2026-12-08 - Question cards carry real context, real choices and a recommendation; risky cards never answer themselves
+
+User asked on 2026-12-08 for cards with context, a real question, real answers and a recommendation, not only yes or no. Harness v97: the card headline is the question (35 words at most); --context needs 12 words or more; --recommend "<label> - <why>" is required; options are the usual form, --yes only for one action. After 3 days only a safe choice default is taken. Yes-no, money, no-undo and limit cards stay open until the user answers. The 7 questions that closed by themselves on 2026-12-07 were asked again in this form.

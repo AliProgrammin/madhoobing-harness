@@ -3,14 +3,16 @@ id: F017
 title: Orbit's ten remaining gaps, built by the factory itself
 milestone: M4
 blocked-by: [F016]
-waiting-on: Can I promote the nine Orbit branches in review to production (ORBIT-1, 3, 4, 5, 6, 7, 8, 9, 10)? I merge them into main and deploy them as ORBIT-C003 was deployed: an ARM image built on this Mac, pushed, services rolled. Then the bridge changes from polling to the webhook. - default: I do nothing, and the 9 branches stay in review
+waiting-on: Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal? - default: the 9 changes stay in review
 owner: agent
-waiting-since: 2026-12-04T12:28:40.618Z
+waiting-since: 2026-12-08T07:47:42.186Z
 needs: no-undo
-tried: Each branch passed its review. The same method worked one time before.
-context: Orbit is the service that lets the factory build its own work items. 9 of its changes are built and reviewed, each on its own branch. They are not live. This step merges them and puts them on the live service, and then the connection changes from one request each minute to an instant signal.
-yes: I merge the 9 branches, build the image on this Mac, put it on the live service, and change the connection to the instant signal
-asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
+tried: Each branch passed its review. The same deploy method (an ARM image built on this Mac) worked one time before.
+context: Orbit is the service that turns factory work items into builds. 9 changes passed review, each on its own branch, but none is live. The bridge checks for work once a minute, and the instant signal (a webhook) is ready.
+yes:
+asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+options: Deploy only - I merge and deploy the 9 changes, and the bridge keeps its 1-minute check | Both - I deploy the 9 changes, then switch the bridge to the webhook | Neither - the 9 branches stay in review
+recommend: Deploy only - you get the 9 fixes now, and the bridge switch is a second risk that is easier to check alone
 ---
 
 ## Goal

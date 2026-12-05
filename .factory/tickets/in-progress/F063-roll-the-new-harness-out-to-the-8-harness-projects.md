@@ -3,15 +3,17 @@ id: F063
 title: Roll the new harness out to the 8 harness projects
 milestone: M15
 blocked-by: [F062]
-waiting-on: Can you start one red-team-review run on atlas-platform? The skill text says that only the user starts that skill. - default: I do not start the skill, and the ticket stays open until the report exists
+waiting-on: Will you start one red-team review run on atlas-platform, or do I close the roll-out without it? - default: the roll-out stays open
 owner: agent
 session: 63b89d87-b743-43c7-8707-a00f9d99062b
-tried: The skill is installed. An agent cannot start it: its text forbids that.
-waiting-since: 2026-12-04T12:28:40.069Z
+tried: The skill is installed in atlas-platform. Its text forbids an agent to start it, so I did not.
+waiting-since: 2026-12-08T07:47:41.525Z
 needs: limit
-context: The red-team review is a skill that attacks a project as an outside reviewer and writes a report. Its own text says that only you can start it, so no agent starts it. The harness needs one real run on atlas-platform to prove that the skill works after its last change.
-yes: You type /red-team-review in a session of atlas-platform. I then read the report and close this work
-asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
+context: The red-team review skill attacks a project as an outside reviewer and writes a report. Its text says that only you can start it. The harness roll-out needs one real run to prove that the skill still works.
+yes:
+asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+options: I start it - you type /red-team-review in an atlas-platform session, and I read the report and close the work | Let an agent start it - I change the skill text so that an agent can start it when you ask | Close without it - I close the roll-out on the other proofs
+recommend: I start it - it takes you one command, and the rule that only you start it stays
 ---
 
 ## Goal

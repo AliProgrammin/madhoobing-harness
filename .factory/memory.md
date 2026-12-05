@@ -147,6 +147,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D226 2026-12-05 - Dream run 2 approved: the review pile, one card for an expired login, a limit of 3 milestones, a memory with 2 shelves
 - D227 2026-12-05 - Design after 3 checks: a ticket in review has 2 states, a login is checked only on request, the memory sort moves exact copies only
 - D228 2026-12-05 - Harness optimization plan approved (2026-12-05)
+- D229 2026-12-08 - Question cards carry real context, real choices and a recommendation; risky cards never answer themselves
 
 ## Entries
 
@@ -892,6 +893,10 @@ On 2026-12-05 three independent checks found defects in releases 92 to 94. Two d
 ### D228 - 2026-12-05 - Harness optimization plan approved (2026-12-05)
 
 User approved 5 of 6 proposals from .factory/plans/harness-optimization-2026-12-05.md: merge 3 Stop hooks + trim default skills from 29 to ~14; add 1-page Architecture block + release-readiness check (gated to new projects and high-risk/production work); add 3 release guardrails + refactor CLI modules by domain; wire shared command guards and compaction recovery to OpenCode and Codex; run 4-task paired benchmark. User rejected Proposal 1 (fast/standard/strict workflow profiles).
+
+### D229 - 2026-12-08 - Question cards carry real context, real choices and a recommendation; risky cards never answer themselves
+
+User asked on 2026-12-08 for cards with context, a real question, real answers and a recommendation, not only yes or no. Harness v97: the card headline is the question (35 words at most); --context needs 12 words or more; --recommend "<label> - <why>" is required; options are the usual form, --yes only for one action. After 3 days only a safe choice default is taken. Yes-no, money, no-undo and limit cards stay open until the user answers. The 7 questions that closed by themselves on 2026-12-07 were asked again in this form.
 
 # Try it yourself
 

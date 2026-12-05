@@ -550,7 +550,7 @@ export function evaluateGuard({ cwd, sessionId, toolName, command, transcriptPat
       reason:
         `After the handoff nobody watches this session, and this command matches "${local[0]}": it can reach the user's own apps or data. ` +
         "Stop only a process you started, by its PID: kill <pid>. If the goal truly needs this command, record that with " +
-        './factory ticket wait <id> "<what you need>" --needs <reason> --yes "<what occurs on yes>" and go on with the rest of the goal.',
+        './factory ticket wait <id> "<what you need>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" and go on with the rest of the goal.',
     };
   }
 
@@ -596,6 +596,6 @@ export function evaluateGuard({ cwd, sessionId, toolName, command, transcriptPat
     reason:
       `Cloud mode refuses this command: it matches "${hit[0]}", and nobody is at the keyboard to undo it. ` +
       "The attempt is recorded in .factory/state/outbox.jsonl. If the goal truly needs it, record that with " +
-      './factory ticket wait <id> "<what you need>" --to admin --needs no-undo --yes "<what occurs on yes>" and go on with the rest of the goal.',
+      './factory ticket wait <id> "<what you need>" --to admin --needs no-undo --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" and go on with the rest of the goal.',
   };
 }

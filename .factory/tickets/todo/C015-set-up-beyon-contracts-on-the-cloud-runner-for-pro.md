@@ -3,14 +3,16 @@ id: C015
 title: Set up Beyon Contracts on the cloud runner for production deployment
 milestone: 
 blocked-by: []
-waiting-on: C015 changes IAM permissions and adds a deploy key on production account 879381253378. Do you say go to start it in a session for that goal? - default: I do not start it, and I make no cloud change
+waiting-on: May I set up Beyon Contracts on the production cloud runner, with a new access rule and a deploy key? - default: I wait and make no cloud change
 owner: agent
-waiting-since: 2026-12-04T12:28:39.467Z
+waiting-since: 2026-12-08T07:47:47.586Z
 needs: no-undo
-tried: The ticket and its plan are written. No cloud change was made.
-context: Beyon Contracts is an app that must run on the cloud runner in production. The set-up changes access rules in the production AWS account and adds a key that can deploy. A wrong access rule in production is hard to see and to reverse, so the work starts only in its own session, on your word.
-yes: I start this work in its own session, change the access rules, add the deploy key, and show you each change before it goes live
-asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
+tried: The plan is written. I made no cloud change. The failing deploy log shows the missing access rule.
+context: Beyon Contracts must deploy to production from the cloud runner (AWS account 879381253378, eu-west-1, runner i-0818afbc262c8dc99). The deploy fails today: the GitHub sign-in to AWS has no access rule and the runner has no deploy key.
+yes:
+asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+options: Go, with a review step - I write each access change, show it to you, and apply it only after your OK | Go now - I make the access rule and the deploy key in one session, then report each change | Not now - no cloud change, and the production deploy stays broken
+recommend: Go, with a review step - a wrong access rule in production is hard to see later, so you check each change before it is live
 ---
 
 ## Goal

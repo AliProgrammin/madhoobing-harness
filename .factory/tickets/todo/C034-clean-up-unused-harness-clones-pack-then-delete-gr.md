@@ -3,15 +3,15 @@ id: C034
 title: Clean up unused harness clones: pack, then delete group by group
 milestone: 
 blocked-by: []
-waiting-on: Do you say yes for each clean-up group of the unused harness clones (Push, Pack, Delete)? A delete cannot be undone. - default: I do not remove any folder, and every folder stays as it is
+waiting-on: How do I clean up the 34 unused harness copies on this Mac? - default: nothing changes, and every folder stays
 owner: agent
-waiting-since: 2026-12-04T12:28:39.675Z
+waiting-since: 2026-12-08T07:47:40.893Z
 needs: no-undo
-tried: The list of folders with their size and their unpushed commits is in the ticket.
-context: This Mac has old copies of the harness repository that nobody uses. They take disk space and confuse the search. The clean-up has 3 groups: push what has commits that are not on GitHub, pack the others into one archive file, then delete the folders. A deleted folder does not come back.
-options: Push and pack, then delete - I push each copy that has commits, pack the others into one archive, and delete the folders after both passed | Push and pack only - nothing is deleted, and the folders stay on the disk
-recommend: Push and pack only
-asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
+tried: I listed each folder with its size and its unpushed commits. The list is in the ticket.
+context: This Mac has 34 old copies of the harness repository that no project uses. They take disk space and add noise to each search. One copy, factory-todo, has 3 commits that are on no server.
+options: Push, pack, then delete - I push the 3 commits, pack every copy into one archive file, then delete the folders | Push and pack only - I push and make the archive, and the folders stay | Leave them - nothing changes
+recommend: Push, pack, then delete - the archive keeps a full copy of each folder, so no work is lost
+asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
 ---
 
 ## Goal

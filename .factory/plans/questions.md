@@ -1,96 +1,170 @@
 # Questions for you - Madhoobing-harness
 
-6 questions wait for you.
+7 questions wait for you.
 
 :::question
-Set up Beyon Contracts on the cloud runner for production deployment: C015 changes IAM permissions and adds a deploy key on production account 879381253378. Do you say go to start it in a session for that goal?
+[426i] How do I clean up the 34 unused harness copies on this Mac?
 
-Beyon Contracts is an app that must run on the cloud runner in production. The set-up changes access rules in the production AWS account and adds a key that can deploy. A wrong access rule in production is hard to see and to reverse, so the work starts only in its own session, on your word.
+**About:** Clean up unused harness clones - pack, then delete group by group
 
-Tried: The ticket and its plan are written. No cloud change was made.
+**Why this needs you:** it deletes data, changes a live app, or sends a message to other people, and that cannot be undone.
 
-With no answer: No - I do not start it, and I make no cloud change
+**What is going on:** This Mac has 34 old copies of the harness repository that no project uses. They take disk space and add noise to each search. One copy, factory-todo, has 3 commits that are on no server.
 
-- [ ] Yes - I start this work in its own session, change the access rules, add the deploy key, and show you each change before it goes live
-- [ ] No - I do not start it, and I make no cloud change
+**What I tried:** I listed each folder with its size and its unpushed commits. The list is in the ticket.
+
+**If you do not answer:** nothing occurs. The agent does not do it, does other work, and this card stays here until you answer.
+
+**Why I recommend "Push, pack, then delete":** the archive keeps a full copy of each folder, so no work is lost
+
+- [ ] Push, pack, then delete - I push the 3 commits, pack every copy into one archive file, then delete the folders
+- [ ] Push and pack only - I push and make the archive, and the folders stay
+- [ ] Leave them - nothing changes
 - [ ] Not yet - this ticket is parked until you open it
+
+Recommended: Push, pack, then delete
 
 :::
 
 :::question
-Clean up unused harness clones - pack, then delete group by group: Do you say yes for each clean-up group of the unused harness clones (Push, Pack, Delete)? A delete cannot be undone.
+[a10e] Do I apply the 30 memory clean-up proposals in 4 projects?
 
-This Mac has old copies of the harness repository that nobody uses. They take disk space and confuse the search. The clean-up has 3 groups: push what has commits that are not on GitHub, pack the others into one archive file, then delete the folders. A deleted folder does not come back.
+**About:** Run the session review on the 4 projects above the memory target
 
-Tried: The list of folders with their size and their unpushed commits is in the ticket.
+**Why this needs you:** it decides what the product does or who it is for.
 
-With no answer: I do not remove any folder, and every folder stays as it is
+**What is going on:** The memory files of 4 large projects are above their size target, so agents can miss an old decision. I wrote 30 proposals: retire a line, merge two lines, or move a line to a skill. A merge keeps each fact.
 
-- [ ] Push and pack, then delete - I push each copy that has commits, pack the others into one archive, and delete the folders after both passed
-- [ ] Push and pack only - nothing is deleted, and the folders stay on the disk
+**What I tried:** The 4 proposal pages exist: .factory/plans/memory-cleanup-2026-12-03.md in docker-manged-agent, Agentic-lab, orlan-claude and this repository.
+
+**If you do not answer:** the agent waits 3 days, then takes this default - no memory line changes. You can change it after that.
+
+**Why I recommend "Apply all 30":** each change is a git commit, so you can undo any single line later
+
+- [ ] Apply all 30 - I apply them and list each change in my report
+- [ ] Show me first - I open the 4 proposal pages for your review
+- [ ] Leave the memory - no line changes
 - [ ] Not yet - this ticket is parked until you open it
 
-Recommended: Push and pack only - nothing is deleted, and the folders stay on the disk
-:::
-
-:::question
-Run the session review on the 4 projects above the memory target: Do you approve the memory clean-up proposals of the 4 large projects: 30 cards in 4 plan files named memory-cleanup-2026-12-03.md?
-
-The memory of 4 large projects is above its target, so agents can miss an old decision. An agent read each memory and wrote 30 proposals: lines to retire, to merge, or to move to a skill. A merge keeps each fact. No memory line changed. The proposals are on 4 pages, one for each project.
-
-Tried: The 4 pages exist: .factory/plans/memory-cleanup-2026-12-03.md in docker-manged-agent, Agentic-lab, orlan-claude and this repository.
-
-With no answer: No memory line changes
-
-- [ ] Show me the 4 pages - I open them one by one in the review page, and you answer each proposal
-- [ ] Apply only the exact duplicates - I retire lines that repeat another line word for word, and the other proposals stay open
-- [ ] Drop the proposals - no memory line changes, and the 4 projects stay above the target
-- [ ] Not yet - this ticket is parked until you open it
-
-Recommended: Show me the 4 pages - I open them one by one in the review page, and you answer each proposal
-:::
-
-:::question
-Roll the new harness out to the 8 harness projects: Can you start one red-team-review run on atlas-platform? The skill text says that only the user starts that skill.
-
-The red-team review is a skill that attacks a project as an outside reviewer and writes a report. Its own text says that only you can start it, so no agent starts it. The harness needs one real run on atlas-platform to prove that the skill works after its last change.
-
-Tried: The skill is installed. An agent cannot start it: its text forbids that.
-
-With no answer: No - I do not start the skill, and the ticket stays open until the report exists
-
-- [ ] Yes - You type /red-team-review in a session of atlas-platform. I then read the report and close this work
-- [ ] No - I do not start the skill, and the ticket stays open until the report exists
-- [ ] Not yet - this ticket is parked until you open it
+Recommended: Apply all 30
 
 :::
 
 :::question
-The app notifies you when an agent waits, and the notification opens that session: Can you try the banner one time? Run ./factory ask "Banner test" --needs look --default "none" --context "test" in a project that is not on the screen. Then say if a banner showed and if a click opened that project.
+[4b33] Will you start one red-team review run on atlas-platform, or do I close the roll-out without it?
 
-The app shows a macOS banner when an agent has no work left without your answer. The tests prove the logic. Nobody saw a real banner on your screen, and nobody proved that a click on it opens the correct project. Only a person at this Mac can see that.
+**About:** Roll the new harness out to the 8 harness projects
 
-Tried: The app tests pass. A headless test cannot see a macOS banner.
+**Why this needs you:** it bends a limit or a rule that you set.
 
-With no answer: No - The ticket stays open
+**What is going on:** The red-team review skill attacks a project as an outside reviewer and writes a report. Its text says that only you can start it. The harness roll-out needs one real run to prove that the skill still works.
 
-- [ ] Yes - I give you one command to run in a project that is not on the screen. You tell me if the banner showed and if a click opened that project
-- [ ] No - The ticket stays open
+**What I tried:** The skill is installed in atlas-platform. Its text forbids an agent to start it, so I did not.
+
+**If you do not answer:** nothing occurs. The agent does not do it, does other work, and this card stays here until you answer.
+
+**Why I recommend "I start it":** it takes you one command, and the rule that only you start it stays
+
+- [ ] I start it - you type /red-team-review in an atlas-platform session, and I read the report and close the work
+- [ ] Let an agent start it - I change the skill text so that an agent can start it when you ask
+- [ ] Close without it - I close the roll-out on the other proofs
 - [ ] Not yet - this ticket is parked until you open it
+
+Recommended: I start it
 
 :::
 
 :::question
-Orbit's ten remaining gaps, built by the factory itself: Can I promote the nine Orbit branches in review to production (ORBIT-1, 3, 4, 5, 6, 7, 8, 9, 10)? I merge them into main and deploy them as ORBIT-C003 was deployed: an ARM image built on this Mac, pushed, services rolled. Then the bridge changes from polling to the webhook.
+[6egr] How do we prove the banner that shows when an agent waits for you?
 
-Orbit is the service that lets the factory build its own work items. 9 of its changes are built and reviewed, each on its own branch. They are not live. This step merges them and puts them on the live service, and then the connection changes from one request each minute to an instant signal.
+**About:** The app notifies you when an agent waits, and the notification opens that session
 
-Tried: Each branch passed its review. The same method worked one time before.
+**Why this needs you:** it needs an account, a token or a login that only you can give.
 
-With no answer: No - I do nothing, and the 9 branches stay in review
+**What is going on:** The app shows a macOS banner when an agent waits for your answer, and a click on it opens that project. The tests prove the logic, but nobody saw a real banner on this Mac.
 
-- [ ] Yes - I merge the 9 branches, build the image on this Mac, put it on the live service, and change the connection to the instant signal
-- [ ] No - I do nothing, and the 9 branches stay in review
+**What I tried:** The app tests pass. A headless test cannot see a macOS banner.
+
+**If you do not answer:** the agent waits 3 days, then takes this default - the ticket stays open. You can change it after that.
+
+**Why I recommend "Agent tries first":** it needs no time from you, and your check stays the fallback
+
+- [ ] Agent tries first - I drive this Mac with agent-desktop to see and click the banner, and ask you only if that fails
+- [ ] You test it - I give you one command, and you tell me if the banner showed and the click opened the project
+- [ ] Close on the tests - the ticket closes without a real banner check
 - [ ] Not yet - this ticket is parked until you open it
+
+Recommended: Agent tries first
+
+:::
+
+:::question
+[7mz2] Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal?
+
+**About:** Orbit's ten remaining gaps, built by the factory itself
+
+**Why this needs you:** it deletes data, changes a live app, or sends a message to other people, and that cannot be undone.
+
+**What is going on:** Orbit is the service that turns factory work items into builds. 9 changes passed review, each on its own branch, but none is live. The bridge checks for work once a minute, and the instant signal (a webhook) is ready.
+
+**What I tried:** Each branch passed its review. The same deploy method (an ARM image built on this Mac) worked one time before.
+
+**If you do not answer:** nothing occurs. The agent does not do it, does other work, and this card stays here until you answer.
+
+**Why I recommend "Deploy only":** you get the 9 fixes now, and the bridge switch is a second risk that is easier to check alone
+
+- [ ] Deploy only - I merge and deploy the 9 changes, and the bridge keeps its 1-minute check
+- [ ] Both - I deploy the 9 changes, then switch the bridge to the webhook
+- [ ] Neither - the 9 branches stay in review
+- [ ] Not yet - this ticket is parked until you open it
+
+Recommended: Deploy only
+
+:::
+
+:::question
+[6wy1] Do I narrow the rule that hides credential words on question cards?
+
+**About:** A card hides a normal word as [hidden] when the word matches a value in the credentials file
+
+**Why this needs you:** it bends a limit or a rule that you set.
+
+**What is going on:** Cards hide each word that matches a value in the credentials file. The rule also takes plain words from the prose of that file, so cards showed [hidden] for words such as account and session.
+
+**What I tried:** Helper agents saw it in 3 projects. I read the code: a value needs only 6 characters, and prose lines count as values.
+
+**If you do not answer:** nothing occurs. The agent does not do it, does other work, and this card stays here until you answer.
+
+**Why I recommend "Narrow it":** real keys stay hidden, and normal words come back on the cards
+
+- [ ] Narrow it - only values on key: value lines count, never words from prose
+- [ ] Keep it - the rule stays as it is
+- [ ] Not yet - this ticket is parked until you open it
+
+Recommended: Narrow it
+
+:::
+
+:::question
+[7u21] May I set up Beyon Contracts on the production cloud runner, with a new access rule and a deploy key?
+
+**About:** Set up Beyon Contracts on the cloud runner for production deployment
+
+**Why this needs you:** it deletes data, changes a live app, or sends a message to other people, and that cannot be undone.
+
+**What is going on:** Beyon Contracts must deploy to production from the cloud runner (AWS account 879381253378, eu-west-1, runner i-0818afbc262c8dc99). The deploy fails today: the GitHub sign-in to AWS has no access rule and the runner has no deploy key.
+
+**What I tried:** The plan is written. I made no cloud change. The failing deploy log shows the missing access rule.
+
+**If you do not answer:** nothing occurs. The agent does not do it, does other work, and this card stays here until you answer.
+
+**Why I recommend "Go, with a review step":** a wrong access rule in production is hard to see later, so you check each change before it is live
+
+- [ ] Go, with a review step - I write each access change, show it to you, and apply it only after your OK
+- [ ] Go now - I make the access rule and the deploy key in one session, then report each change
+- [ ] Not now - no cloud change, and the production deploy stays broken
+- [ ] Not yet - this ticket is parked until you open it
+
+Recommended: Go, with a review step
 
 :::

@@ -3,15 +3,17 @@ id: F116
 title: The app notifies you when an agent waits, and the notification opens that session
 milestone: M24
 blocked-by: []
-waiting-on: Can you try the banner one time? Run ./factory ask "Banner test" --needs look --default "none" --context "test" in a project that is not on the screen. Then say if a banner showed and if a click opened that project. - default: The ticket stays open
+waiting-on: How do we prove the banner that shows when an agent waits for you? - default: the ticket stays open
 owner: agent
 session:
 tried: The app tests pass. A headless test cannot see a macOS banner.
-context: The app shows a macOS banner when an agent has no work left without your answer. The tests prove the logic. Nobody saw a real banner on your screen, and nobody proved that a click on it opens the correct project. Only a person at this Mac can see that.
-waiting-since: 2026-12-04T12:28:40.293Z
+context: The app shows a macOS banner when an agent waits for your answer, and a click on it opens that project. The tests prove the logic, but nobody saw a real banner on this Mac.
+waiting-since: 2026-12-08T07:47:41.858Z
 needs: access
-yes: I give you one command to run in a project that is not on the screen. You tell me if the banner showed and if a click opened that project
-asked-by: 90321ef0-95dd-4b0d-a8c7-ed605a430e21
+yes:
+asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+options: Agent tries first - I drive this Mac with agent-desktop to see and click the banner, and ask you only if that fails | You test it - I give you one command, and you tell me if the banner showed and the click opened the project | Close on the tests - the ticket closes without a real banner check
+recommend: Agent tries first - it needs no time from you, and your check stays the fallback
 ---
 
 ## Goal

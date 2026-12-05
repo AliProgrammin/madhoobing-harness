@@ -1,0 +1,26 @@
+{
+  "scope": "repository",
+  "result": "fail",
+  "revision": "824996db709f8640aafa318f6164fc746d79873d",
+  "worktree": "ba7357a7a3a9efc78ce30e58c9e5819a449b75c8de7b05a6ea72b31048b57215",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-08T07:48:12.733Z",
+  "durationMs": 149765,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm test",
+      "exitCode": 1,
+      "durationMs": 139134,
+      "tail": "--\n  duration_ms: 687.591333\n  type: 'test'\n  ...\n# Subtest: F141 fix 8: a board with one id on 2 tickets makes next exit 2, and the stop hook blocks with the id\nok 13 - F141 fix 8: a board with one id on 2 tickets makes next exit 2, and the stop hook blocks with the id\n  ---\n  duration_ms: 268.989959\n  type: 'test'\n  ...\n# Subtest: F141 fix 11: an old ticket in review counts as proof work in where and holds the stop, also with review gates on\nok 14 - F141 fix 11: an old ticket in review counts as proof work in where and holds the stop, also with review gates on\n  ---\n  duration_ms: 762.766041\n  type: 'test'\n  ...\n# Subtest: F141 fix 12: where counts only the proof tickets that are free now, and a ticket in blocked/ shows in Later\nok 15 - F141 fix 12: where counts only the proof tickets that are free now, and a ticket in blocked/ shows in Later\n  ---\n  duration_ms: 1355.9565\n  type: 'test'\n  ...\n# Subtest: F141 fix 13: a board check that fails blocks the stop with the first line of the error\nok 16 - F141 fix 13: a board check that fails blocks the stop with the first line of the error\n  ---\n  duration_ms: 294.049\n  type: 'test'\n  ...\n# Subtest: F141 fix 10: review --list lists each plan with questions and no answer, at any age\nok 17 - F141 fix 10: review --list lists each plan with questions and no answer, at any age\n  ---\n  duration_ms: 74.238208\n  type: 'test'\n  ...\n1..17\n# tests 17\n# suites 0\n# pass 16\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 11550.951291"
+    },
+    {
+      "command": "cd madhoob-harness && nice npm run test:guards",
+      "exitCode": 0,
+      "durationMs": 10631,
+      "tail": "\n> madhoob-harness@0.1.0 test:guards\n> node --import ./test/setup.mjs --test test/guard-matrix.test.mjs\n\nTAP version 13\n# Subtest: 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\nok 1 - 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\n  ---\n  duration_ms: 7044.693333\n  type: 'test'\n  ...\n# Subtest: 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\nok 2 - 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\n  ---\n  duration_ms: 3232.139542\n  type: 'test'\n  ...\n# Subtest: release.mjs --check-guards reports guard changes clearly\nok 3 - release.mjs --check-guards reports guard changes clearly\n  ---\n  duration_ms: 110.900417\n  type: 'test'\n  ...\n# Subtest: build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\nok 4 - build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\n  ---\n  duration_ms: 5.799917\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 10470.865083"
+    }
+  ],
+  "attestation": "executed"
+}
