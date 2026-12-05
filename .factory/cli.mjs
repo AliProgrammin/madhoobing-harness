@@ -2834,6 +2834,7 @@ const SHIPPED_HOOK_HASHES = [
   "e6f2090893f9b4356d468933188c60361aee723c0b810aa64fb33ecd5710c654", // .cursor/hooks.json
   "02032fe47ba069c474a20f1313f454765a040341f99b5a997fdb4b01a731f080", // .factory/hooks/board-commit.mjs
   "0b45029f4a0997b08a4dc8052e6d7327fa73afbb762b616f00b2ec9e32638ce8", // .factory/hooks/board-commit.mjs
+  "0bbf160f4e8f26b8a3fb8e3be763646faba023137555782254434811f04f7020", // .factory/hooks/board-commit.mjs
   "1fccae60bd4e558b48f661005b658607e41842f3f27066296977b25005471399", // .factory/hooks/board-commit.mjs
   "83915bbd6a9a251fb9a5dc47e67b398691c3336ea4372d81263b9de381c46a54", // .factory/hooks/board-commit.mjs
   "bb7e814e5d31214c73ebdece06d481157e85d6be61fa96e4b17d9c3ccbd06f33", // .factory/hooks/board-commit.mjs
@@ -2934,6 +2935,7 @@ const SHIPPED_HOOK_HASHES = [
   "e6928083fae3f55beb1716268921c16b869cb188d8e1b0a12c17ed4be07f23e4", // .factory/hooks/engine.mjs
   "f625d27461919c7260395e6826db59a962407f8b1785fea6758254c4b433a25d", // .factory/hooks/engine.mjs
   "ff85f78514002eeb57726511e2f4567d945a02dd650cffedeed45334b2bb9aa3", // .factory/hooks/engine.mjs
+  "800e0dc039726260f03631129e06ffc707b944c005cc7568730bf6ea9ae1deec", // .factory/hooks/guard-engine.mjs
   "fc43e852f4fc32e08647952cf46ced5b6e4884990ef96126d392ec9a7f3665ea", // .factory/hooks/guard-engine.mjs
   "a629d51ae01df94a7c4bfd47ccebb0f385fe3193e9fb30cbe8586292b280a879", // .factory/hooks/recovery-engine.mjs
   "8af4e40ae6610cca28be4f36033d371df939588303d000bb0a67f75c86942192", // .factory/hooks/stop-runner.mjs
