@@ -2,6 +2,23 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-05 19:25 - goal done
+A session finished its goal: Optimized the harness (v96): release guardrails, single-process Stop hook, lean 8-skill pack, Architecture and release-readiness checks, OpenCode and Codex parity, 16 domain CLI modules, blind verification security fix, and 4-task paired benchmark.
+
+## 2026-12-05 19:25
+Finished: no. Goal: M15 Agents check repo claims and prove ready; M22 A smaller harness that keeps projects clean, and the last editor parts; M24 Your attention first: a home for what waits on you, and a memory that stays small; M26 Fewer questions: the harness learns the usual answers before the build, and each answer changes the board; M4 The software factory, phase 1
+Open it: this Mac /Applications/Harness.app
+Left: 19 open tickets, 7 wait on the user: The memory folder of a project can hold 2 or more entry files with one id, and a change goes into the first one; A card hides a normal word as [hidden] when the word matches a value in the credentials file; Set up Beyon Contracts on the cloud runner for production deployment; and 16 more. 11 tickets wait for a live proof by an agent, the oldest for 21 days.
+You asked for: Optimize the harness based on the approved plan
+- Release guardrails are active: guard-file changes warn before roll-out, a 128-case plus 20-random-board guard test suite runs via npm run test:guards, and scripts/build-install-app.mjs enforces fail-closed Harness.app installs - live on local repository (v96).
+- Claude Code now runs one single-process Stop hook (stop-runner.mjs) for stop decisions, board commits, and verify reminders instead of 3 separate Node processes - live on local repository (v96).
+- New projects install 8 core skills instead of 17: the 10 old PM skills are consolidated into product-discovery and spec, lint skills are opt-in, and factory update retires unmodified old PM skills cleanly - live on local repository (v96).
+- One-page Architecture checks (in grilling) and a one-page release-readiness checklist skill cover new projects and high-risk or production deploys without adding ceremony to normal tickets - live on local repository (v96).
+- OpenCode and Codex now share the same command guard and compaction recovery engines as Claude Code, and a cross-host security bypass found during blind verification is fixed and regression-tested - live on local repository (v96).
+- CLI sources are reorganized from 20 patch-stacked files into 16 domain modules (every module under 1,500 lines) - live on local repository (v96).
+- Paired 4-task Codex benchmark is published in madhoob-harness/docs/benchmark-results.md (4/4 accepted and 0 escaped defects for both plain and harness; ~45% more wall time and ~2.1x input tokens on short 1-turn tasks) - live on local repository.
+- Next: roll v96 out to your other projects when ready, and say go if you want to run scripts/build-install-app.mjs to rebuild and install /Applications/Harness.app.
+
 ## 2026-12-05 15:34 - goal done
 Session 90321ef0-95dd-4b0d-a8c7-ed605a430e21 finished its goal: Dream run 2 is built: the review pile, the login card, the limit of milestones, the memory archive, plans only on the review page. Harness version 95 in 10 projects and in the app.
 
