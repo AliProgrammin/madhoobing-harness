@@ -662,7 +662,13 @@ function memoryIndexLines(entries) {
 }
 
 function memoryWrite(root, entries, tail, keep = {}) {
-  const index = memoryIndexLines(entries);
+  // F144: an id that 2 entries share is written by no command: its index lines and its entries
+  // stay as they are in memory.md, or absent.
+  const dup = memoryDupVerbatim(root);
+  const byId = (a, b) => (a.match(/D\d+/) || [""])[0].localeCompare((b.match(/D\d+/) || [""])[0]);
+  const own = entries.filter((e) => !dup.ids.has(e.id));
+  const index = [...memoryIndexLines(own), ...dup.index].sort(byId);
+  const blocks = [...own.filter((e) => !memoryDead(e) && !e.archived).map((e) => memoryEntryLines(e).join("\n")), ...dup.blocks].sort(byId);
   const kept = (text) => (text?.trim() ? [text.replace(/^\n+|\n+$/g, ""), ""] : []);
   const out = [
     keep.pre?.trim() ? keep.pre.replace(/\n*$/, "\n") : MEMORY_HEAD,
@@ -671,20 +677,20 @@ function memoryWrite(root, entries, tail, keep = {}) {
     MEMORY_INDEX_NOTE,
     "",
     ...(index.length ? index : ["- (no decisions yet)"]),
-    ...archiveIndexLine(entries),
+    ...archiveIndexLine(own),
     "",
     ...kept(keep.post),
     "## Entries",
     "",
     ...kept(keep.lead),
-    ...entries.filter((e) => !memoryDead(e) && !e.archived).flatMap(memoryEntryLines),
+    ...blocks.flatMap((b) => [b, ""]),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
   const eol = ((fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").match(/\r\n?|\n/) || ["\n"])[0];
   const text = out.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n") + (tail ? "\n" + tail.replace(/\n*$/, "\n") : "");
   // The archive first: a crash between the two writes leaves an entry in both files, never in
   // neither, and memoryRead keeps one copy.
-  const dead = entries.filter(memoryDead);
+  const dead = own.filter(memoryDead);
   const archive = path.join(root, PATHS.memoryArchive);
   if (dead.length || fs.existsSync(archive)) {
     const body = [MEMORY_ARCHIVE_HEAD, ...dead.flatMap(memoryEntryLines)].join("\n");
@@ -739,6 +745,8 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
       if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
       if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
       if (old.retired) fail("already-retired", `${supersedes} is retired`, { command: `factory memory show ${supersedes}` });
+      // F144: an archived entry can be a record. Its new line names its own type: no type is carried over.
+      if (old.archived && !typeFlag) fail("needs-type", `${supersedes} is in the archive. A new line for it names its type: --type rule|decision|preference|correction|pointer|record|run-result. A rule, a limit or a decision needs --type rule or --type decision.`);
     }
     const id = memoryNextId(mem.entries);
     // A new decision on the same topic keeps the type of the one it replaces.
@@ -789,7 +797,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
         ...(named ? { naming: named.items, namingHint: named.hint } : {}),
         ...(similarWarn ? { similar: similar.map((e) => ({ id: e.id, title: e.title })), similarWarning: similarWarn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
-      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${shelved ? `\n  a ${type} goes to the archive at once: ${FACTORY} memory find <words> finds it` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
+      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${shelved ? `\n  This entry is in the archive, not in the index. A rule, a limit or a decision needs --type rule or --type decision.` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
         (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : "") + (named ? named.lines : ""),
     );
   });

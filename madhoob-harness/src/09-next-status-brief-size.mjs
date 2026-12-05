@@ -165,9 +165,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   }
 
   // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
-  const loginsFreed = refreshLogins(root, { check: !peek });
-  // F141: a ticket in review that waited for tickets that are now closed waits for a live proof.
-  releaseReviewWaits(root);
+  const loginsFreed = refreshLogins(root, { peek });
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
@@ -261,16 +259,14 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const parkedByUser = []; // F128: the user said not yet. next gives it to nobody.
   const laterWork = []; // F137: in Later, not for now. next gives it to nobody.
   const onLogin = []; // F142: waits on a login of the access list: one card for the login.
-  const reviewHeld = []; // F141: in review for the user or for another ticket: no work for an agent.
-  const cannotNow = []; // F141: a live proof that an agent recorded it cannot run now, for 24 hours.
+  const reviewHeld = []; // F141: in review for the owner's try: no work for an agent.
   let holder;
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.parked) parkedByUser.push(t);
     else if (t.later) laterWork.push(t);
     else if (t.login) onLogin.push(t);
-    else if (t.status === "in-review" && (t.reviewWaits === "user" || t.reviewWaits === "ticket")) reviewHeld.push(t);
-    else if (t.status === "in-review" && t.reviewWaits === "proof" && cannotHolds(t)) cannotNow.push(t);
+    else if (t.status === "in-review" && t.reviewWaits === "user") reviewHeld.push(t);
     else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
@@ -297,8 +293,11 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     const [x, y] = [workRank(a), workRank(b)];
     return x[0] - y[0] || x[1] - y[1];
   };
+  // M28: a bug that breaks live use comes before each ticket that the asking session does not have
+  // in progress, proof tickets too.
+  const urgency = (t) => (t.status === "in-progress" && session && ours.has(t.session) ? 0 : t.status === "todo" && t.breaksLive ? 1 : 2);
   unblocked.sort(
-    (a, b) => outside(a) - outside(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || byWork(a, b) || a.id.localeCompare(b.id),
+    (a, b) => outside(a) - outside(b) || urgency(a) - urgency(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || byWork(a, b) || a.id.localeCompare(b.id),
   );
 
   // An open question of this session (factory ask) waits on the user. Work in the session's
@@ -425,8 +424,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       parts.push(`${laterWork.map((t) => t.id).join(", ")} ${laterWork.length === 1 ? "is" : "are"} in Later: not for now. ${FACTORY} ticket now <id> brings one back.`);
     }
     for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and next frees ${list.length === 1 ? "it" : "them"} when the login works.`);
-    for (const t of reviewHeld) parts.push(t.reviewWaits === "user" ? `${t.id} waits for the user to try it.` : `${t.id} waits for ${t.reviewWhy || "another ticket"}.`);
-    for (const t of cannotNow) parts.push(`${t.id} waits for a live proof that an agent cannot run now: ${t.reviewCannot.replace(/^\S+\s*/, "")}. next gives it again after 24 hours.`);
+    for (const t of reviewHeld) parts.push(`${t.id} waits for the user to try it.`);
     if (limitLine) parts.push(limitLine);
     const freeButHeld = unblocked.filter((t) => !notInWork.includes(t));
     if (freeButHeld.length && asked.length) {
@@ -447,7 +445,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
         ...(onLogin.length ? { logins: [...loginWaits(onLogin)].map(([login, list]) => ({ login, items: list.map((t) => t.id) })) } : {}),
-        ...(reviewHeld.length || cannotNow.length ? { review: [...reviewHeld, ...cannotNow].map((t) => ({ item: t.id, waits: t.reviewWaits, ...(cannotHolds(t) ? { cannot: t.reviewCannot } : {}) })) } : {}),
+        ...(reviewHeld.length ? { review: reviewHeld.map((t) => ({ item: t.id, waits: t.reviewWaits })) } : {}),
         ...(notInWork.length && !opensNew ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
@@ -569,7 +567,9 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
 
   // The other work that can start now, beside the ticket handed out: the orchestrator starts
   // an agent for each one that touches other files.
-  let alsoReady = handout.filter((t) => t !== pick && t.status === "todo" && inGoal(t) && !outside(t));
+  // M28: a proof ticket is ready work, like a todo ticket.
+  const freeWork = (t) => t.status === "todo" || (t.status === "in-review" && t.reviewWaits === "proof");
+  let alsoReady = handout.filter((t) => t !== pick && freeWork(t) && inGoal(t) && !outside(t));
   // With a touches line on the board, each ready ticket is marked against the work that runs
   // and the ticket handed out: free, overlaps <ids> or unknown. Free tickets come first.
   const running = tickets.filter((t) => t.status === "in-progress" || t.status === "in-review");
@@ -602,7 +602,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       owner: pick.owner,
       // How many todo tickets are free for this asker. The stop engine weighs it against the
       // background jobs that run: each job can hold one ticket, the rest is unstarted work.
-      ready: handout.filter((t) => t.status === "todo" && !outside(t)).length,
+      ready: handout.filter((t) => freeWork(t) && !outside(t)).length,
       ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.context ? { context: q.context } : {}), ...(q.default ? { default: q.default } : {}) })) } : {}),
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       ...(freedFrom ? { freedFrom } : {}),
@@ -628,7 +628,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       (handoff ? `\n  ${hint}\n\n  Hand-off:\n  ${handoff.replace(/\n/g, "\n  ")}` : "") +
       (stalled ? `\n  ${hint}` : firstSlice && !handoff ? `\n  ${firstSlice}` : "") +
       (over && !stalled ? `\n  ${over.hint}` : "") +
-      (proving && !stalled && !handoff ? `\n  ${proofHint(pick)}` : "") +
+      (proving && !stalled && !handoff ? `\n  ${proofLines(pick).join("\n  ")}` : "") +
       (limitLine ? `\n  ${limitLine}` : "") +
       (known && !stalled ? `\n ${knownLine}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
@@ -724,7 +724,6 @@ function boardStanding(root, tickets) {
 function cmdStatus(root) {
   applyDefaultAfter(root);
   const loginsFreed = refreshLogins(root);
-  releaseReviewWaits(root);
   const decided = decidedList(root);
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);

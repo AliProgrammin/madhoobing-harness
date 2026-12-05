@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { CLI, cleanEnv, json, project } from "./_stop-hook-helpers.mjs";
+import { CLI, as, cleanEnv, json, project } from "./_stop-hook-helpers.mjs";
 
 
 /** Milestones M1..Mn, each in work (a ticket in progress) with one more todo ticket, plus M(n+1)
@@ -58,6 +58,19 @@ test("F143: a bug that breaks live use is free of the limit, and next gives it f
   assert.ok(!(json(["next", "--peek"], { cwd: dir }).data.notInWork || []).includes(bug));
   for (const m of ["M1", "M2", "M3"]) json(["done", ids[m]], { cwd: dir });
   assert.equal(json(["next", "--peek"], { cwd: dir }).data.item, bug);
+});
+
+test("F143 fix 5: a bug that breaks live use comes before each ticket that the asking session does not have in progress, proof tickets too", () => {
+  const dir = project();
+  for (const t of ["Mine", "Theirs", "Proof", "New work"]) json(["ticket", "new", t], { cwd: dir });
+  json(["ticket", "move", "F001", "in-progress"], { cwd: dir, ...as("me") });
+  json(["ticket", "move", "F002", "in-progress"], { cwd: dir, ...as("other") });
+  json(["ticket", "move", "F003", "in-review"], { cwd: dir });
+  const bug = json(["ticket", "new", "Sign-in is down", "--type", "bug", "--breaks-live"], { cwd: dir }).data.item;
+  const peek = (id) => json(["next", "--peek"], { cwd: dir, ...as(id) }).data.item;
+  assert.equal(peek("me"), "F001", "the work of the asking session comes first");
+  assert.equal(peek("third"), bug, "before a proof ticket and before new work");
+  assert.match(json(["help", "ticket"], { cwd: dir }).data.detail, /next gives it before each ticket that the asking session does not have in progress, proof tickets too/);
 });
 
 test("F143 fix 2: a milestone counts as in work only with agent work in it, and next never stops while a free ticket exists", () => {

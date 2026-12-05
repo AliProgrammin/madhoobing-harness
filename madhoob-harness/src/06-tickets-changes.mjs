@@ -46,6 +46,7 @@ function cmdTicketNew(root, positional, flags) {
         command: `${FACTORY} ticket list`,
       });
     }
+    refuseDeadBlockers(tickets, blockedBy);
 
     // Stored uppercased, so a hand-typed `--milestone m1` and the file it names agree.
     const milestone = (flags.milestone || "").toUpperCase();
@@ -525,6 +526,11 @@ function cmdTicketBlock(root, positional, flags) {
     const unknown = on.filter((b) => !known.has(b));
     if (unknown.length) fail("unknown-blocker", `no such ticket: ${unknown.join(", ")}`, { command: `${FACTORY} ticket list` });
     if (on.includes(ticket.id.toUpperCase())) fail("bad-args", `${ticket.id} cannot block itself`);
+    // M28: a blocked-by is an exit that holds while it is true. A cancelled blocker never reaches
+    // done, and a ring never ends: both are refused.
+    refuseDeadBlockers(tickets, on);
+    const ring = blockRing(tickets, ticket.id.toUpperCase(), on);
+    if (ring) fail("block-cycle", `${ticket.id} blocked by ${on.join(", ")} makes a ring: ${ring.join(" -> ")}. Nothing in a ring can reach done. Block on a ticket outside it.`);
     const value = flags.clear ? "[]" : `[${on.join(", ")}]`;
     setField(root, ticket, "blocked-by", value);
     out(
@@ -977,7 +983,6 @@ function moveTicket(root, ticket, status, session, takenFrom, review = null) {
     if (status === "in-review") {
       setReviewWaits(root, moved, review?.kind || ticket.reviewWaits || "proof", review ? review.why : ticket.reviewWhy);
       setField(root, moved, "review-since", new Date(attentionNow()).toISOString());
-      if (ticket.reviewCannots) setField(root, moved, "review-cannots", "");
     }
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;

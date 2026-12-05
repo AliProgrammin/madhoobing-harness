@@ -93,7 +93,7 @@ test("F142: Not yet parks the tickets of the login", () => {
   assert.equal(json(["questions"], { cwd: dir }).data.open, 0);
 });
 
-test("F142: next and status check the login when the last result is older than 30 minutes, and free the tickets at once; next --peek never checks", () => {
+test("F142: next and status check the login when the last result is older than 30 minutes and free the tickets; next --peek checks for 2 seconds and saves only ok", () => {
   const { dir, renew } = withLogin();
   json(["ticket", "new", "Deploy check"], { cwd: dir });
   json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
@@ -101,20 +101,43 @@ test("F142: next and status check the login when the last result is older than 3
   // The last result is fresh: no new check yet, the ticket still waits.
   assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
   age(dir);
-  // next --peek is what the stop hook runs: it uses the saved result only.
-  assert.equal(json(["next", "--peek"], { cwd: dir }).data.loginsFreed, undefined);
-  const next = json(["next"], { cwd: dir }).data;
-  assert.deepEqual(next.loginsFreed, [{ item: "F001", login: "AWS" }]);
-  assert.equal(next.item, "F001");
-  // status runs the same check.
+  // next --peek is what the stop hook runs: ok frees the tickets.
+  const peek = json(["next", "--peek"], { cwd: dir }).data;
+  assert.deepEqual(peek.loginsFreed, [{ item: "F001", login: "AWS" }]);
+  assert.equal(peek.item, "F001");
+  // A peek with a check that fails keeps the saved state as it was.
   const flag = path.join(dir, "aws-state");
   fs.writeFileSync(flag, "expired");
   age(dir);
   json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
-  fs.writeFileSync(flag, "ok");
   age(dir);
+  const access = path.join(dir, ".factory/state/access.json");
+  const before = fs.readFileSync(access, "utf8");
+  assert.equal(json(["next", "--peek"], { cwd: dir }).data.action, "stop");
+  assert.equal(fs.readFileSync(access, "utf8"), before, "a failed peek check saves nothing");
+  // status runs the full check.
+  fs.writeFileSync(flag, "ok");
   assert.deepEqual(json(["status"], { cwd: dir }).data.loginsFreed, [{ item: "F001", login: "AWS" }]);
 });
+
+test("F142 fix 4: the checks of several logins run side by side, 5 seconds in all, and 2 seconds in the stop hook path", { timeout: 60_000 }, () => {
+  const dir = project();
+  const rules = path.join(dir, ".factory/project.md");
+  fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^- <login>:.*$/m, "- one: check: `sleep 30`\n- two: check: `sleep 30`\n- three: check: `sleep 30`"));
+  for (const t of ["A", "B", "C", "Free"]) json(["ticket", "new", t], { cwd: dir });
+  for (const [id, login] of [["F001", "one"], ["F002", "two"], ["F003", "three"]]) json(["ticket", "wait", id, "--login", login], { cwd: dir });
+  age(dir);
+  let began = Date.now();
+  json(["status"], { cwd: dir });
+  const full = Date.now() - began;
+  assert.ok(full < 9_000, `3 checks in one limit of 5 s, not 15 s: ${full} ms`);
+  age(dir);
+  began = Date.now();
+  assert.equal(json(["next", "--peek"], { cwd: dir }).data.item, "F004");
+  const peek = Date.now() - began;
+  assert.ok(peek < 4_500, `the stop hook path waits 2 s at most: ${peek} ms`);
+});
+
 
 /** A project with logins whose check hangs, or is no command. */
 function oddLogins() {
@@ -151,7 +174,7 @@ test("F142 fix 7: a login whose check command does not exist is refused, with th
   assert.match(r.data.error.message, /the check command of missing does not exist on this machine \(no-such-command-xyz\)\. Correct the check: part of its line in "## Access"/);
 });
 
-test("F142 fix 1: the stop hook never runs a login check, and a board check past its time limit never allows a stop", async () => {
+test("F142 fix 1: the stop hook waits 2 seconds at most for a login check, and a board check past its time limit never allows a stop", async () => {
   const dir = oddLogins();
   json(["ticket", "new", "Proof work"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });

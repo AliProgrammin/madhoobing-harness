@@ -361,12 +361,20 @@ test("a healthy board is handed out without a word of warning", () => {
 });
 
 // blocked-by written by hand can name a cycle; the chain walk must not disappear into it.
+/** Write a blocked-by line by hand, as a merge or an edit can leave it. */
+function handBlock(dir, id, on) {
+  const f = path.join(dir, json(["ticket", "show", id], { cwd: dir }).data.path);
+  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/^blocked-by:.*$/m, `blocked-by: [${on}]`));
+}
+
 test("a cycle in blocked-by does not hang the shape check", () => {
   const dir = project();
   json(["ticket", "new", "One"], { cwd: dir });
   json(["ticket", "new", "Two"], { cwd: dir });
   json(["ticket", "block", "F001", "F002"], { cwd: dir });
-  json(["ticket", "block", "F002", "F001"], { cwd: dir });
+  // M28: ticket block refuses the ring; a ring written by hand still must not hang next.
+  assert.equal(json(["ticket", "block", "F002", "F001"], { cwd: dir }).data.error.code, "block-cycle");
+  handBlock(dir, "F002", "F001");
   const r = json(["next"], { cwd: dir });
   assert.equal(r.code, 0);
   assert.equal(r.data.action, "stop");
@@ -377,7 +385,10 @@ test("a cycle in blocked-by does not hang the shape check", () => {
 test("a cycle in blocked-by is called a cycle, and next names the way out", () => {
   const dir = project();
   for (let i = 1; i <= 5; i++) json(["ticket", "new", `Step ${i}`], { cwd: dir });
-  for (let i = 1; i <= 5; i++) json(["ticket", "block", `F00${i}`, `F00${(i % 5) + 1}`], { cwd: dir });
+  // M28: ticket block refuses the last link of the ring; written by hand, next still names it.
+  for (let i = 1; i <= 4; i++) json(["ticket", "block", `F00${i}`, `F00${i + 1}`], { cwd: dir });
+  assert.equal(json(["ticket", "block", "F005", "F001"], { cwd: dir }).data.error.code, "block-cycle");
+  handBlock(dir, "F005", "F001");
 
   const { data } = json(["next"], { cwd: dir });
   assert.equal(data.action, "stop");

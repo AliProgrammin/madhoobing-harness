@@ -232,6 +232,11 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
+    // F144: memory archive <id> --force "<why>" takes a reason. Everywhere else --force is a switch.
+    if (name === "force" && positional[0] === "memory" && argv[i + 1] !== undefined && !argv[i + 1].startsWith("--")) {
+      flags.force = argv[++i];
+      continue;
+    }
     if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted", "open", "apply", "mark-ready", "short", "breaks-live", "archive", "auto"].includes(name)) {
       flags[name] = true;
     } else if (name === "yes") {
@@ -250,7 +255,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests", "reviewed", "login", "cannot", "waits"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests", "reviewed", "login", "waits"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);

@@ -768,14 +768,17 @@ test("a duplicate id is refused rather than silently resolved", () => {
   }
 });
 
-test("the stop hook lets the turn end when the board is ambiguous", () => {
+test("the stop hook blocks on an ambiguous board with the way out, within the push budget", () => {
   const dir = project();
   json(["ticket", "new", "Real ticket"], { cwd: dir });
   fs.copyFileSync(
     path.join(dir, ".factory/tickets/todo/F001-real-ticket.md"),
     path.join(dir, ".factory/tickets/done/F001-copy.md"),
   );
-  assert.equal(hook(dir), null, "a broken board must not trap the session");
+  // M28: one id on 2 tickets is no reason to stop: the agent corrects it.
+  const r = hook(dir);
+  assert.equal(r?.decision, "block");
+  assert.equal(r.reason, "The board has one id on 2 tickets: F001. Correct it, then run ./factory next.");
 });
 
 // ─────────────────────────────────────────── reaching every agent

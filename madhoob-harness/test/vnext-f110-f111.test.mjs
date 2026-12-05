@@ -404,7 +404,7 @@ test("F111: 3-lane default hints use start/done; review-gates: on config switche
   // M28: a ticket in review from before review-waits keeps the soft note of the gates; a proof
   // ticket is work and gets the push.
   const inReview = path.join(dir, json(["ticket", "show", "F001"], { cwd: dir }).data.path);
-  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^review-(?:waits|why|since):.*\n/gm, ""));
+  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
   // Turn on review-gates via .factory/config (no review-gates skill needed!)
   fs.appendFileSync(path.join(dir, ".factory/config"), "review-gates: on\n");
   assert.match(run(["help"], { cwd: dir }).stdout, /Flow: todo -> in-progress -> in-review -> done\./);

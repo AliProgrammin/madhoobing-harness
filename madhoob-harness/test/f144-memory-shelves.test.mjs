@@ -29,33 +29,49 @@ test("F144: memory archive moves an entry out of the index and keeps its file; r
   assert.doesNotMatch(fs.readFileSync(path.join(dir, ".factory/memory", file), "utf8"), /^Archived:/m);
 });
 
-test("F144 fix 3: archive --auto moves only records, run results and copies; a title with a ticket id is listed for an agent to read", () => {
+test("F144: archive --auto moves exact copies only, and lists the entries that look like records for an agent to read", () => {
   const dir = project();
   const add = (...a) => json(["memory", "add", ...a], { cwd: dir });
-  add("F123 shipped the export", "done on staging"); // D001: to read
-  add("F110 design: wallet, shares, start right, run cost"); // D002: guard word
-  add("F055 verifier egress: a verify listener"); // D003: guard word
-  add("Bench run 5 scored 80 of 90", "Score 80, 12 minutes."); // D004: a run result
-  add("Eval run 7 passed 40 cases", "It must stay above 40."); // D005: a run with a rule sentence
-  add("Deploy only on weekdays", "--type", "rule"); // D006
-  add("Prefer short tickets", "--type", "preference"); // D007
-  add("A plain live decision"); // D008
-  add("Bench run 5 scored 80 of 90", "Score 80, 12 minutes."); // D009: a copy of D004
-  add("Use small commits", "one change each"); // D010
-  add("Use small commits", "one change each"); // D011: a copy of D010
+  add("F123 shipped the export", "done on staging"); // D001: looks like a record
+  add("Bench run 5 scored 80 of 90", "Score 80, 12 minutes."); // D002: looks like a run result
+  add("Deploy only on weekdays", "--type", "rule"); // D003
+  add("A plain live decision"); // D004
+  add("Use small commits", "one change each"); // D005
+  add("Use small commits", "one change each"); // D006: an exact copy of D005
+  add("Use small commits", "one change each, not two"); // D007: not the same text
+  add("Bench run 5 scored 80 of 90", "Score 80, 12 minutes."); // D008: an exact copy of D002
   const dry = json(["memory", "archive", "--auto", "--dry-run"], { cwd: dir }).data;
-  assert.deepEqual(dry.moved.map((m) => [m.id, m.why]), [["D004", "the result of a run"], ["D009", "the same as D004"], ["D011", "the same as D010"]]);
-  assert.deepEqual(dry.toRead.map((m) => m.id), ["D001"]);
-  assert.match(index(dir), /- D004 /, "a dry run moves nothing");
+  assert.deepEqual(dry.moved.map((m) => [m.id, m.why]), [["D006", "an exact copy of D005"], ["D008", "an exact copy of D002"]]);
+  assert.deepEqual(dry.toRead.map((m) => m.id), ["D001", "D002"]);
+  assert.match(index(dir), /- D006 /, "a dry run moves nothing");
   const r = json(["memory", "archive", "--auto"], { cwd: dir }).data;
-  assert.deepEqual(r.moved.map((m) => m.id), ["D004", "D009", "D011"]);
-  for (const id of ["D001", "D002", "D003", "D005", "D006", "D007", "D008", "D010"]) assert.match(index(dir), new RegExp(`- ${id} `), id);
+  assert.deepEqual(r.moved.map((m) => m.id), ["D006", "D008"]);
+  for (const id of ["D001", "D002", "D003", "D004", "D005", "D007"]) assert.match(index(dir), new RegExp(`- ${id} `), id);
   const list = fs.readFileSync(path.join(dir, r.list), "utf8");
-  assert.match(list, /- D004 Bench run 5 scored 80 of 90 \(the result of a run\) - undo: \.\/factory memory restore D004/);
-  assert.match(list, /An agent must read each of these[^\n]*\n\n- D001 F123 shipped the export - move: \.\/factory memory archive D001 "<why>", or keep it/);
+  assert.match(list, /- D006 Use small commits \(an exact copy of D005\) - undo: \.\/factory memory restore D006/);
+  assert.match(list, /An agent must read each of these[^\n]*\n\n- D001 F123 shipped the export - move: \.\/factory memory archive D001 "<why>", or keep it\n- D002 /);
+  assert.match(json(["help", "memory"], { cwd: dir }).data.detail, /--auto moves exact copies only and lists candidates/);
 });
 
-test("F144 fix 4: a duplicate id refuses each write command for that id, names both files, and --auto skips it", () => {
+test("F144: a record goes to the archive at once with a line; supersede of an archived entry needs a type; a rule leaves the index only with --force and a reason", () => {
+  const dir = project();
+  const rec = spawnSync(process.execPath, [CLI, "memory", "add", "F001 shipped the login", "--type", "record"], { cwd: dir, encoding: "utf8", env: cleanEnv() }).stdout;
+  assert.match(rec, /\n {2}This entry is in the archive, not in the index\. A rule, a limit or a decision needs --type rule or --type decision\.\n/);
+  const refused = json(["memory", "supersede", "D001", "Sign-in needs a code"], { cwd: dir });
+  assert.equal(refused.data.error.code, "needs-type");
+  assert.equal(json(["memory", "supersede", "D001", "Sign-in needs a code", "--type", "rule"], { cwd: dir }).data.type, "rule");
+  assert.match(index(dir), /- D002 \d{4}-\d{2}-\d{2} - Sign-in needs a code \[rule\]/);
+  assert.equal(json(["memory", "archive", "D002"], { cwd: dir }).data.error.code, "index-type");
+  json(["memory", "add", "Prefer short tickets", "--type", "preference"], { cwd: dir });
+  assert.equal(json(["memory", "archive", "D003", "old"], { cwd: dir }).data.error.code, "index-type");
+  const forced = json(["memory", "archive", "D002", "--force", "the login moved to the identity service"], { cwd: dir });
+  assert.equal(forced.code, 0);
+  const file = files(dir).find((f) => f.startsWith("D002"));
+  assert.match(fs.readFileSync(path.join(dir, ".factory/memory", file), "utf8"), /^Archived: \d{4}-\d{2}-\d{2} - a rule, moved with the reason: the login moved to the identity service$/m);
+});
+
+
+test("F144 fix 4: a duplicate id refuses each write command for that id, names both files, --auto skips it, and no command rewrites its lines in memory.md", () => {
   const dir = project();
   json(["memory", "add", "Store data in Postgres"], { cwd: dir });
   json(["memory", "add", "Bench run 2 scored 50", "--type", "decision"], { cwd: dir });
@@ -75,11 +91,23 @@ test("F144 fix 4: a duplicate id refuses each write command for that id, names b
   assert.deepEqual(auto.moved, []);
   assert.match(fs.readFileSync(path.join(dir, auto.list), "utf8"), /Duplicate ids[^\n]*\n\n- D002: /);
   assert.match(spawnSync(process.execPath, [CLI, "memory", "list"], { cwd: dir, encoding: "utf8", env: cleanEnv() }).stdout, /warning: duplicate ids, each the id of more than one entry: D002\./);
-  // Another write does not lose either entry.
+  // While 2 entries share the id, no command writes any version of D002 into memory.md: its lines stay as they are.
+  const d002 = (text) => text.split("\n").filter((l) => /D002/.test(l));
+  const lines = d002(memory(dir));
   json(["memory", "add", "A new decision"], { cwd: dir });
+  json(["memory", "add", "Another live decision"], { cwd: dir });
+  json(["memory", "archive", "D001", "old"], { cwd: dir });
+  json(["memory", "restore", "D001"], { cwd: dir });
+  json(["memory", "retire", "D003", "replaced"], { cwd: dir });
+  json(["memory", "supersede", "D004", "A newer decision"], { cwd: dir });
+  json(["memory", "archive", "--auto"], { cwd: dir });
+  json(["memory", "list"], { cwd: dir });
+  assert.deepEqual(d002(memory(dir)), lines, "the D002 lines of memory.md are unchanged");
   assert.match(memory(dir), /### D002 - \d{4}-\d{2}-\d{2} - Bench run 2 scored 50/);
+  assert.doesNotMatch(memory(dir), /Another entry with the same id/);
   assert.equal(fs.readFileSync(path.join(dir, ".factory/memory/D002-another-entry.md"), "utf8"), fileText);
 });
+
 
 test("F144: memory add with the type of a run result or a ticket record goes to the archive at once", () => {
   const dir = project();
@@ -122,11 +150,12 @@ test("F144: start shows the entries that fit the ticket, at most 5, from both sh
 
 test("F144: factory update says one time how many entries archive --auto can move", () => {
   const dir = project();
-  json(["memory", "add", "Bench run 4 scored 70", "Score 70."], { cwd: dir });
+  json(["memory", "add", "Use small commits", "one change each"], { cwd: dir });
+  json(["memory", "add", "Use small commits", "one change each"], { cwd: dir });
   json(["memory", "add", "Deploy only on weekdays", "--type", "rule"], { cwd: dir });
   fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
   const first = json(["update", dir]).data;
-  assert.match(first.memorySort, /^the memory index holds 1 record of tickets or runs\. \.\/factory memory archive --auto --dry-run shows them/);
+  assert.match(first.memorySort, /^the memory index holds 1 exact copy of other entries. .\/factory memory archive --auto --dry-run shows them/);
   fs.writeFileSync(path.join(dir, ".factory/version"), "1\n");
   assert.equal(json(["update", dir]).data.memorySort, undefined, "one time");
 });

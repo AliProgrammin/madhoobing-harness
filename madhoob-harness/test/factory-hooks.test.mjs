@@ -541,7 +541,7 @@ test("the Codex adapter says a soft note as systemMessage, once", () => {
   json(["ticket", "move", "F001", "in-review"], { cwd: dir, ...asSession("codex-test") });
   // M28: a ticket in review from before review-waits keeps the soft note of the gates.
   const inReview = path.join(dir, json(["ticket", "show", "F001"], { cwd: dir }).data.path);
-  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^review-(?:waits|why|since):.*\n/gm, ""));
+  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
   const r = codexHook(dir);
   assert.deepEqual(Object.keys(r), ["systemMessage"]);
   assert.match(r.systemMessage, /F001 is in in-review/);

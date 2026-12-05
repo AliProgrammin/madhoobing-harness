@@ -591,7 +591,15 @@ function laterList(root, tickets) {
     question: p.question,
     blocker: p.blocker,
   }));
-  return [...later, ...parked];
+  // M28: a ticket blocked by a ticket in Later or parked waits as long as that one: it shows too.
+  const asleep = new Map(tickets.filter((t) => OPEN_STATUSES.includes(t.status) && (t.later || t.parked)).map((t) => [t.id.toUpperCase(), t]));
+  const behind = tickets
+    .filter((t) => OPEN_STATUSES.includes(t.status) && !t.later && !t.parked && t.blockedBy.some((b) => asleep.has(b.toUpperCase())))
+    .map((t) => {
+      const b = asleep.get(t.blockedBy.find((x) => asleep.has(x.toUpperCase())).toUpperCase());
+      return { item: t.id, title: t.title, why: `waits for ${b.title || b.id}, which is ${b.later ? "in Later" : "parked"}`, since: b.later || b.parked, kind: "later", question: null, blocker: null };
+    });
+  return [...later, ...behind, ...parked];
 }
 
 // ─────────────────────────────────────────── the parts of status for the owner

@@ -60,14 +60,18 @@ it with `./factory milestone check <id> --reviewed "<what you reviewed and what 
 `./factory milestone budget <id> 4h`. When the work passes it, `next` says so: record the rest with
 `./factory ticket later <id> "<why>"` and continue with the next scope.
 
-A ticket in review says what it waits for: `./factory ticket review <id> proof|user|ticket`. The
-move to in-review records `proof` when you give no `--waits`. A `proof` ticket is your work: prove
-each "Done when" line on the environment that it names, record the evidence, and move it to done.
-When you cannot prove it now: `./factory ticket review <id> proof --cannot "<why, and what is
-needed>"`. After 2 such reasons, prove it, or hand it to the owner: `./factory ticket review <id>
-user --why "<what only you can try, and why I cannot>"`. A ticket that needs a login waits on it: `./factory ticket wait <id> --login "<name>"`.
-One card on the question page asks for each expired login, and `next` frees the tickets when the
-check passes.
+A ticket in review has 2 states. `proof` is the default: it is your work. Prove each "Done when"
+line on the environment that it names, record the evidence, and move it to done. `user` hands it
+to the owner: `./factory ticket review <id> user --why "<what only you can try, and why I
+cannot>"`. When you cannot prove it now, use one of 4 exits that the owner sees:
+
+- wait on a login: `./factory ticket wait <id> --login "<name>"`
+- ask the owner: `./factory ticket wait <id> "<question>" --needs <reason> --yes "<what occurs>"`
+- wait on another ticket: `./factory ticket block <id> <other id>`
+- put it in Later with a reason: `./factory ticket later <id> "<why>"`
+
+One card on the question page asks for each expired login. After the check passes, `next` frees
+the tickets.
 
 At most 3 milestones are in work (`milestones-in-work:` in `.factory/config`). `next` finishes the
 oldest first. A bug that breaks live use is free of the limit: `ticket new --type bug --breaks-live`.
@@ -76,7 +80,7 @@ In a project with a brief, each new ticket names its line: `--serves R2`, or `--
 
 The memory has 2 shelves. The index holds rules, preferences and live decisions. The archive holds
 records of tickets and results of runs: `./factory memory add --type record|run-result` goes there
-at once, `./factory memory archive --auto` moves the records, `./factory memory find <words>`
+at once, `./factory memory archive --auto` moves exact copies and lists the records for you to read, `./factory memory find <words>`
 searches both, and `start` prints the entries that fit the ticket.
 
 Where the user reads a plan, a question or the state:

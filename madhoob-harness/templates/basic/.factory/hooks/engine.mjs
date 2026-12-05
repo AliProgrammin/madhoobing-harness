@@ -305,15 +305,15 @@ function decideBoard(input) {
   const counter = path.join(stateDir, `keep-going-${session}`);
   // M28: a board check that did not finish never allows a stop. It counts against the same budget
   // as each push, so a check that always hangs does not hold the session forever.
-  const boardTimeout = () => {
+  const boardTimeout = (reason = "The board check did not finish. Run ./factory next.") => {
     let used = 0;
     try {
       used = Number(fs.readFileSync(counter, "utf8")) || 0;
     } catch {}
-    if (used >= maxContinuations) return { kind: "allow", status: "The board check did not finish, and the automatic continuations are spent. Run ./factory next." };
+    if (used >= maxContinuations) return { kind: "allow", status: `${reason} The automatic continuations are spent.` };
     fs.mkdirSync(path.dirname(counter), { recursive: true });
     fs.writeFileSync(counter, String(used + 1));
-    return { kind: "push", reason: "The board check did not finish. Run ./factory next." };
+    return { kind: "push", reason };
   };
   const spoken = path.join(stateDir, `keep-going-said-${session}`);
   const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
@@ -459,6 +459,14 @@ function decideBoard(input) {
     const who = [...(input.sessionId ? ["--session", String(input.sessionId)] : []), ...(input.sharedGoalMarker ? ["--shared"] : [])];
     const run = spawnSync(jsRuntime(), [cli, "next", "--json", "--peek", ...who], { cwd: root, encoding: "utf8", timeout: PEEK_LIMIT_MS });
     if (run.error?.code === "ETIMEDOUT" || (run.status === null && run.signal)) return { timedOut: true };
+    // M28: one id on 2 tickets makes next refuse the board. That is no reason to stop: it blocks.
+    if (run.status !== 0 && run.stdout) {
+      try {
+        const err = JSON.parse(run.stdout);
+        const id = err?.error?.code === "duplicate-id" ? (String(err.error.message).match(/\b([A-Z]\d{3,}) is in/) || [])[1] || "" : "";
+        if (err?.error?.code === "duplicate-id") return { duplicate: `The board has one id on 2 tickets: ${id}. Correct it, then run ./factory next.` };
+      } catch {}
+    }
     if (run.status !== 0 || !run.stdout) return null;
     try {
       return JSON.parse(run.stdout);
@@ -622,13 +630,14 @@ function decideBoard(input) {
 
     next = peek();
     if (next?.timedOut) return boardTimeout();
+    if (next?.duplicate) return boardTimeout(next.duplicate);
     const told = decidedPush(next);
     if (told) return told;
     working = jobs.filter((job) => !isService(job, checks));
     if (!working.length) fs.rmSync(bgStops, { force: true });
     unstarted =
       next?.action === "implement" &&
-      (working.length === 0 || (next.status === "todo" && Number(next.ready) > working.length));
+      (working.length === 0 || ((next.status === "todo" || next.review?.waits === "proof") && Number(next.ready) > working.length));
   }
   if (working.length && !unstarted) {
     let stops = 0;
@@ -639,7 +648,7 @@ function decideBoard(input) {
     fs.writeFileSync(bgStops, String(stops));
     // Work that can start while the job runs is named, so the wait is not idle time. The
     // agent gets the full list one time for each list; after that the stop is allowed.
-    const ready = [...(next?.action === "implement" && next.status === "todo" ? [{ item: next.item, title: next.title, mark: next.mark, overlaps: next.overlaps }] : []), ...(Array.isArray(next?.alsoReady) ? next.alsoReady : [])];
+    const ready = [...(next?.action === "implement" && (next.status === "todo" || next.review?.waits === "proof") ? [{ item: next.item, title: next.title, mark: next.mark, overlaps: next.overlaps }] : []), ...(Array.isArray(next?.alsoReady) ? next.alsoReady : [])];
     if (ready.length && remember(`ready:${ready.map((t) => t.item).join(",")}`)) {
       const head = `Background work runs: ${working.map((job) => job.description || job.id).join(", ")}. This work is ready now:`;
       const end = "Then you can stop: the job's report wakes you.";
@@ -685,6 +694,7 @@ function decideBoard(input) {
     fs.rmSync(jobChecks, { force: true });
     next = peek();
     if (next?.timedOut) return boardTimeout();
+    if (next?.duplicate) return boardTimeout(next.duplicate);
     const told = decidedPush(next);
     if (told) return told;
   }

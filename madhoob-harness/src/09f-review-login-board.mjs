@@ -1,24 +1,19 @@
 // ─────────────────────────────────────────── a ticket in review is work (F141)
 
-// A ticket in review waits for one thing: a live proof that an agent can run (proof), a try by the
-// user (user), or another ticket (ticket). A proof ticket is free work for an agent; the other two
-// hold no stop. With no word from the agent, the move to in-review records proof: "an agent can
-// prove it" is the safe reading for the time of the user.
-const REVIEW_KINDS = ["proof", "user", "ticket"];
-// An agent that cannot prove a ticket now records why. The reason holds for this long.
-const CANNOT_PROVE_MS = 24 * 60 * 60_000;
+// A ticket in review has 2 states. proof: a live proof that an agent can run - free work, and the
+// stop check holds the agent. user: handed to the owner, who tries it; it holds no stop. With no
+// word from the agent the move to in-review records proof: "an agent can prove it" is the safe
+// reading for the time of the user. An agent that cannot prove a ticket now uses an exit that the
+// owner sees: a wait on a login, a question, a blocked-by, or Later.
+const REVIEW_KINDS = ["proof", "user"];
 
-/** The time of a recorded "cannot prove it now", or null. */
-const cannotAt = (t) => {
-  const at = Date.parse(String(t.reviewCannot || "").split(" ")[0]);
-  return Number.isFinite(at) ? at : null;
-};
-
-/** True while the reason of an agent that cannot prove a ticket holds. */
-const cannotHolds = (t) => {
-  const at = cannotAt(t);
-  return at !== null && attentionNow() - at < CANNOT_PROVE_MS;
-};
+/** The review state of a ticket file: user, proof, or "" for a ticket from before version 90
+ *  with no value. Any other value is proof. */
+function reviewKind(data) {
+  const raw = String(data["review-waits"] || "").trim().toLowerCase();
+  if (raw === "user") return "user";
+  return raw || String(data.made || "").trim() ? "proof" : "";
+}
 
 /** When a ticket started to wait in review: review-since, or the time its file last changed. */
 function reviewSince(root, t) {
@@ -37,22 +32,6 @@ function setReviewWaits(root, ticket, kind, why) {
   setField(root, ticket, "review-waits", kind);
   setField(root, ticket, "review-why", why ? redact(root, why) : "");
   if (!ticket.reviewSince) setField(root, ticket, "review-since", new Date(since).toISOString());
-  if (ticket.reviewCannot) setField(root, ticket, "review-cannot", "");
-  // The count of reasons in a row ends when the ticket waits for something else.
-  if (kind !== "proof" && ticket.reviewCannots) setField(root, ticket, "review-cannots", "");
-}
-
-/** A ticket in review that waits for other tickets waits for a live proof again when each of them
- *  is done or cancelled. next and status run it. */
-function releaseReviewWaits(root) {
-  const tickets = readTickets(root);
-  const closed = (id) => tickets.some((t) => t.id.toUpperCase() === id && ["done", "cancelled"].includes(t.status)) || !tickets.some((t) => t.id.toUpperCase() === id);
-  const free = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "ticket" && namedTickets(t.reviewWhy).every(closed));
-  if (!free.length) return [];
-  return withBoardLock(root, () => {
-    for (const t of free) setField(root, t, "review-waits", "proof");
-    return free.map((t) => t.id);
-  });
 }
 
 /** The kind and reason that a move to in-review records: --waits and --why, or proof. */
@@ -63,64 +42,33 @@ function reviewAtMove(flags) {
 }
 
 const words5 = (text) => String(text || "").split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length >= 5;
-// A third "cannot prove it now" in a row is refused: the agent proves it, or hands it to the owner.
-const CANNOT_MAX = 2;
 
-/** The ids that a ticket in review waits for: open tickets other than itself, named in the reason. */
-const namedTickets = (why) => [...new Set((String(why || "").match(/\b[FBC]\d{3,}\b/gi) || []).map((x) => x.toUpperCase()))];
-
-/** Refuse a review kind with no real reason: a ticket names an open ticket, a try by the owner says
- *  what only the owner can try, in 5 words or more. */
+/** A ticket handed to the owner says what only the owner can try, in 5 words or more. */
 function checkReview(tickets, ticket, kind, why) {
-  if (kind === "ticket") {
-    const named = namedTickets(why);
-    const open = (n) => tickets.some((t) => t.id.toUpperCase() === n && !["done", "cancelled"].includes(t.status));
-    if (!named.length || !named.every((n) => n !== ticket.id.toUpperCase() && open(n))) {
-      fail("bad-args", `name the open ticket that ${ticket.id} waits for (not done, not cancelled, not itself): --why "<id of the other ticket>"`);
-    }
-  }
   if (kind === "user" && !words5(why)) {
     fail("bad-args", `say what only the owner can try, and why an agent cannot, in 5 words or more: ${FACTORY} ticket review ${ticket.id} user --why "<what only you can try, and why I cannot>"`);
   }
 }
 
-/** factory ticket review <id> proof|user|ticket [--why "<why, or which ticket>"] [--cannot "<why>"] */
+/** factory ticket review <id> proof|user [--why "<what only the owner can try>"] */
 function cmdTicketReview(root, positional, flags) {
   const [id, given, ...rest] = positional;
-  const usage = `${FACTORY} ticket review <id> proof|user|ticket [--why "<why, or which ticket>"]   # or proof --cannot "<why, and what is needed>"`;
+  const usage = `${FACTORY} ticket review <id> proof|user [--why "<what only you can try, and why I cannot>"]`;
   const kind = String(given || "").toLowerCase();
   if (!id || !REVIEW_KINDS.includes(kind)) fail("bad-args", usage, { command: "factory help ticket" });
   const why = oneLine(flags.why !== undefined ? String(flags.why) : rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
-  const cannot = flags.cannot === undefined ? null : oneLine(String(flags.cannot), "--cannot").replace(/\s+/g, " ").trim();
-  if (cannot !== null && kind !== "proof") fail("bad-args", "--cannot goes with proof: it records why an agent cannot prove the ticket now");
-  if (cannot !== null && !words5(cannot)) fail("bad-args", `say why you cannot prove it now, and what is needed, in 5 words or more: ${usage}`);
-  // A login that expired is no reason in words: the ticket waits on the login, and one card asks for
-  // it. Only a login of the access list, named as a whole word, that has a check command.
-  const login = cannot ? accessLogins(root).find((l) => l.check && new RegExp(`(^|[^\\w])${l.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`, "i").test(cannot)) : null;
-  if (login) fail("use-login", `the reason names the login ${login.name}. A ticket that needs a login waits on it, and one card asks the user: ${FACTORY} ticket wait ${id} --login "${login.name}"`, { command: `${FACTORY} ticket wait ${id} --login "${login.name}"` });
   withBoardLock(root, () => {
     const tickets = readTickets(root);
     const ticket = tickets.find((t) => t.id.toUpperCase() === String(id).toUpperCase());
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: only open work waits in review`);
     checkReview(tickets, ticket, kind, why);
-    if (cannot && ticket.reviewCannots >= CANNOT_MAX) {
-      fail("cannot-again", `${ticket.id} has ${ticket.reviewCannots} reasons in a row why it cannot be proved now. Prove it, or hand it to the owner: ${FACTORY} ticket review ${ticket.id} user --why "<what only you can try, and why I cannot>"`);
-    }
     guardHeld(root, ticket, flags);
     setReviewWaits(root, ticket, kind, why);
-    if (cannot) {
-      setField(root, ticket, "review-cannot", `${new Date(attentionNow()).toISOString()} ${redact(root, cannot)}`);
-      setField(root, ticket, "review-cannots", String(ticket.reviewCannots + 1));
-    }
-    const words = {
-      proof: cannot
-        ? `${ticket.id} waits for a live proof, and you cannot prove it now: ${cannot}. next gives it again after 24 hours.`
-        : `${ticket.id} waits for a live proof by an agent: it is free work, and next gives it before new work.`,
-      user: `${ticket.id} waits for the user to try it. It holds no stop.`,
-      ticket: `${ticket.id} waits for ${why}. It holds no stop.`,
-    }[kind];
-    out({ status: "ok", command: "ticket review", item: ticket.id, waits: kind, why: why || null, ...(cannot ? { cannot } : {}), path: ticket.path }, words);
+    const words = kind === "user"
+      ? `${ticket.id} waits for the owner to try it: ${why}. It holds no stop, and the try card of the question page shows it.`
+      : `${ticket.id} waits for a live proof by an agent: it is free work, and next gives it before new work.`;
+    out({ status: "ok", command: "ticket review", item: ticket.id, waits: kind, why: why || null, path: ticket.path }, words);
   });
 }
 
@@ -183,9 +131,51 @@ function applyTryAnswer(root, card, a) {
   return null;
 }
 
+/** The 4 exits of an agent that cannot prove a ticket now. Each one hides the ticket from next, is
+ *  in a list that the owner sees, and holds only while it is true. */
+const proofExits = (id) => [
+  `wait on a login: ${FACTORY} ticket wait ${id} --login "<name in ## Access>"`,
+  `ask the owner: ${FACTORY} ticket wait ${id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>"`,
+  `wait on another ticket: ${FACTORY} ticket block ${id} <other id>`,
+  `put it in Later with a reason: ${FACTORY} ticket later ${id} "<why>"`,
+];
+
 /** The hint of next for a proof ticket. */
 const proofHint = (t) =>
-  `${t.id} waits for a live proof. Prove each "Done when" line on the environment that it names: run it there, keep a screenshot or a log, and record it with ${FACTORY} ticket evidence ${t.id} <path> "<what it shows, on which environment>". Then ${FACTORY} ticket move ${t.id} done. If you cannot prove it now: ${FACTORY} ticket review ${t.id} proof --cannot "<why, and what is needed>".`;
+  `${t.id} waits for a live proof. Prove each "Done when" line on the environment that it names: run it there, keep a screenshot or a log, and record it with ${FACTORY} ticket evidence ${t.id} <path> "<what it shows, on which environment>". Then ${FACTORY} ticket move ${t.id} done. ` +
+  `When you cannot prove it now, use one of 4 exits - ${proofExits(t.id).join("; ")}. Or hand it to the owner: ${FACTORY} ticket review ${t.id} user --why "<what only you can try, and why I cannot>".`;
+
+/** A cancelled ticket never reaches done: it is no blocker. */
+function refuseDeadBlockers(tickets, ids) {
+  const dead = ids.filter((id) => tickets.some((t) => t.id.toUpperCase() === id && t.status === "cancelled"));
+  if (dead.length) fail("cancelled-blocker", `${dead.join(", ")} ${dead.length === 1 ? "is" : "are"} cancelled and never ${dead.length === 1 ? "reaches" : "reach"} done: ${dead.length === 1 ? "it blocks" : "they block"} nothing. Block on an open ticket.`);
+}
+
+/** The ring that `id` blocked by `blockers` makes, as a path back to id, or null. */
+function blockRing(tickets, id, blockers) {
+  const by = new Map(tickets.map((t) => [t.id.toUpperCase(), t.blockedBy.map((b) => b.toUpperCase())]));
+  by.set(id, blockers);
+  const seen = new Set();
+  const walk = (at, trail) => {
+    if (at === id && trail.length) return [...trail, at];
+    if (seen.has(at)) return null;
+    seen.add(at);
+    for (const next of by.get(at) || []) {
+      const ring = walk(next, [...trail, at]);
+      if (ring) return ring;
+    }
+    return null;
+  };
+  return walk(id, []);
+}
+
+/** The same as proofHint, one line for each exit, for the plain output of next. */
+const proofLines = (t) => [
+  `${t.id} waits for a live proof. Prove each "Done when" line on the environment that it names: run it there, keep a screenshot or a log, and record it with ${FACTORY} ticket evidence ${t.id} <path> "<what it shows, on which environment>". Then ${FACTORY} ticket move ${t.id} done.`,
+  "When you cannot prove it now, use one of 4 exits:",
+  ...proofExits(t.id).map((e) => `- ${e}`),
+  `Or hand it to the owner: ${FACTORY} ticket review ${t.id} user --why "<what only you can try, and why I cannot>".`,
+];
 
 /** The old tickets in review with no field, said one time for each list of them. */
 function reviewUnset(root, tickets, { mark }) {
@@ -200,7 +190,7 @@ function reviewUnset(root, tickets, { mark }) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, key + "\n");
   }
-  return { tickets: ids, hint: `${plural(ids.length, "ticket")} in review ${ids.length === 1 ? "says" : "say"} nothing of what ${ids.length === 1 ? "it waits" : "they wait"} for: ${ids.join(", ")}. Set it for each one: ${FACTORY} ticket review <id> proof|user|ticket ["<why, or which ticket>"]. proof is work for an agent; user and ticket hold no stop.` };
+  return { tickets: ids, hint: `${plural(ids.length, "ticket")} ${ids.length === 1 ? "is" : "are"} in review: ${ids.join(", ")}. Each is free work for you unless you hand it to the owner (${FACTORY} ticket review <id> user --why "<what only you can try>") or give it one of the 4 exits: a login wait, a question, a blocked-by, or Later.` };
 }
 
 // ─────────────────────────────────────────── a ticket waits on a login (F142)
@@ -211,26 +201,51 @@ function reviewUnset(root, tickets, { mark }) {
 const LOGIN_RECHECK_MS = 30 * 60_000;
 const RENEWED = "I renewed it - check again";
 
-/** Run the check command of one login: ok, expired or unknown. No output is kept or printed. */
-// A check that next, status or ticket wait runs answers within this time, or counts as unknown.
+// The checks of several logins run side by side, with one time limit for all of them: 5 seconds
+// for next, status and ticket wait; 2 seconds in the stop hook path (next --peek).
 const LOGIN_CHECK_MS = 5_000;
+const LOGIN_PEEK_MS = 2_000;
 
-/** Run the check command of one login: { state: ok|expired|unknown, note? }. note is "timeout"
- *  or "missing" (the command does not exist). No output is kept or printed. */
-function runLoginCheck(root, login) {
-  if (!login.check) return { state: "unknown" };
-  const r = spawnSync(login.check, { cwd: root, shell: true, stdio: "ignore", timeout: LOGIN_CHECK_MS, killSignal: "SIGKILL" });
-  if (r.error?.code === "ETIMEDOUT" || (r.status === null && r.signal)) return { state: "unknown", note: "timeout" };
-  if (r.error || r.status === 126 || r.status === 127) return { state: "unknown", note: "missing" };
-  return { state: r.status === 0 ? "ok" : "expired" };
+// A small runner in a child process: it starts each check in its own process group, stops each one
+// that passes the limit, and prints the results as JSON. No output of a check is kept or printed.
+const LOGIN_RUNNER = `
+const { spawn } = require("node:child_process");
+const [cwd, limit, ...cmds] = process.argv.slice(1);
+const out = cmds.map(() => null);
+let left = cmds.length;
+const end = () => { if (--left === 0) { process.stdout.write(JSON.stringify(out)); process.exit(0); } };
+if (!left) end();
+const kids = cmds.map((cmd, i) => {
+  const c = spawn("/bin/sh", ["-c", cmd], { cwd, stdio: "ignore", detached: true });
+  c.on("error", () => { if (!out[i]) { out[i] = { state: "unknown", note: "missing" }; end(); } });
+  c.on("exit", (code) => { if (out[i]) return; out[i] = code === 0 ? { state: "ok" } : code === 126 || code === 127 ? { state: "unknown", note: "missing" } : code === null ? { state: "unknown", note: "timeout" } : { state: "expired" }; end(); });
+  return c;
+});
+setTimeout(() => kids.forEach((c, i) => { if (!out[i]) { out[i] = { state: "unknown", note: "timeout" }; try { process.kill(-c.pid, "SIGKILL"); } catch {} end(); } }), Number(limit));
+`;
+
+/** Run the check commands of some logins side by side, within limitMs for all of them. Returns
+ *  { name: { state: ok|expired|unknown, note? } }; note is "timeout" or "missing". */
+function runLoginChecks(root, logins, limitMs) {
+  const todo = logins.filter((l) => l.check);
+  const results = Object.fromEntries(logins.filter((l) => !l.check).map((l) => [l.name, { state: "unknown" }]));
+  if (!todo.length) return results;
+  const r = spawnSync(process.execPath, ["-e", LOGIN_RUNNER, root, String(limitMs), ...todo.map((l) => l.check)], { encoding: "utf8", timeout: limitMs + 2_000 });
+  let parsed = [];
+  try {
+    parsed = JSON.parse(r.stdout);
+  } catch {}
+  todo.forEach((l, i) => (results[l.name] = parsed[i] || { state: "unknown", note: "timeout" }));
+  return results;
 }
 
-/** Run the checks of the named logins and keep the states. */
-function checkLogins(root, names) {
+/** Run the checks of the named logins and keep each result, also unknown after the time limit: the
+ *  same check runs once in 30 minutes. */
+function checkLogins(root, names, limitMs = LOGIN_CHECK_MS) {
+  const results = runLoginChecks(root, accessLogins(root).filter((l) => names.includes(l.name)), limitMs);
   const state = readAccessState(root);
   const checked = new Date().toISOString();
-  // Each result is saved, also unknown after a time limit: the same check runs once in 30 minutes.
-  for (const login of accessLogins(root).filter((l) => names.includes(l.name))) state[login.name] = { ...runLoginCheck(root, login), checked };
+  for (const [name, result] of Object.entries(results)) state[name] = { ...result, checked };
   const file = path.join(root, HOME, ...ACCESS_STATE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
@@ -245,14 +260,25 @@ function loginWaits(tickets) {
 }
 
 /** Check each login that tickets wait on when its last result is older than 30 minutes, and free
- *  the tickets of each login that works. With check false (next --peek, which the stop hook runs)
- *  no check runs: the saved result decides. Returns [{ item, login }]. */
-function refreshLogins(root, { check = true } = {}) {
+ *  the tickets of each login that works. In the stop hook path (peek) the checks get 2 seconds in
+ *  all: ok frees the tickets and is saved, anything else keeps the saved state. Returns
+ *  [{ item, login }]. */
+function refreshLogins(root, { peek = false } = {}) {
   const waits = loginWaits(readTickets(root));
   if (!waits.size) return [];
   const before = readAccessState(root);
-  const due = check ? [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS)) : [];
-  const state = due.length ? checkLogins(root, due) : before;
+  const due = [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS));
+  let state = before;
+  if (due.length && !peek) state = checkLogins(root, due);
+  if (due.length && peek) {
+    const results = runLoginChecks(root, accessLogins(root).filter((l) => due.includes(l.name)), LOGIN_PEEK_MS);
+    const works = Object.keys(results).filter((name) => results[name].state === "ok");
+    if (works.length) {
+      state = readAccessState(root);
+      for (const name of works) state[name] = { state: "ok", checked: new Date().toISOString() };
+      fs.writeFileSync(path.join(root, HOME, ...ACCESS_STATE), JSON.stringify(state, null, 2) + "\n");
+    }
+  }
   const free = [...waits.entries()].filter(([name]) => state[name]?.state === "ok");
   if (!free.length) return [];
   return withBoardLock(root, () => {
@@ -363,7 +389,7 @@ function milestonesInWorkLimit(root) {
  *  parked, not in Later, not waiting on the user or on a login. Oldest first, by number. */
 function milestonesInWork(tickets) {
   const free = (t) => !t.parked && !t.later && !t.waitingOn && !t.login;
-  const agentWork = (t) => free(t) && (t.status === "in-progress" || (t.status === "in-review" && (!t.reviewWaits || t.reviewWaits === "proof") && !cannotHolds(t)));
+  const agentWork = (t) => free(t) && (t.status === "in-progress" || (t.status === "in-review" && t.reviewWaits !== "user"));
   const by = new Map();
   for (const t of tickets) {
     if (!t.milestone) continue;
