@@ -164,13 +164,18 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     );
   }
 
-  // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
-  const loginsFreed = refreshLogins(root, { peek });
+  // F142: next runs no login check. A login wait reads the saved result; access check, status and
+  // the card run the checks.
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
   const doneIds = new Set([...tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()), ...archivedTicketIds(root)]);
   const cancelledIds = new Set(tickets.filter((t) => t.status === "cancelled").map((t) => t.id.toUpperCase()));
+  // M28: a cancelled blocker holds nothing back, and a login wait whose login left the access list
+  // holds nothing: the ticket is free, with one line that says why.
+  const settled = settledIds(root, tickets);
+  const logins = accessLogins(root);
+  const accessState = readAccessState(root);
   const open = tickets.filter((t) => OPEN_STATUSES.includes(t.status));
   const counts = { ...boardCounts(tickets), ...(cancelledIds.size ? { cancelled: cancelledIds.size } : {}) };
   // Who is asking. A session that claimed work under its own name gets it back; every
@@ -240,8 +245,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const unset = reviewUnset(root, tickets, { mark: !peek });
   const say = (obj, human) => {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
-    human += (loginsFreed.length ? `\n\n${freedLine(loginsFreed)}` : "") + (unset ? `\n\nreview: ${unset.hint}` : "");
-    const body = { command: "next", ...withScoutHint, ...counts, ...(loginsFreed.length ? { loginsFreed } : {}), ...(unset ? { reviewUnset: unset } : {}), ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
+    human += unset ? `\n\nreview: ${unset.hint}` : "";
+    const body = { command: "next", ...withScoutHint, ...counts, ...(unset ? { reviewUnset: unset } : {}), ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
     out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") +
       (saidNo.length ? `\n\nanswers of the user:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
@@ -262,16 +267,16 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const reviewHeld = []; // F141: in review for the owner's try: no work for an agent.
   let holder;
   for (const t of open) {
-    const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
+    const missing = t.blockedBy.filter((b) => !settled.has(b.toUpperCase()));
     if (t.parked) parkedByUser.push(t);
     else if (t.later) laterWork.push(t);
-    else if (t.login) onLogin.push(t);
+    else if (t.login && !loginGoneWhy(t, logins, accessState)) onLogin.push(t);
     else if (t.status === "in-review" && t.reviewWaits === "user") reviewHeld.push(t);
     else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
     else if (t.waitingOn) waiting.push(t);
-    else if (missing.length) blocked.push({ ...t, missing, dead: missing.filter((b) => cancelledIds.has(b.toUpperCase())) });
+    else if (missing.length) blocked.push({ ...t, missing });
     else unblocked.push(t);
   }
 
@@ -385,15 +390,6 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         `${blocked.length} item${blocked.length === 1 ? "" : "s"} blocked, waiting on ${on.join(", ")}, which ${on.length === 1 ? "does" : "do"} not exist or ${on.length === 1 ? "is" : "are"} not in done/.`,
       );
     }
-    // A blocker that was cancelled will never reach done/, so the ticket behind it is
-    // parked for good unless somebody clears the order. That is not "blocked", it is broken.
-    const dead = [...new Set(blocked.flatMap((t) => t.dead))];
-    if (dead.length) {
-      parts.push(
-        `${dead.join(", ")} ${dead.length === 1 ? "was" : "were"} cancelled and will never reach done/, so ` +
-          `${blocked.filter((t) => t.dead.length).map((t) => t.id).join(", ")} can never unblock: ${FACTORY} ticket block <id> --clear, or cancel ${blocked.filter((t) => t.dead.length).length === 1 ? "it" : "them"} too.`,
-      );
-    }
     // A ring of blocked-by is the one board state a session cannot read its way out of:
     // every ticket on it points at another that is also waiting, so counting what they wait
     // on says nothing. Name the ring, say the word, and name the way out.
@@ -423,7 +419,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     if (laterWork.length) {
       parts.push(`${laterWork.map((t) => t.id).join(", ")} ${laterWork.length === 1 ? "is" : "are"} in Later: not for now. ${FACTORY} ticket now <id> brings one back.`);
     }
-    for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and next frees ${list.length === 1 ? "it" : "them"} when the login works.`);
+    for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and ${FACTORY} access check frees ${list.length === 1 ? "it" : "them"} when the login works.`);
     for (const t of reviewHeld) parts.push(`${t.id} waits for the user to try it.`);
     if (limitLine) parts.push(limitLine);
     const freeButHeld = unblocked.filter((t) => !notInWork.includes(t));
@@ -440,7 +436,6 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(stalledOutside.length ? { blockedExternally: stalledOutside.map((t) => t.id) } : {}),
         ...(theirs.length ? { ownedElsewhere: theirs.map((t) => ({ item: t.id, owner: t.owner })) } : {}),
         ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
-        ...(dead.length ? { cancelledBlockers: dead } : {}),
         ...(rings.length ? { cycles: rings } : {}),
         ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
@@ -485,12 +480,19 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       `ask ${pick.id}  ${pick.title}\n  ${pick.path}\n  ${reason}\n  ${hint}`,
     );
   }
+  // M28: a hold that ended by itself is said with the ticket: a cancelled blocker, a login gone.
+  const cancelledBlockers = pick.blockedBy.filter((b) => cancelledIds.has(b.toUpperCase()));
+  const doneBlockers = pick.blockedBy.filter((b) => !cancelledIds.has(b.toUpperCase()));
+  const released = [
+    ...cancelledBlockers.map((b) => `${tickets.find((t) => t.id.toUpperCase() === b.toUpperCase())?.title || b} was cancelled, so this ticket is free.`),
+    ...(pick.login ? [loginGoneWhy(pick, logins, accessState)].filter(Boolean) : []),
+  ];
   const why =
-    pick.status === "in-progress" || pick.status === "in-review"
+    (pick.status === "in-progress" || pick.status === "in-review"
       ? `${pick.id} is already in ${pick.status}; finish it before starting anything new.`
-      : pick.blockedBy.length
-        ? `${pick.blockedBy.join(" and ")} ${pick.blockedBy.length === 1 ? "is" : "are"} in done/; ${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`
-        : `${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`;
+      : doneBlockers.length
+        ? `${doneBlockers.join(" and ")} ${doneBlockers.length === 1 ? "is" : "are"} in done/; ${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`
+        : `${pick.id} is the next unblocked item${pick.milestone ? ` in ${pick.milestone}` : ""}.`) + released.map((l) => ` ${l}`).join("");
 
   // in-progress waits on a build; with review-gates off (default 3-lane flow), tickets go
   // straight from in-progress to done via `./factory done`. in-review still works when used.

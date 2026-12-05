@@ -90,11 +90,14 @@ function unshelve(e) {
  *  to the list "An agent must read each of these". An id of 2 entries is listed and not touched. */
 function autoPlan(mem) {
   const dupIds = new Set((mem.duplicates || []).map((d) => d.id));
-  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived);
-  const full = (e) => `${e.title}\n${e.text}`;
+  // The id number decides which entry is older: D998 comes before D1000.
+  const num = (e) => Number(e.id.slice(1));
+  const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived).sort((a, b) => num(a) - num(b));
+  // Identical letter for letter, with no trim: a space or a blank line more is another entry.
+  const full = (e) => e.exact ?? `${e.title}\n${e.text}`;
   const plan = { move: [], read: [], duplicate: [], keep: [] };
   for (const e of live) {
-    const older = live.find((o) => o.id < e.id && !dupIds.has(o.id) && full(o) === full(e));
+    const older = live.find((o) => num(o) < num(e) && !dupIds.has(o.id) && full(o) === full(e));
     if (dupIds.has(e.id)) plan.duplicate.push(e);
     else if (older) plan.move.push({ e, why: `an exact copy of ${older.id}` });
     else if (ARCHIVE_TYPES.includes(e.type) || RECORD_TITLE.test(e.title) || (RUN_ID.test(e.title) && RESULT_WORD.test(full(e)))) plan.read.push(e);

@@ -512,11 +512,7 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     cli("ticket", "new", "Two");
     say();
     say({ stop_hook_active: true });
-    cli("ticket", "move", "F001", "in-review");
-    // F141: a ticket in review from before review-waits, as both versions read it.
-    const inReview = path.join(dir, ".factory/tickets/in-review/F001-one.md");
-    fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
-    say({ stop_hook_active: true });
+    // M28: a ticket in review is proof work now, so that step is no longer the same as version 41.
     // F126: a wait from before the gate, as both versions read it. The old CLI has no --needs.
     legacyWait(dir, "F002", "Which colour?");
     cli("ticket", "move", "F001", "done");

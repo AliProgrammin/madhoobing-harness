@@ -588,7 +588,7 @@ function renderQuestionPage(root, order, plan = null) {
       continue;
     }
     if (card.login) {
-      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...(card.noAnswer ? ["The check did not answer in 5 seconds: the login can be expired, or the network is slow.", ""] : []), `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", ...(card.noAnswer ? ["The check did not answer in its time limit: the login can be expired, or the network is slow.", ""] : []), `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }

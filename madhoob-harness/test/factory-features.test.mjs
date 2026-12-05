@@ -83,24 +83,20 @@ test("move names every status it will take", () => {
   assert.match(r.data.error.message, /blocked/);
 });
 
-// A cancelled blocker never reaches done/, so anything ordered behind it is parked for
-// good. Silence there is how a board quietly stops having any buildable work.
-test("cancelling names the tickets it strands", () => {
+// A cancelled blocker never reaches done/, so it holds nothing back: the ticket behind it is free,
+// and next says why with it.
+test("cancelling a blocker frees the tickets behind it, and next says why", () => {
   const dir = project();
   json(["ticket", "new", "Base"], { cwd: dir });
   json(["ticket", "new", "Behind it", "--blocked-by", "F001"], { cwd: dir });
 
   const moved = json(["ticket", "move", "F001", "cancelled"], { cwd: dir }).data;
   assert.deepEqual(moved.blocking, ["F002"]);
-  assert.match(moved.hint, /never reaches done/);
+  assert.match(moved.hint, /a cancelled blocker holds nothing back, so it is free work now/);
 
   const next = json(["next"], { cwd: dir }).data;
-  assert.equal(next.action, "stop");
-  assert.deepEqual(next.cancelledBlockers, ["F001"]);
-  assert.match(next.reason, /can never unblock/);
-
-  json(["ticket", "block", "F002", "--clear"], { cwd: dir });
-  assert.equal(json(["next"], { cwd: dir }).data.item, "F002", "and the named fix works");
+  assert.equal(next.item, "F002");
+  assert.match(next.reason, /Base was cancelled, so this ticket is free\./);
 });
 
 test("help says which folders are the flow and which are off it", () => {

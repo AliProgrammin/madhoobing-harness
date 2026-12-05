@@ -516,7 +516,7 @@ function memoryReadDir(root) {
     }
     const parsed = memoryParseEntries(text);
     if (parsed.length) {
-      found.push(...parsed.map((e) => ({ ...e, file })));
+      found.push(...parsed.map((e) => Object.assign(e, { file })));
       continue;
     }
     const { data, body } = parseFrontmatter(text);
@@ -617,11 +617,18 @@ function memoryParseEntries(body) {
   for (const line of body.split("\n")) {
     const m = line.match(ENTRY_RE);
     if (m) {
-      current = { id: m[1], date: m[2], title: m[3].trim(), lines: [] };
+      current = { id: m[1], date: m[2], title: m[3].trim(), lines: [], rawTitle: m[3] };
       entries.push(current);
     } else if (current) current.lines.push(line);
   }
   for (const e of entries) {
+    // The text letter for letter: only the blank lines that separate it from the headers go.
+    // A write keeps it, and memory archive --auto moves an entry only when its title and this
+    // text are identical to an older entry's. Neither is printed.
+    const verbatim = e.lines.join("\n").replace(/^\n+|\n+$/g, "");
+    Object.defineProperty(e, "verbatim", { value: verbatim, enumerable: false });
+    Object.defineProperty(e, "exact", { value: `${e.rawTitle}\n${verbatim}`, enumerable: false });
+    delete e.rawTitle;
     e.text = e.lines.join("\n").trim();
     Object.assign(e, memoryMeta(e.text));
     e.supersededBy = memoryMark(e.text).supersededBy;
@@ -701,7 +708,9 @@ function memoryWrite(root, entries, tail, keep = {}) {
 }
 
 function memoryEntryLines(e) {
-  return [`### ${e.id} - ${e.date} - ${e.title}`, "", e.text, ""];
+  // An entry as it was read, while no command changed its text: a space at a line end stays.
+  const text = typeof e.verbatim === "string" && e.verbatim.trim() === e.text ? e.verbatim : e.text;
+  return [`### ${e.id} - ${e.date} - ${e.title}`, "", text, ""];
 }
 
 function memoryNextId(entries) {

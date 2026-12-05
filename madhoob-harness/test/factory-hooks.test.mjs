@@ -536,17 +536,20 @@ test("the Codex adapter pushes with decision:block and never emits hookSpecificO
 
 test("the Codex adapter says a soft note as systemMessage, once", () => {
   const dir = project();
-  json(["skills", "enable", "review-gates", "--project", dir]);
   json(["ticket", "new", "Mine"], { cwd: dir });
-  json(["ticket", "move", "F001", "in-review"], { cwd: dir, ...asSession("codex-test") });
-  // M28: a ticket in review from before review-waits keeps the soft note of the gates.
-  const inReview = path.join(dir, json(["ticket", "show", "F001"], { cwd: dir }).data.path);
-  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
-  const r = codexHook(dir);
+  // M28: the soft note is the one for spent continuations: the pushes first, then one note.
+  let r = codexHook(dir);
+  let pushes = 0;
+  while (r?.decision === "block" && pushes < 12) {
+    pushes += 1;
+    r = codexHook(dir);
+  }
+  assert.ok(pushes > 0, "pushed first");
   assert.deepEqual(Object.keys(r), ["systemMessage"]);
-  assert.match(r.systemMessage, /F001 is in in-review/);
+  assert.match(r.systemMessage, /automatic continuations are spent/);
   assert.equal(codexHook(dir), null, "then silence");
 });
+
 
 test("the Codex adapter stays silent for a session whose transcript only talks about the board", () => {
   const dir = project();

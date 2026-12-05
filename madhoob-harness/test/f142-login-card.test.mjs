@@ -30,12 +30,15 @@ function answer(dir, header, text) {
   return json(["questions", "--apply", file], { cwd: dir });
 }
 
-test("F142: ticket wait --login records the login with no question; an unknown login, a login with no check, or one that works is refused", () => {
+test("F142: ticket wait --login records the login with no question; an unknown login, a login with no check, or one whose saved result is ok is refused", () => {
   const { dir, renew } = withLogin();
   json(["ticket", "new", "Deploy check"], { cwd: dir });
+  // No result is saved yet: the wait runs the check one time and saves it.
   const r = json(["ticket", "wait", "F001", "--login", "aws"], { cwd: dir });
   assert.equal(r.code, 0);
   assert.equal(r.data.login, "AWS");
+  assert.equal(r.data.state, "expired");
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, ".factory/state/access.json"), "utf8")).AWS.state, "expired");
   assert.match(front(dir, "F001"), /^login: AWS$/m);
   assert.doesNotMatch(front(dir, "F001"), /^waiting-on: \S/m, "no question of its own");
   const unknown = json(["ticket", "wait", "F001", "--login", "GCP"], { cwd: dir });
@@ -43,11 +46,19 @@ test("F142: ticket wait --login records the login with no question; an unknown l
   assert.match(unknown.data.error.message, /The logins: AWS, Stripe\./);
   assert.match(json(["ticket", "wait", "F001", "--login", "Stripe"], { cwd: dir }).data.error.message, /has no check command[\s\S]*check: `<a command that exits 0 while the login works>`/);
   assert.equal(json(["ticket", "wait", "F001", "Q? - default: x", "--login", "AWS"], { cwd: dir }).code, 2, "no question beside --login");
+  // The saved result stands: the login works now, but the wait reads the saved expired.
   renew();
   json(["ticket", "new", "Second"], { cwd: dir });
-  age(dir);
-  assert.equal(json(["ticket", "wait", "F002", "--login", "AWS"], { cwd: dir }).data.error.code, "login-works");
+  assert.equal(json(["ticket", "wait", "F002", "--login", "AWS"], { cwd: dir }).data.state, "expired");
+  // access check saves ok and frees both tickets; a wait on a login saved ok is refused.
+  const checked = json(["access", "check"], { cwd: dir }).data;
+  assert.deepEqual(checked.loginsFreed, [{ item: "F001", login: "AWS" }, { item: "F002", login: "AWS" }]);
+  json(["ticket", "new", "Third"], { cwd: dir });
+  const works = json(["ticket", "wait", "F003", "--login", "AWS"], { cwd: dir }).data.error;
+  assert.equal(works.code, "login-works");
+  assert.match(works.message, /When it does not work, run \.\/factory access check, then wait again\./);
 });
+
 
 test("F142: the question page has one card for each expired login, with the tickets and the renew command", () => {
   const { dir } = withLogin();
@@ -93,34 +104,32 @@ test("F142: Not yet parks the tickets of the login", () => {
   assert.equal(json(["questions"], { cwd: dir }).data.open, 0);
 });
 
-test("F142: next and status check the login when the last result is older than 30 minutes and free the tickets; next --peek checks for 2 seconds and saves only ok", () => {
+test("F142: next runs no login check; status checks a result that is not ok once in 30 minutes, saves it, and frees the tickets when it is ok", () => {
   const { dir, renew } = withLogin();
   json(["ticket", "new", "Deploy check"], { cwd: dir });
   json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
   renew();
-  // The last result is fresh: no new check yet, the ticket still waits.
-  assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
-  age(dir);
-  // next --peek is what the stop hook runs: ok frees the tickets.
-  const peek = json(["next", "--peek"], { cwd: dir }).data;
-  assert.deepEqual(peek.loginsFreed, [{ item: "F001", login: "AWS" }]);
-  assert.equal(peek.item, "F001");
-  // A peek with a check that fails keeps the saved state as it was.
-  const flag = path.join(dir, "aws-state");
-  fs.writeFileSync(flag, "expired");
-  age(dir);
-  json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
   age(dir);
   const access = path.join(dir, ".factory/state/access.json");
   const before = fs.readFileSync(access, "utf8");
+  // next and next --peek run no check, also when the result is old: the ticket still waits.
+  assert.equal(json(["next"], { cwd: dir }).data.action, "stop");
   assert.equal(json(["next", "--peek"], { cwd: dir }).data.action, "stop");
-  assert.equal(fs.readFileSync(access, "utf8"), before, "a failed peek check saves nothing");
-  // status runs the full check.
-  fs.writeFileSync(flag, "ok");
+  assert.equal(fs.readFileSync(access, "utf8"), before, "next saves no result");
+  // status checks the old result that is not ok, saves ok, and frees the ticket.
   assert.deepEqual(json(["status"], { cwd: dir }).data.loginsFreed, [{ item: "F001", login: "AWS" }]);
+  assert.equal(JSON.parse(fs.readFileSync(access, "utf8")).AWS.state, "ok");
+  assert.equal(json(["next", "--peek"], { cwd: dir }).data.item, "F001");
+  // A result that is not ok and younger than 30 minutes is not checked again by status.
+  fs.writeFileSync(path.join(dir, "aws-state"), "expired");
+  json(["access", "check"], { cwd: dir });
+  json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
+  renew();
+  assert.equal(json(["status"], { cwd: dir }).data.loginsFreed, undefined);
+  assert.equal(JSON.parse(fs.readFileSync(access, "utf8")).AWS.state, "expired");
 });
 
-test("F142 fix 4: the checks of several logins run side by side, 5 seconds in all, and 2 seconds in the stop hook path", { timeout: 60_000 }, () => {
+test("F142 fix 4: status runs the checks of several logins side by side, 5 seconds in all; next --peek runs none", { timeout: 60_000 }, () => {
   const dir = project();
   const rules = path.join(dir, ".factory/project.md");
   fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^- <login>:.*$/m, "- one: check: `sleep 30`\n- two: check: `sleep 30`\n- three: check: `sleep 30`"));
@@ -135,7 +144,41 @@ test("F142 fix 4: the checks of several logins run side by side, 5 seconds in al
   began = Date.now();
   assert.equal(json(["next", "--peek"], { cwd: dir }).data.item, "F004");
   const peek = Date.now() - began;
-  assert.ok(peek < 4_500, `the stop hook path waits 2 s at most: ${peek} ms`);
+  assert.ok(peek < 2_500, `the stop hook path runs no check: ${peek} ms`);
+});
+
+test("F142: a login wait whose login left the access list, or whose check command is gone, holds nothing, and next says why", () => {
+  const { dir } = withLogin();
+  json(["ticket", "new", "Deploy check"], { cwd: dir });
+  json(["ticket", "new", "Bucket list"], { cwd: dir });
+  json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
+  json(["ticket", "wait", "F002", "--login", "AWS"], { cwd: dir });
+  assert.equal(json(["next", "--peek"], { cwd: dir }).data.action, "stop");
+  const rules = path.join(dir, ".factory/project.md");
+  // The check command is gone from the line: both tickets are free, with the reason.
+  fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/, check: `[^`]*`/, ""));
+  const next = json(["next", "--peek"], { cwd: dir }).data;
+  assert.equal(next.item, "F001");
+  assert.match(next.reason, /The login AWS has no check command any more, so F001 is free\./);
+  // The line is gone: the reason names the access list; the question page has no card for it.
+  fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^- AWS:.*\n/m, ""));
+  assert.match(json(["next", "--peek"], { cwd: dir }).data.reason, /The login AWS is not in the access list any more, so F001 is free\./);
+  assert.equal(json(["questions"], { cwd: dir }).data.open, 0);
+});
+
+test("F142: with no free work and a ticket on a login, the stop hook pushes one time in the turn to run access check, and runs no check", () => {
+  const { dir } = withLogin();
+  json(["ticket", "new", "Deploy check"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: dir });
+  age(dir);
+  const access = path.join(dir, ".factory/state/access.json");
+  const before = fs.readFileSync(access, "utf8");
+  const pushed = hook(dir);
+  assert.equal(pushed?.decision, "block");
+  assert.equal(pushed.reason, "1 ticket waits on a login. Run ./factory access check. If the login works, it is free.");
+  assert.notEqual(hook(dir)?.decision, "block", "one time: then the normal rules");
+  assert.equal(fs.readFileSync(access, "utf8"), before, "the hook ran no check");
 });
 
 
@@ -147,7 +190,7 @@ function oddLogins() {
   return dir;
 }
 
-test("F142 fix 1 and 7: a check runs at most 5 seconds and once in 30 minutes, a time limit saves unknown, and the card says the check did not answer", { timeout: 60_000 }, () => {
+test("F142 fix 1 and 7: a check runs at most 5 seconds, a time limit saves unknown, status does not check it again within 30 minutes, and the card says the check did not answer", { timeout: 60_000 }, () => {
   const dir = oddLogins();
   json(["ticket", "new", "Deploy"], { cwd: dir });
   json(["ticket", "new", "Other work"], { cwd: dir });
@@ -163,7 +206,7 @@ test("F142 fix 1 and 7: a check runs at most 5 seconds and once in 30 minutes, a
   assert.ok(Date.now() - began < 4_000, "no second check");
   // The tickets stay waiting, and the question page has the card with the line.
   json(["questions"], { cwd: dir });
-  assert.match(fs.readFileSync(path.join(dir, ".factory/plans/questions.md"), "utf8"), /\] hang login - the check did not answer: 1 ticket wait\n\nThe check did not answer in 5 seconds/);
+  assert.match(fs.readFileSync(path.join(dir, ".factory/plans/questions.md"), "utf8"), /\] hang login - the check did not answer: 1 ticket wait\n\nThe check did not answer in its time limit/);
 });
 
 test("F142 fix 7: a login whose check command does not exist is refused, with the access line to correct", () => {
@@ -174,7 +217,7 @@ test("F142 fix 7: a login whose check command does not exist is refused, with th
   assert.match(r.data.error.message, /the check command of missing does not exist on this machine \(no-such-command-xyz\)\. Correct the check: part of its line in "## Access"/);
 });
 
-test("F142 fix 1: the stop hook waits 2 seconds at most for a login check, and a board check past its time limit never allows a stop", async () => {
+test("F142 fix 1: the stop hook runs no login check, and a board check past its time limit never allows a stop", async () => {
   const dir = oddLogins();
   json(["ticket", "new", "Proof work"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });

@@ -401,21 +401,19 @@ test("F111: 3-lane default hints use start/done; review-gates: on config switche
   assert.equal(nRevOff.status, "in-review");
   assert.equal(nRevOff.reviewGates, false);
 
-  // M28: a ticket in review from before review-waits keeps the soft note of the gates; a proof
-  // ticket is work and gets the push.
-  const inReview = path.join(dir, json(["ticket", "show", "F001"], { cwd: dir }).data.path);
-  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
+  // M28: a ticket in review is proof work, with review gates on too: the stop hook pushes it.
   // Turn on review-gates via .factory/config (no review-gates skill needed!)
   fs.appendFileSync(path.join(dir, ".factory/config"), "review-gates: on\n");
   assert.match(run(["help"], { cwd: dir }).stdout, /Flow: todo -> in-progress -> in-review -> done\./);
   const nRevOn = json(["next"], { cwd: dir }).data;
   assert.equal(nRevOn.reviewGates, true);
-  assert.match(nRevOn.hint, /Only at a review gate/);
+  assert.equal(nRevOn.review?.waits, "proof");
 
-  // Stop hook sees reviewGates: true and issues soft `say` once instead of hard push
+  // Stop hook sees reviewGates: true, and the stop text names the review gate.
   const stopRes = decide({ isSubagent: false, sessionId: "s-gate", cwd: dir, tookWork: true });
-  assert.equal(stopRes.kind, "say");
-  assert.match(stopRes.text, /review gate/);
+  assert.equal(stopRes.kind, "push");
+  assert.match(stopRes.reason, /review gate needs the user/);
+
 
   // Back in todo/in-progress with review-gates: on, hints use ticket move ... in-progress / in-review
   json(["ticket", "move", "F001", "todo"], { cwd: dir });

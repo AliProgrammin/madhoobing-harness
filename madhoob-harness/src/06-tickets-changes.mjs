@@ -1095,8 +1095,7 @@ function moveTicket(root, ticket, status, session, takenFrom, review = null) {
         `Write why in ${rel} under "## Notes" - the file is the record of the decision, which is the reason ` +
         `it is cancelled and not deleted.` +
         (waiting.length
-          ? ` ${waiting.map((t) => t.id).join(", ")} still ${waiting.length === 1 ? "names" : "name"} it in blocked-by and a cancelled ticket never reaches done/, ` +
-            `so they are stuck until you run ${FACTORY} ticket block <id> --clear or cancel them too.`
+          ? ` ${waiting.map((t) => t.id).join(", ")} ${waiting.length === 1 ? "names" : "name"} it in blocked-by: a cancelled blocker holds nothing back, so ${waiting.length === 1 ? "it is" : "they are"} free work now.`
           : "");
       if (waiting.length) body.blocking = waiting.map((t) => t.id);
       human += `\n  ${body.hint}`;

@@ -249,7 +249,7 @@ test("B070 CLI-L20: a cancel names one waiting ticket in the right number", (t) 
   const dir = project(t);
   json(dir, ["ticket", "new", "A"]);
   json(dir, ["ticket", "new", "B", "--blocked-by", "F001"]);
-  assert.match(json(dir, ["ticket", "move", "F001", "cancelled"]).data.hint, /F002 still names it in blocked-by/);
+  assert.match(json(dir, ["ticket", "move", "F001", "cancelled"]).data.hint, /F002 names it in blocked-by: a cancelled blocker holds nothing back, so it is free work now\./);
 });
 
 test("B070: a ticket file with no valid id is not handed out as work", (t) => {

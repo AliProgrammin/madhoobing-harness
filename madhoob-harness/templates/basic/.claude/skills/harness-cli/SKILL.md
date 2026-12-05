@@ -70,8 +70,10 @@ cannot>"`. When you cannot prove it now, use one of 4 exits that the owner sees:
 - wait on another ticket: `./factory ticket block <id> <other id>`
 - put it in Later with a reason: `./factory ticket later <id> "<why>"`
 
-One card on the question page asks for each expired login. After the check passes, `next` frees
-the tickets.
+One card on the question page asks for each expired login. A login check runs only on request:
+`./factory access check`, `./factory status`, or the answer "I renewed it" on the card. When a
+check passes, the tickets of the login are free. `next` and the stop hook run no check. With no
+free work, the stop hook asks you one time to run `./factory access check`.
 
 At most 3 milestones are in work (`milestones-in-work:` in `.factory/config`). `next` finishes the
 oldest first. A bug that breaks live use is free of the limit: `ticket new --type bug --breaks-live`.

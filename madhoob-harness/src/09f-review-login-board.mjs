@@ -7,13 +7,11 @@
 // owner sees: a wait on a login, a question, a blocked-by, or Later.
 const REVIEW_KINDS = ["proof", "user"];
 
-/** The review state of a ticket file: user, proof, or "" for a ticket from before version 90
- *  with no value. Any other value is proof. */
-function reviewKind(data) {
-  const raw = String(data["review-waits"] || "").trim().toLowerCase();
-  if (raw === "user") return "user";
-  return raw || String(data.made || "").trim() ? "proof" : "";
-}
+/** The review state of a ticket file: user, else proof - also for any other value and for no value. */
+const reviewKind = (data) => (String(data["review-waits"] || "").trim().toLowerCase() === "user" ? "user" : "proof");
+
+/** A ticket from before version 90 with no review value: proof work, said one time by next. */
+const reviewOld = (data) => !String(data["review-waits"] || "").trim() && !String(data.made || "").trim();
 
 /** When a ticket started to wait in review: review-since, or the time its file last changed. */
 function reviewSince(root, t) {
@@ -72,9 +70,24 @@ function cmdTicketReview(root, positional, flags) {
   });
 }
 
-/** The proof tickets of the board, for the 3 lines: their count and the age of the oldest. */
+/** The ids that hold no ticket back: done, archived, or cancelled (a cancelled ticket never
+ *  reaches done, so a ticket behind it is free). */
+function settledIds(root, tickets) {
+  return new Set([...tickets.filter((t) => t.status === "done" || t.status === "cancelled").map((t) => t.id.toUpperCase()), ...archivedTicketIds(root)]);
+}
+
+/** The proof tickets that an agent can work on now, for the 3 lines: their count and the age of
+ *  the oldest. A ticket in Later, parked, with an open blocker, or that waits on a login or on a
+ *  question is not counted. */
 function proofWaitsStanding(root, tickets) {
-  const proof = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "proof");
+  const settled = settledIds(root, tickets);
+  const logins = accessLogins(root);
+  const state = readAccessState(root);
+  const proof = tickets.filter(
+    (t) =>
+      t.status === "in-review" && t.reviewWaits === "proof" && t.owner === AGENT_OWNER && !t.later && !t.parked && !t.waitingOn &&
+      !(t.login && !loginGoneWhy(t, logins, state)) && t.blockedBy.every((b) => settled.has(b.toUpperCase())),
+  );
   const oldest = proof.length ? Math.min(...proof.map((t) => reviewSince(root, t))) : null;
   return { count: proof.length, oldestDays: oldest === null ? null : Math.max(0, Math.floor((attentionNow() - oldest) / 86_400_000)) };
 }
@@ -179,7 +192,7 @@ const proofLines = (t) => [
 
 /** The old tickets in review with no field, said one time for each list of them. */
 function reviewUnset(root, tickets, { mark }) {
-  const ids = tickets.filter((t) => t.status === "in-review" && !t.reviewWaits).map((t) => t.id);
+  const ids = tickets.filter((t) => t.status === "in-review" && t.reviewOld).map((t) => t.id);
   if (!ids.length) return null;
   const file = path.join(root, HOME, "state", "review-unset-said");
   const key = ids.join(",");
@@ -196,15 +209,14 @@ function reviewUnset(root, tickets, { mark }) {
 // ─────────────────────────────────────────── a ticket waits on a login (F142)
 
 // A login that expired is one card, not one question for each ticket. A ticket that needs it
-// records `login: <name>`, with no question of its own. next, status and the stop check run the
-// check of such a login when its last result is older than this, and free the tickets when it works.
+// records `login: <name>`, with no question of its own. A login check runs only on request: access
+// check, status (a result that is not ok, once in this time), and the answer "I renewed it" on the
+// card. next and the stop hook run none. A check that says ok frees the tickets of the login.
 const LOGIN_RECHECK_MS = 30 * 60_000;
 const RENEWED = "I renewed it - check again";
 
-// The checks of several logins run side by side, with one time limit for all of them: 5 seconds
-// for next, status and ticket wait; 2 seconds in the stop hook path (next --peek).
+// The checks of several logins run side by side, with one time limit of 5 seconds for all of them.
 const LOGIN_CHECK_MS = 5_000;
-const LOGIN_PEEK_MS = 2_000;
 
 // A small runner in a child process: it starts each check in its own process group, stops each one
 // that passes the limit, and prints the results as JSON. No output of a check is kept or printed.
@@ -259,38 +271,42 @@ function loginWaits(tickets) {
   return map;
 }
 
-/** Check each login that tickets wait on when its last result is older than 30 minutes, and free
- *  the tickets of each login that works. In the stop hook path (peek) the checks get 2 seconds in
- *  all: ok frees the tickets and is saved, anything else keeps the saved state. Returns
- *  [{ item, login }]. */
-function refreshLogins(root, { peek = false } = {}) {
-  const waits = loginWaits(readTickets(root));
-  if (!waits.size) return [];
-  const before = readAccessState(root);
-  const due = [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS));
-  let state = before;
-  if (due.length && !peek) state = checkLogins(root, due);
-  if (due.length && peek) {
-    const results = runLoginChecks(root, accessLogins(root).filter((l) => due.includes(l.name)), LOGIN_PEEK_MS);
-    const works = Object.keys(results).filter((name) => results[name].state === "ok");
-    if (works.length) {
-      state = readAccessState(root);
-      for (const name of works) state[name] = { state: "ok", checked: new Date().toISOString() };
-      fs.writeFileSync(path.join(root, HOME, ...ACCESS_STATE), JSON.stringify(state, null, 2) + "\n");
-    }
-  }
-  const free = [...waits.entries()].filter(([name]) => state[name]?.state === "ok");
-  if (!free.length) return [];
+/** Why the login wait of a ticket holds no more, or "": its login left the access list, has no
+ *  check command, or its check command does not exist. Such a ticket is free work again. */
+function loginGoneWhy(t, logins, state) {
+  if (!t.login) return "";
+  const login = logins.find((l) => l.name.toLowerCase() === t.login.toLowerCase());
+  if (!login) return `The login ${t.login} is not in the access list any more, so ${t.id} is free.`;
+  if (!login.check) return `The login ${t.login} has no check command any more, so ${t.id} is free.`;
+  if (state[login.name]?.note === "missing") return `The check command of the login ${t.login} does not exist, so ${t.id} is free.`;
+  return "";
+}
+
+/** Free the tickets of each login whose saved result is ok. Returns [{ item, login }]. */
+function freeLoginTickets(root) {
+  const state = readAccessState(root);
+  const works = [...loginWaits(readTickets(root)).keys()].filter((name) => state[name]?.state === "ok");
+  if (!works.length) return [];
   return withBoardLock(root, () => {
     const freed = [];
-    for (const [name] of free) {
-      for (const t of readTickets(root).filter((x) => x.login === name)) {
-        dropFields(root, t, (key) => key === "login" || key === "login-since");
-        freed.push({ item: t.id, login: name });
-      }
+    for (const t of readTickets(root).filter((x) => works.includes(x.login))) {
+      dropFields(root, t, (key) => key === "login" || key === "login-since");
+      freed.push({ item: t.id, login: t.login });
     }
     return freed;
   });
+}
+
+/** status: check each login that tickets wait on, with no saved result or a result that is not ok
+ *  and older than 30 minutes, side by side in 5 seconds; save each result and free the tickets of
+ *  each login that works. The caller holds no lock. Returns [{ item, login }]. */
+function refreshLogins(root) {
+  const waits = loginWaits(readTickets(root));
+  if (!waits.size) return [];
+  const saved = readAccessState(root);
+  const due = [...waits.keys()].filter((name) => !saved[name] || (saved[name].state !== "ok" && !(Date.now() - Date.parse(saved[name].checked || "") < LOGIN_RECHECK_MS)));
+  if (due.length) checkLogins(root, due);
+  return freeLoginTickets(root);
 }
 
 const freedLine = (freed) => `the login ${[...new Set(freed.map((f) => f.login))].join(", ")} works again: ${freed.map((f) => f.item).join(", ")} ${freed.length === 1 ? "is" : "are"} free work now.`;
@@ -302,12 +318,12 @@ function waitOnLogin(root, id, given) {
   const login = logins.find((l) => l.name.toLowerCase() === name.toLowerCase());
   if (!login) fail("unknown-login", `${JSON.stringify(name)} is not a login of "## Access" in ${PROJECT_RULES}. The logins: ${logins.length ? logins.map((l) => l.name).join(", ") : "none"}.`);
   if (!login.check) fail("login-no-check", `the login ${login.name} has no check command, so nothing can see when it works again. Add one to its line in "## Access" of ${PROJECT_RULES}: check: \`<a command that exits 0 while the login works>\``);
-  // A result younger than 30 minutes stands: the same check runs once in 30 minutes.
+  // The saved result stands. A check runs only when no result is saved yet.
   const saved = readAccessState(root)[login.name];
-  const result = Date.now() - Date.parse(saved?.checked || "") < LOGIN_RECHECK_MS ? saved : checkLogins(root, [login.name])[login.name];
+  const result = saved?.state ? saved : checkLogins(root, [login.name])[login.name];
   const state = result.state;
   if (result.note === "missing") fail("login-check-missing", `the check command of ${login.name} does not exist on this machine (${login.check}). Correct the check: part of its line in "## Access" of ${PROJECT_RULES}.`);
-  if (state === "ok") fail("login-works", `the check of ${login.name} passes now: the login works. Continue the work of ${id}.`);
+  if (state === "ok") fail("login-works", `the saved result of ${login.name} is ok${saved?.checked ? ` (checked ${saved.checked.slice(0, 16).replace("T", " ")})` : ""}: the login works. Continue the work of ${id}. When it does not work, run ${FACTORY} access check, then wait again.`);
   withBoardLock(root, () => {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
@@ -318,7 +334,7 @@ function waitOnLogin(root, id, given) {
     out(
       { status: "ok", command: "ticket wait", item: ticket.id, login: login.name, state, waiting, path: ticket.path },
       `${ticket.id} waits on the login ${login.name} (${state}). It is no question of its own: the question page has one card for the login, now with ${plural(waiting, "ticket")}. ` +
-        `next checks the login every 30 minutes and frees the tickets when it works. Do the other work now.`,
+        `${FACTORY} access check frees the tickets when the login works. Do the other work now.`,
     );
   });
 }
@@ -327,7 +343,7 @@ function waitOnLogin(root, id, given) {
 function loginCards(root, tickets) {
   const state = readAccessState(root);
   const logins = accessLogins(root);
-  return [...loginWaits(tickets).entries()]
+  return [...loginWaits(tickets.filter((t) => !loginGoneWhy(t, logins, state))).entries()]
     .filter(([name]) => state[name]?.state === "expired" || state[name]?.note === "timeout")
     .map(([name, waiting]) => {
       const line = (rulesSection(readRules(root), "Access") || []).find((l) => l.startsWith(`- ${name}:`)) || "";
@@ -358,7 +374,7 @@ function applyLoginAnswer(root, card, a, stamp) {
   if (sameText(said, RENEWED) || said.startsWith(RENEWED)) {
     const state = checkLogins(root, [card.login])[card.login].state;
     if (state !== "ok") return { item: card.item, header: card.header, answer: `still ${state}: the check of ${card.login} does not pass, and the card stays`, effect: "login" };
-    const freed = refreshLogins(root);
+    const freed = freeLoginTickets(root);
     for (const f of freed) recordAnswerChange(root, { item: f.item, question: card.header, answer: `the ${card.login} login works again: the ticket is free`, session: "" });
     return { item: card.item, header: card.header, answer: `the ${card.login} login works: ${freed.map((f) => f.item).join(", ")} ${freed.length === 1 ? "is" : "are"} free`, effect: "login" };
   }

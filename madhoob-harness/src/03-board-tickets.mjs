@@ -378,10 +378,11 @@ function readTickets(root) {
         later: String(data.later || "").trim(),
         laterWhy: String(data["later-why"] || "").trim(),
         // M28: a ticket in review waits for a live proof by an agent (proof) or for the owner's try
-        // (user). Any other value, and no value on a ticket made from version 90 on, is proof. A ticket
-        // from before with no value is "" (one push of next asks for it). A ticket that waits on a
-        // login of the access list. A bug that breaks live use, free of the limit of milestones in work.
+        // (user). Any other value, and no value, is proof. A ticket from before version 90 with no
+        // value is old: one push of next names it. A ticket that waits on a login of the access
+        // list. A bug that breaks live use, free of the limit of milestones in work.
         reviewWaits: reviewKind(data),
+        reviewOld: reviewOld(data),
         reviewWhy: String(data["review-why"] || "").trim(),
         reviewSince: String(data["review-since"] || "").trim(),
         login: String(data.login || "").trim(),
@@ -522,9 +523,17 @@ function withBoardLock(root, fn) {
   return withDirLock(path.join(sharedDir(root), "board.lock"), fn);
 }
 
+// The lock folders this process holds now. A second take of one of them in the same process runs
+// its function at once: a command that holds the board lock and calls a part that takes it again
+// never waits on itself.
+const LOCKS_HELD = new Set();
+
 /** Run fn while this process holds the lock folder `lock`. mkdir is atomic, so one process
- *  at a time holds it. A lock older than LOCK_STALE_MS belongs to a dead process. */
+ *  at a time holds it. A lock older than LOCK_STALE_MS belongs to a dead process. The lock is
+ *  re-entrant within one process. */
 function withDirLock(lock, fn) {
+  const key = path.resolve(lock);
+  if (LOCKS_HELD.has(key)) return fn();
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   // The lock names its holder, so a lock that a killed process left is taken over at once, and
   // a holder releases only its own lock (audit CLI-M5).
@@ -573,9 +582,11 @@ function withDirLock(lock, fn) {
   // after the finally below, which has already let the next process in - so the owner check
   // keeps it from deleting *their* lock.
   let held = true;
+  LOCKS_HELD.add(key);
   const release = () => {
     if (!held) return;
     held = false;
+    LOCKS_HELD.delete(key);
     try {
       if (fs.readFileSync(owner, "utf8") === me) fs.rmSync(lock, { recursive: true, force: true });
     } catch {}

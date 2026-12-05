@@ -1053,7 +1053,7 @@ function cmdGoalDone(root, positional, flags = {}) {
   // are the ones it worked in, or every active one after `goal continue`. Work that waits on
   // a person, is blocked, belongs to a person or is held by another session does not count.
   const tickets = readTickets(root);
-  const doneIds = new Set(tickets.filter((t) => t.status === "done").map((t) => t.id.toUpperCase()));
+  const doneIds = settledIds(root, tickets);
   const { all, milestones: scope } = goalScope(root, session, tickets);
   const open = tickets.filter((t) =>
     // A ticket this session builds counts, with or without a milestone (audit CLI-H5).

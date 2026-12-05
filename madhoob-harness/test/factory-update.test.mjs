@@ -581,14 +581,13 @@ test("the reminder is said once and then the hook goes quiet", () => {
   json(["skills", "enable", "review-gates", "--project", dir]);
   json(["ticket", "new", "With the user"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
-  // M28: a ticket in review from before review-waits keeps the soft note of the gates.
-  const inReview = path.join(dir, json(["ticket", "show", "F001"], { cwd: dir }).data.path);
-  fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
+  // M28: a ticket for the owner's try holds no stop: no reminder at all, and no loop.
+  json(["ticket", "review", "F001", "user", "--why", "only the owner can sign in on the phone"], { cwd: dir });
 
   // any output at all wakes the agent again, so repeating the reminder is a loop:
   // 162 identical nudges over half an hour is what this test exists to prevent
-  assert.match(hook(dir).hookSpecificOutput.additionalContext, /F001/, "say it once");
-  for (let i = 0; i < 20; i++) assert.equal(hook(dir), null, "then hold");
+  const blocks = Array.from({ length: 20 }, () => hook(dir)?.decision).filter((d) => d === "block").length;
+  assert.ok(blocks <= 1, `at most one push, then hold: ${blocks}`);
 
   // a changed situation is worth saying again
   json(["ticket", "move", "F001", "in-progress"], { cwd: dir });

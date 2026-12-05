@@ -75,10 +75,7 @@ test("F141: each of the 4 exits releases the stop only while it is true", () => 
   json(["ticket", "wait", "F001", "--login", "AWS"], { cwd: a });
   assert.equal(free(a).action, "stop");
   fs.writeFileSync(flag, "ok");
-  const access = path.join(a, ".factory/state/access.json");
-  const s = JSON.parse(fs.readFileSync(access, "utf8"));
-  s.AWS.checked = new Date(Date.now() - 31 * 60_000).toISOString();
-  fs.writeFileSync(access, JSON.stringify(s));
+  json(["access", "check"], { cwd: a });
   assert.equal(free(a).item, "F001", "the login works: the ticket is work again");
   // 2. A question: the stop is free while it waits; the answer makes it work.
   const b = project();
@@ -247,6 +244,55 @@ test("F141 fix 8: a board with one id on 2 tickets makes next exit 2, and the st
   const blocked = hook(dir);
   assert.equal(blocked?.decision, "block");
   assert.equal(blocked.reason, "The board has one id on 2 tickets: F001. Correct it, then run ./factory next.");
+});
+
+test("F141 fix 11: an old ticket in review counts as proof work in where and holds the stop, also with review gates on", () => {
+  const dir = project();
+  json(["ticket", "new", "Old review"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  const f = path.join(dir, json(["ticket", "show", "F001"], { cwd: dir }).data.path);
+  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
+  assert.equal(json(["status"], { cwd: dir }).data.where.proofWaits.count, 1);
+  const pushed = hook(dir);
+  assert.equal(pushed?.decision, "block");
+  assert.match(pushed.reason, /F001/);
+  const gated = project();
+  fs.appendFileSync(path.join(gated, ".factory/config"), "\nreview-gates: on\n");
+  json(["ticket", "new", "Old review"], { cwd: gated });
+  json(["ticket", "move", "F001", "in-review"], { cwd: gated });
+  const g = path.join(gated, json(["ticket", "show", "F001"], { cwd: gated }).data.path);
+  fs.writeFileSync(g, fs.readFileSync(g, "utf8").replace(/^(?:review-(?:waits|why|since)|made):.*\n/gm, ""));
+  assert.equal(json(["next", "--peek"], { cwd: gated }).data.review?.waits, "proof");
+  assert.equal(hook(gated)?.decision, "block", "review gates on: the old ticket holds the stop the same way");
+});
+
+test("F141 fix 12: where counts only the proof tickets that are free now, and a ticket in blocked/ shows in Later", () => {
+  const dir = project();
+  for (const t of ["Free proof", "In Later", "Parked", "Behind a blocker", "On a question", "Blocker", "Stuck outside"]) json(["ticket", "new", t], { cwd: dir });
+  for (const id of ["F001", "F002", "F003", "F004", "F005"]) json(["ticket", "move", id, "in-review"], { cwd: dir });
+  json(["ticket", "later", "F002", "not for this goal"], { cwd: dir });
+  const p = path.join(dir, json(["ticket", "show", "F003"], { cwd: dir }).data.path);
+  fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/^---\n/, "---\nparked: 2026-12-05T10:00:00.000Z\n"));
+  json(["ticket", "block", "F004", "F006"], { cwd: dir });
+  json(["ticket", "wait", "F005", "Which plan name? - default: Pro", "--needs", "direction", "--yes", "I keep Pro"], { cwd: dir });
+  json(["ticket", "block", "F007", "F006"], { cwd: dir });
+  json(["ticket", "move", "F007", "blocked"], { cwd: dir });
+  const s = json(["status"], { cwd: dir }).data;
+  assert.equal(s.where.proofWaits.count, 1, "only the free proof ticket");
+  assert.match(s.where.left, /1 ticket waits for a live proof by an agent/);
+  const stuck = s.later.find((l) => l.item === "F007");
+  assert.deepEqual([stuck?.kind, stuck?.why], ["blocked", "waits for Blocker"]);
+});
+
+test("F141 fix 13: a board check that fails blocks the stop with the first line of the error", () => {
+  const dir = project();
+  json(["ticket", "new", "Export"], { cwd: dir });
+  json(["ticket", "move", "F001", "in-review"], { cwd: dir });
+  fs.mkdirSync(path.join(dir, ".factory/tickets/todo/F009-a-folder.md"));
+  assert.notEqual(json(["next", "--peek"], { cwd: dir }).code, 0);
+  const blocked = hook(dir);
+  assert.equal(blocked?.decision, "block");
+  assert.match(blocked.reason, /^The board check failed: \S.*\. Correct it, then run \.\/factory next\.$/);
 });
 
 test("F141 fix 10: review --list lists each plan with questions and no answer, at any age", () => {

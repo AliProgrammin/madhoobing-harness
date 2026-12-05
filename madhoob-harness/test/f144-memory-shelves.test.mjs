@@ -109,6 +109,27 @@ test("F144 fix 4: a duplicate id refuses each write command for that id, names b
 });
 
 
+test("F144 fix 5: archive --auto compares the text letter for letter, also after a write, and the id number says which entry is older", () => {
+  const dir = project();
+  json(["memory", "add", "Seed", "seed text"], { cwd: dir });
+  const E = (id, title, text) => `### ${id} - 2026-11-01 - ${title}\n\n${text}\n`;
+  const entries = [
+    E("D010", "Use port 3000", "The dev server runs on port 3000."),
+    E("D011", "Use port 3000", "The dev server runs on port 3000. "),
+    E("D012", "Use port 3000", "The dev server runs on  port 3000."),
+    E("D013", "Use port 3000", "The dev server runs on port 3000."),
+    E("D998", "Big ids", "Same text for big ids."),
+    E("D1000", "Big ids", "Same text for big ids."),
+  ];
+  const file = path.join(dir, ".factory/memory.md");
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^## Entries\s*\n/m, (m) => m + "\n" + entries.join("\n") + "\n"));
+  // A write of another entry keeps the space at the end of the D011 line.
+  json(["memory", "add", "Another decision"], { cwd: dir });
+  assert.match(memory(dir), /^The dev server runs on port 3000\. $/m);
+  const moved = json(["memory", "archive", "--auto", "--dry-run"], { cwd: dir }).data.moved.map((m) => [m.id, m.why]);
+  assert.deepEqual(moved, [["D013", "an exact copy of D010"], ["D1000", "an exact copy of D998"]]);
+});
+
 test("F144: memory add with the type of a run result or a ticket record goes to the archive at once", () => {
   const dir = project();
   const r = json(["memory", "add", "Benchmark run 3: 61 of 90 lines work", "--type", "run-result"], { cwd: dir }).data;

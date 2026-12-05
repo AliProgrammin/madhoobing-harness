@@ -465,28 +465,16 @@ function accessList(root) {
 function cmdAccess(root, positional) {
   const sub = positional[0] || "list";
   if (!["list", "check"].includes(sub)) fail("bad-args", "access takes: check, list", { command: "factory help access" });
-  if (sub === "check") {
-    const state = readAccessState(root);
-    const checked = new Date().toISOString();
-    for (const login of accessLogins(root)) {
-      if (!login.check) {
-        state[login.name] = { state: "unknown", checked };
-        continue;
-      }
-      // No output is kept or printed: a check command can print a token.
-      const r = spawnSync(login.check, { cwd: root, shell: true, stdio: "ignore", timeout: ACCESS_LIMIT_MS, killSignal: "SIGKILL" });
-      const known = r.status !== null && !r.error && r.status !== 126 && r.status !== 127;
-      state[login.name] = { state: !known ? "unknown" : r.status === 0 ? "ok" : "expired", checked };
-    }
-    const file = path.join(root, HOME, ...ACCESS_STATE);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
-  }
+  // The checks run side by side, in one limit for all. No output is kept or printed: a check
+  // command can print a token. A login that works frees the tickets that wait on it.
+  if (sub === "check") checkLogins(root, accessLogins(root).map((l) => l.name), ACCESS_LIMIT_MS);
+  const freed = sub === "check" ? freeLoginTickets(root) : [];
   const list = accessList(root);
   const expired = list.filter((l) => l.state === "expired").map((l) => l.name);
   out(
-    { status: "ok", command: `access ${sub}`, access: list, expired },
+    { status: "ok", command: `access ${sub}`, access: list, expired, ...(freed.length ? { loginsFreed: freed } : {}) },
     (list.length ? list.map((l) => `  ${l.name.padEnd(20)} ${l.state}${l.checked ? `  (checked ${l.checked.slice(0, 16).replace("T", " ")})` : ""}`).join("\n") : `no login in "## Access" of ${PROJECT_RULES}`) +
+      (freed.length ? `\n  ${freedLine(freed)}` : "") +
       (expired.length ? `\n  expired: ${expired.join(", ")}. Tell the user now, before the user leaves: the work that needs it waits.` : "") +
       (sub === "list" && list.length ? `\n  ${FACTORY} access check runs the "check:" command of each login.` : ""),
   );
@@ -599,7 +587,21 @@ function laterList(root, tickets) {
       const b = asleep.get(t.blockedBy.find((x) => asleep.has(x.toUpperCase())).toUpperCase());
       return { item: t.id, title: t.title, why: `waits for ${b.title || b.id}, which is ${b.later ? "in Later" : "parked"}`, since: b.later || b.parked, kind: "later", question: null, blocker: null };
     });
-  return [...later, ...behind, ...parked];
+  // A ticket in the blocked/ folder waits for a change outside the board: it shows, with what it
+  // waits for.
+  const title = (id) => tickets.find((x) => x.id.toUpperCase() === id.toUpperCase())?.title || id;
+  const stalled = tickets
+    .filter((t) => t.status === "blocked" && !t.later && !t.parked)
+    .map((t) => ({
+      item: t.id,
+      title: t.title,
+      why: t.blockedBy.length ? `waits for ${t.blockedBy.map(title).join(", ")}` : t.waitingOn || "it needs a change outside this board",
+      since: null,
+      kind: "blocked",
+      question: null,
+      blocker: null,
+    }));
+  return [...later, ...behind, ...stalled, ...parked];
 }
 
 // ─────────────────────────────────────────── the parts of status for the owner

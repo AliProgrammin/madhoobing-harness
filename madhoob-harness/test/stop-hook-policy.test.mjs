@@ -105,13 +105,14 @@ test("F003: an error stop frees the session's tickets with a hand-off", () => {
 
 // ─────────────────────────────────────────── B062: the stop hook pushes only when it helps
 
-test("B062: a failed next --peek never runs a real next, and the stop is allowed", () => {
+test("B062: a failed next --peek never runs a real next, and the stop hook blocks with the failure", () => {
   const dir = project();
   json(["ticket", "new", "Open work"], { cwd: dir });
   // A vendored CLI that fails the peek and records any other call.
   const marker = path.join(dir, "real-next-ran");
   fs.writeFileSync(path.join(dir, ".factory/cli.mjs"), `import fs from "node:fs";\nif (process.argv.includes("--peek")) process.exit(1);\nfs.writeFileSync(${JSON.stringify(marker)}, process.argv.join(" "));\nconsole.log(JSON.stringify({ action: "implement", item: "F001", status: "todo", reason: "x", hint: "y" }));\n`);
-  assert.equal(hook(dir), null, "fail open");
+  // M28: a board check that fails is no reason to stop: it blocks with the first line.
+  assert.equal(hook(dir)?.reason, "The board check failed: next exited 1. Correct it, then run ./factory next.");
   assert.ok(!fs.existsSync(marker), "no real next ran");
 });
 
