@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/dream-2026-12-05.md",
+  "title": "Harness dream - docker-manged-agent",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n6 of 6 questions answered.\n\n### Q1. The review pile: Do I make a ticket in review real work for an agent? (line 69)\nAnswer: Build it (your recommendation)\n\n### Q2. Expired logins: Do I build the one card and the automatic check? (line 99)\nAnswer: Build a smaller form\n\n### Q3. A board that shows what matters: Do I build the limit and the link to the brief? (line 133)\nAnswer: Build it (your recommendation)\n\n### Q4. Memory with 2 shelves: Do I build the archive and the search by fit? (line 163)\nAnswer: Build it (your recommendation)\n\n### Q5. The project actions: Do I do these 5 actions on the board and the rules of docker-manged-agent? (line 184)\nAnswer: Do all 5 (your recommendation)\n\n### Q6. Next step: What do I do after this round? (line 209)\nAnswer: Build and continue\n\nI've reviewed this file and have 1 piece of feedback:\n\n## 1. (lines 162–171) Feedback on: \"uild it — the archive, the move with no approval for records and run results, and the search at the start of a ticket \"\n> how we are going to upgrade existing projects?\n\n---\n",
+  "at": "2026-12-05T09:37:23.702Z"
+}

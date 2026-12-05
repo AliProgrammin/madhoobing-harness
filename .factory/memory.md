@@ -144,6 +144,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D223 2026-12-04 - A card reference travels with the answer, and an open question page does not change
 - D224 2026-12-04 - Dream run 1 approved: clear tickets, proof on request, where are we, a small milestone check, a known-scope mode
 - D225 2026-12-04 - Start a review page as a tracked background job, so the session wakes when the user sends it [correction]
+- D226 2026-12-05 - Dream run 2 approved: the review pile, one card for an expired login, a limit of 3 milestones, a memory with 2 shelves
 
 ## Entries
 
@@ -877,6 +878,10 @@ The user approved the plan dream-2026-12-04.md on 2026-12-04. Build: a ticket wi
 Type: correction
 
 On 2026-12-04 the user had to type 'i finished the plan' 3 times. The cause: the agent started ./factory review in a detached subshell, so the host did not wake the session when the command ended. Start ./factory review and ./factory questions --open with the background option of the host (run_in_background in Claude Code) and a timeout, never with a detached subshell. Then the end of the command wakes the session, and the agent reads the answers with no word from the user.
+
+### D226 - 2026-12-05 - Dream run 2 approved: the review pile, one card for an expired login, a limit of 3 milestones, a memory with 2 shelves
+
+The user approved dream-2026-12-05.md on 2026-12-05, from a deep run on docker-manged-agent. Build: a ticket in review that an agent can prove is work and holds a stop (a guard change, with an independent check before the release); one card for each expired login with the check at the start and before a stop, in the smaller form with no banner at once; at most 3 milestones in work and a line of the brief on each new ticket; a memory archive with a move that needs no approval for records and run results, and a search by fit. The user asked how existing projects get it: memory archive --auto runs in each project at the roll-out, with a list to undo. Also 5 actions on the board and the rules of docker-manged-agent. Next step: build and continue.
 
 # Try it yourself
 
