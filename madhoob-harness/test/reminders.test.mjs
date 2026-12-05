@@ -95,10 +95,10 @@ test("a fresh project ships the reminder and the push hook that runs it", () => 
   assert.ok(fs.existsSync(path.join(dir, ".githooks/pre-push")));
   assert.ok(fs.statSync(path.join(dir, ".githooks/pre-push")).mode & 0o111, "git runs pre-push itself");
 
-  // The Stop boundary is wired where the other board hooks are.
+  // The Stop boundary is wired through the single stop-runner entry.
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
   const stopHooks = cfg.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
-  assert.ok(stopHooks.some((c) => c.includes("verify-reminder.mjs")), "the reminder runs at a stop");
+  assert.ok(stopHooks.some((c) => c.includes("stop-runner.mjs")), "the reminder runs at a stop");
 });
 
 // The whole point of the ticket: the note has to name what the work touched, and it can only

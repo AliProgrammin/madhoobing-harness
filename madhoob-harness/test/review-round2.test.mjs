@@ -73,7 +73,7 @@ test("B070 UPD-C2: the settings merge keeps a project command in a harness group
   const after = JSON.stringify(JSON.parse(read(file)).hooks.Stop);
   assert.match(after, /my-own-stop-check\.mjs/);
   assert.match(after, /tools\/notify-claude\.mjs/);
-  assert.match(after, /"timeout":20/, "the harness entry is current again");
+  assert.match(after, /"timeout":60/, "the harness entry is current again");
   assert.equal(json(dir, ["update", dir]).data.surfaces.settings, "already-current", "a second update changes nothing");
 });
 

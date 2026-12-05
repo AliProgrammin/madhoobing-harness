@@ -54,29 +54,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/claude.mjs\"",
-            "timeout": 20,
-            "statusMessage": "Checking the board"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/board-commit.mjs\"",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/stop-runner.mjs\"",
             "timeout": 60,
-            "statusMessage": "Committing the board"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PROJECT_DIR}/.factory/hooks/verify-reminder.mjs\"",
-            "timeout": 20,
-            "statusMessage": "Reading what changed"
+            "statusMessage": "Checking the board"
           }
         ]
       }

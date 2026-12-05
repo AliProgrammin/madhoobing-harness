@@ -139,3 +139,23 @@ When a user-facing ticket is done, add or correct its entry.
 - Get to it: `cd madhoob-harness && nice npm run test:guards`, `node madhoob-harness/scripts/release.mjs --check-guards`, and `node scripts/build-install-app.mjs`.
 - Use it: `test:guards` runs the 128-case board matrix and 20 seeded random boards against the stop hook and board lock. `release.mjs` prints a guard-change notice whenever stop hooks, question gates, or memory sorting changed. `build-install-app.mjs` builds and checks the app first and installs to `/Applications/Harness.app` only when every step exits 0.
 - Traps: `build-install-app.mjs` requires explicit user go-ahead before replacing `/Applications/Harness.app`; use `--dry-run` or `--target <temp>` for safe checks.
+
+### Single-process Stop hook (F146)
+- Get to it: `.claude/settings.json` and `.factory/hooks/stop-runner.mjs`.
+- Use it: Claude Code runs one Stop hook (`stop-runner.mjs`) that parses stdin once and executes stop decision, board commit, and verify reminder together. Direct `verify-reminder.mjs --push` stays unchanged.
+- Traps: `StopFailure` still points to `claude.mjs`; `cursor_version` payloads exit silently.
+
+### Lean default skills pack (F147)
+- Get to it: `factory create` and `./factory skills list`.
+- Use it: new projects install 8 core skills (`grilling`, `impeccable`, `lint-practices`, `product-discovery`, `release-readiness`, `session-review`, `spec`, `verify`) instead of 17. `install-anti-slop` and `migrate-oxlint-config` remain opt-in via `--with` or `skills enable`. `factory update` retires unmodified copies of the 10 old PM skills cleanly.
+- Traps: user-edited copies of retired skills are preserved and reported as `kept-yours`.
+
+### Architecture plan gate and release-readiness check (F148)
+- Get to it: `.claude/skills/grilling/SKILL.md` and `.claude/skills/release-readiness/SKILL.md`.
+- Use it: new projects and major architecture changes include a 1-page `## Architecture` block in the Interrogator plan; high-risk or production deploys run the 1-page `release-readiness` checklist.
+- Traps: both are skipped for ordinary features and small bug fixes.
+
+### OpenCode and Codex guard and compaction parity (F149)
+- Get to it: `.factory/hooks/guard-engine.mjs`, `.factory/hooks/recovery-engine.mjs`, `.opencode/plugins/keep-going.js`, and `.codex/hooks.json`.
+- Use it: OpenCode enforces command guards on `tool.execute.before` and injects board recovery on `experimental.session.compacting`. Codex wires `PreToolUse` (`codex-guard.mjs`) and `SessionStart` (`codex-recovery.mjs`) alongside `Stop`.
+- Traps: Codex hooks require `/hooks` trust after any script edit; Cursor remains Stop-hook only.

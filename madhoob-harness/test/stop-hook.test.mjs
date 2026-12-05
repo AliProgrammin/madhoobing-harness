@@ -277,7 +277,7 @@ test("board-commit unstages the board when the commit fails, and has a longer ti
   assert.equal(git("diff", "--cached", "--name-only").trim(), "", "nothing stays staged");
 
   const cfg = JSON.parse(fs.readFileSync(path.join(TEMPLATE, ".claude/settings.json"), "utf8"));
-  const entry = cfg.hooks.Stop.flatMap((e) => e.hooks).find((h) => h.command.includes("board-commit.mjs"));
+  const entry = cfg.hooks.Stop.flatMap((e) => e.hooks).find((h) => h.command.includes("stop-runner.mjs"));
   assert.ok(entry.timeout >= 60);
 });
 

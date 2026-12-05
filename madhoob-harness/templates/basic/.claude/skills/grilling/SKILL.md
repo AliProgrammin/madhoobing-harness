@@ -58,6 +58,18 @@ Finding _facts_ is your job, never the user's. When a frontier question needs a 
 
 The session is done when the frontier is empty: every branch of the design tree visited, nothing left silently assumed.
 
+## One-page architecture check
+
+Run this check only for new projects, new services, or major architecture changes. Skip it for small features and bug fixes.
+
+Add a 1-page `## Architecture` section to the same Interrogator plan before approval and before `Grilling done. Moving to implementing.`. Keep each item to 2 to 4 short lines:
+
+1. **Data model and storage ownership** - main entities, owning service or store, and source of truth.
+2. **Auth, roles, and tenant boundaries** - who calls each path, how roles work, and what isolates tenant data.
+3. **API and event contracts** - key endpoints, payloads, webhooks, or events, and their compatibility rules.
+4. **Failure modes and recovery** - what breaks on bad input, timeouts, or outages, and how the system recovers.
+5. **Scale, latency, and cost limits** - expected load, latency target, rate limits, and spend caps.
+
 ## What this goal needs from outside
 
 Before the last round ends, the plan has this fixed part. Read `.factory/project.md` first: `## Access`, `## People` and `## Permissions`. Ask only for what is not there.

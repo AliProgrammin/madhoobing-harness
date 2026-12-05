@@ -24,6 +24,16 @@ const RETIRED_HOOK_NOTES = {
   ".claude/skills/grill-me": "a second name for grilling: type /grilling",
   ".claude/skills/design-mock": "replaced by vendored impeccable skill",
   ".claude/skills/plan-review": "replaced by direct ./factory review (Interrogator) and .factory/tools/architecture-diagrams",
+  ".claude/skills/create-prd": "consolidated into spec",
+  ".claude/skills/customer-journey-map": "consolidated into product-discovery",
+  ".claude/skills/identify-assumptions-existing": "consolidated into product-discovery",
+  ".claude/skills/identify-assumptions-new": "consolidated into product-discovery",
+  ".claude/skills/job-stories": "consolidated into spec",
+  ".claude/skills/opportunity-solution-tree": "consolidated into product-discovery",
+  ".claude/skills/prioritize-assumptions": "consolidated into product-discovery",
+  ".claude/skills/prioritize-features": "consolidated into spec",
+  ".claude/skills/user-stories": "consolidated into spec",
+  ".claude/skills/value-proposition": "consolidated into product-discovery",
 };
 
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
@@ -433,7 +443,7 @@ function stripHostHooks(root, rel, dry = false) {
 // command is on the PATH, or the project has files of that host that the harness did not write.
 // .factory/config records the choice, so an update on another machine does not flip it (D159).
 const HOSTS = {
-  codex: { commands: ["codex"], files: [CODEX_HOOKS, `${HOME}/hooks/codex.mjs`] },
+  codex: { commands: ["codex"], files: [CODEX_HOOKS, `${HOME}/hooks/codex.mjs`, `${HOME}/hooks/codex-guard.mjs`, `${HOME}/hooks/codex-recovery.mjs`] },
   cursor: { commands: ["cursor-agent", "cursor"], files: [CURSOR_HOOKS, `${HOME}/hooks/cursor.mjs`] },
   opencode: { commands: ["opencode"], files: [OPENCODE_CONFIG, ".opencode/plugins/keep-going.js"] },
 };

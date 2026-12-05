@@ -266,7 +266,7 @@ test("the agreement names the loop skills instead of a positional claim", () => 
   const dir = project();
   const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
   assert.doesNotMatch(agreement, /first four in order/i);
-  assert.match(agreement, /The loop runs on `grilling`, Product Design \(`pm-skills`\), `impeccable`, `\.\/factory review` \(Interrogator\), and `verify`/);
+  assert.match(agreement, /The loop runs on `grilling`, `product-discovery`, `spec`, `impeccable`, `\.\/factory review` \(Interrogator\), and `verify`/);
 });
 
 // ─────────────────────────────────────────── create reports each file once
@@ -343,7 +343,7 @@ test("update carries the durability hooks into a project that has none", () => {
 
   const after = JSON.parse(fs.readFileSync(file, "utf8"));
   const commands = [...after.hooks.Stop, ...after.hooks.SessionStart].flatMap((e) => e.hooks.map((h) => h.command));
-  assert.ok(commands.some((c) => c.includes("board-commit.mjs")), "the board hook is registered");
+  assert.ok(commands.some((c) => c.includes("stop-runner.mjs")), "the combined stop runner is registered");
   assert.ok(commands.some((c) => c.includes("context-recovery.mjs")), "so is the recovery hook");
   assert.ok(commands.includes("echo mine"), "and the project's own entry survives");
 });
@@ -477,7 +477,7 @@ test("update moves a project on the old stop hook to the engine and retires the 
 
   const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
   const stop = settings.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
-  assert.equal(stop.filter((c) => c.includes("claude.mjs")).length, 1, "one entry for the new hook");
+  assert.equal(stop.filter((c) => c.includes("stop-runner.mjs")).length, 1, "one entry for the new hook");
   assert.ok(!stop.some((c) => c.includes("keep-going")), "and none for the retired one");
   assert.equal(hook(dir), null, "an empty board: the new hook is quiet");
   json(["ticket", "new", "Open work"], { cwd: dir });
@@ -514,7 +514,7 @@ test("update merges settings additively", () => {
   assert.equal(r.data.surfaces.settings, "refreshed");
   const after = JSON.parse(fs.readFileSync(file, "utf8"));
   const commands = after.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
-  assert.ok(commands.some((c) => c.includes("hooks/claude.mjs")), "the factory entry is back");
+  assert.ok(commands.some((c) => c.includes("hooks/stop-runner.mjs")), "the factory entry is back");
   assert.ok(commands.includes("echo mine"), "and the user's entry survives");
 });
 

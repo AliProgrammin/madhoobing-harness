@@ -315,18 +315,21 @@ test("a project's own agreement is never rewritten", () => {
 // rewritten - and never silently: update names every one as kept, and the list says yours.
 test("skills with no stamp are the project's, and every command says so", () => {
   const dir = project();
-  for (const name of fs.readdirSync(path.join(dir, ".claude/skills"))) {
+  const names = fs.readdirSync(path.join(dir, ".claude/skills"));
+  let stampedCount = 0;
+  for (const name of names) {
     const file = path.join(dir, ".claude/skills", name, "SKILL.md");
     const text = fs.readFileSync(file, "utf8");
+    if (/^harness:\s*true/m.test(text)) stampedCount++;
     fs.writeFileSync(file, text.replace(/^(menu|order|harness|optional):.*\n/gm, "") + "\n# project edit\n");
   }
   const listed = json(["skills", "list", "--project", dir]).data.skills;
-  // verify, lint-practices and session-review lose their harness: true stamp -> yours; the 14 verbatim vendored
-  // skills keep their manifest ownership and become edited -> kept-yours on update.
-  assert.equal(listed.filter((s) => s.yours).length, 3);
+  // Every harness-stamped skill loses its stamp -> yours; verbatim vendored skills keep
+  // their manifest ownership and become edited -> kept-yours on update.
+  assert.equal(listed.filter((s) => s.yours).length, stampedCount);
   const r = json(["update", dir]);
   assert.deepEqual(r.data.skills, [], "nothing rewritten");
-  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, 17, "and every one named");
+  assert.equal(r.data.kept.filter((k) => k.startsWith(".claude/skills/")).length, names.length, "and every one named");
   assert.equal(json(["next"], { cwd: dir }).data.stale, undefined, "the folders are there, so nothing is missing");
 });
 

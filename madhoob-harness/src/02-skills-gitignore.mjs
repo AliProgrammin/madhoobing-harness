@@ -14,19 +14,9 @@ function skillsDir(dir) {
 // files stay untouched, so ownership and UI summaries live here instead of frontmatter.
 const VENDOR_SKILLS = {
   grilling: { order: 1, summary: "interview the user in frontier rounds, each one a plan of answer cards, until every design decision is settled (from mattpocock/skills, changed)" },
-  "create-prd": { order: 10, summary: "write a structured product requirements document (phuryn/pm-skills)" },
-  "opportunity-solution-tree": { order: 11, summary: "map outcomes, opportunities, solutions, and experiments (phuryn/pm-skills)" },
-  "identify-assumptions-new": { order: 12, summary: "surface product assumptions for a new product or feature (phuryn/pm-skills)" },
-  "identify-assumptions-existing": { order: 13, summary: "surface assumptions for an existing product change (phuryn/pm-skills)" },
-  "prioritize-assumptions": { order: 14, summary: "rank assumptions by risk and uncertainty (phuryn/pm-skills)" },
-  "prioritize-features": { order: 15, summary: "prioritize candidate features against impact and effort (phuryn/pm-skills)" },
-  "value-proposition": { order: 16, summary: "define customer jobs, pains, gains, and value proposition (phuryn/pm-skills)" },
-  "customer-journey-map": { order: 17, summary: "map end-to-end user journey, touchpoints, and friction (phuryn/pm-skills)" },
-  "user-stories": { order: 18, summary: "write clear user stories with acceptance criteria (phuryn/pm-skills)" },
-  "job-stories": { order: 19, summary: "frame requirements as situation, motivation, and outcome (phuryn/pm-skills)" },
   impeccable: { order: 20, summary: "UI design, visual direction, mocks, critique, and frontend polish (pbakaus/impeccable)" },
-  "install-anti-slop": { order: 21, summary: "install or update the anti-slop lint rules for TypeScript and JavaScript (dmmulroy/anti-slop)" },
-  "migrate-oxlint-config": { order: 22, summary: "move a project to the Cloudflare Oxlint rule set, one rule per commit (cloudflare/oxlint-config)" },
+  "install-anti-slop": { order: 21, optional: true, summary: "install or update the anti-slop lint rules for TypeScript and JavaScript (dmmulroy/anti-slop)" },
+  "migrate-oxlint-config": { order: 22, optional: true, summary: "move a project to the Cloudflare Oxlint rule set, one rule per commit (cloudflare/oxlint-config)" },
 };
 
 function readSkill(from, name) {
@@ -41,7 +31,7 @@ function readSkill(from, name) {
     menu: data.menu || "",
     summary: data.menu || vendor?.summary || data.description || "",
     order: Number(data.order || vendor?.order || 999),
-    optional: String(data.optional) === "true",
+    optional: String(data.optional) === "true" || Boolean(vendor?.optional),
     // An optional skill is off until asked for; `default: on` flips that one way - it is
     // installed at create and init, and stays a per-project switch the user can turn off.
     // Nothing the harness ships uses it today: the review gates were the last, and they
@@ -149,7 +139,7 @@ function renderRegion(dir) {
           "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
           "Use `grilling`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
         ] : [
-          "The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Interrogator), and `verify`.",
+          "The loop runs on `grilling`, `product-discovery`, `spec`, `impeccable`, `./factory review` (Interrogator), and `verify`.",
         ]),
       ].join("\n")
     : "";
@@ -682,6 +672,24 @@ const RETIRED = [
     instead:
       "A credential is placed by the user: they run the command themselves, or they put the login in `.factory/credentials.md`, which is gitignored. On the user's word an agent stores a pasted secret there, never prints it, and never commits it.",
   },
+  ...[
+    ["opportunity-solution-tree", "product-discovery"],
+    ["value-proposition", "product-discovery"],
+    ["customer-journey-map", "product-discovery"],
+    ["identify-assumptions-new", "product-discovery"],
+    ["identify-assumptions-existing", "product-discovery"],
+    ["prioritize-assumptions", "product-discovery"],
+    ["create-prd", "spec"],
+    ["prioritize-features", "spec"],
+    ["user-stories", "spec"],
+    ["job-stories", "spec"],
+  ].map(([name, replacement]) => ({
+    name,
+    since: "2026-12-05",
+    why: `The 10 upstream pm-skills were consolidated into two lean harness skills (\`product-discovery\` and \`spec\`) so default installs stay focused.`,
+    keywords: [name],
+    instead: `Use the \`${replacement}\` skill in \`.claude/skills/${replacement}/SKILL.md\`.`,
+  })),
 ];
 
 /** Everything in this project that still teaches a skill's tool after the skill is gone.

@@ -452,19 +452,9 @@ function skillsDir(dir) {
 // files stay untouched, so ownership and UI summaries live here instead of frontmatter.
 const VENDOR_SKILLS = {
   grilling: { order: 1, summary: "interview the user in frontier rounds, each one a plan of answer cards, until every design decision is settled (from mattpocock/skills, changed)" },
-  "create-prd": { order: 10, summary: "write a structured product requirements document (phuryn/pm-skills)" },
-  "opportunity-solution-tree": { order: 11, summary: "map outcomes, opportunities, solutions, and experiments (phuryn/pm-skills)" },
-  "identify-assumptions-new": { order: 12, summary: "surface product assumptions for a new product or feature (phuryn/pm-skills)" },
-  "identify-assumptions-existing": { order: 13, summary: "surface assumptions for an existing product change (phuryn/pm-skills)" },
-  "prioritize-assumptions": { order: 14, summary: "rank assumptions by risk and uncertainty (phuryn/pm-skills)" },
-  "prioritize-features": { order: 15, summary: "prioritize candidate features against impact and effort (phuryn/pm-skills)" },
-  "value-proposition": { order: 16, summary: "define customer jobs, pains, gains, and value proposition (phuryn/pm-skills)" },
-  "customer-journey-map": { order: 17, summary: "map end-to-end user journey, touchpoints, and friction (phuryn/pm-skills)" },
-  "user-stories": { order: 18, summary: "write clear user stories with acceptance criteria (phuryn/pm-skills)" },
-  "job-stories": { order: 19, summary: "frame requirements as situation, motivation, and outcome (phuryn/pm-skills)" },
   impeccable: { order: 20, summary: "UI design, visual direction, mocks, critique, and frontend polish (pbakaus/impeccable)" },
-  "install-anti-slop": { order: 21, summary: "install or update the anti-slop lint rules for TypeScript and JavaScript (dmmulroy/anti-slop)" },
-  "migrate-oxlint-config": { order: 22, summary: "move a project to the Cloudflare Oxlint rule set, one rule per commit (cloudflare/oxlint-config)" },
+  "install-anti-slop": { order: 21, optional: true, summary: "install or update the anti-slop lint rules for TypeScript and JavaScript (dmmulroy/anti-slop)" },
+  "migrate-oxlint-config": { order: 22, optional: true, summary: "move a project to the Cloudflare Oxlint rule set, one rule per commit (cloudflare/oxlint-config)" },
 };
 
 function readSkill(from, name) {
@@ -479,7 +469,7 @@ function readSkill(from, name) {
     menu: data.menu || "",
     summary: data.menu || vendor?.summary || data.description || "",
     order: Number(data.order || vendor?.order || 999),
-    optional: String(data.optional) === "true",
+    optional: String(data.optional) === "true" || Boolean(vendor?.optional),
     // An optional skill is off until asked for; `default: on` flips that one way - it is
     // installed at create and init, and stays a per-project switch the user can turn off.
     // Nothing the harness ships uses it today: the review gates were the last, and they
@@ -587,7 +577,7 @@ function renderRegion(dir) {
           "Start with `marketing-setup`. Use `marketing-work` to select the skill for each activity.",
           "Use `grilling`, `harness-cli`, and `verify` to agree the work, track it, and check the result.",
         ] : [
-          "The loop runs on `grilling`, Product Design (`pm-skills`), `impeccable`, `./factory review` (Interrogator), and `verify`.",
+          "The loop runs on `grilling`, `product-discovery`, `spec`, `impeccable`, `./factory review` (Interrogator), and `verify`.",
         ]),
       ].join("\n")
     : "";
@@ -1120,6 +1110,24 @@ const RETIRED = [
     instead:
       "A credential is placed by the user: they run the command themselves, or they put the login in `.factory/credentials.md`, which is gitignored. On the user's word an agent stores a pasted secret there, never prints it, and never commits it.",
   },
+  ...[
+    ["opportunity-solution-tree", "product-discovery"],
+    ["value-proposition", "product-discovery"],
+    ["customer-journey-map", "product-discovery"],
+    ["identify-assumptions-new", "product-discovery"],
+    ["identify-assumptions-existing", "product-discovery"],
+    ["prioritize-assumptions", "product-discovery"],
+    ["create-prd", "spec"],
+    ["prioritize-features", "spec"],
+    ["user-stories", "spec"],
+    ["job-stories", "spec"],
+  ].map(([name, replacement]) => ({
+    name,
+    since: "2026-12-05",
+    why: `The 10 upstream pm-skills were consolidated into two lean harness skills (\`product-discovery\` and \`spec\`) so default installs stay focused.`,
+    keywords: [name],
+    instead: `Use the \`${replacement}\` skill in \`.claude/skills/${replacement}/SKILL.md\`.`,
+  })),
 ];
 
 /** Everything in this project that still teaches a skill's tool after the skill is gone.
@@ -3492,8 +3500,13 @@ const HOOK_DIRS = [
  *  here too, and a test holds this list to the template folders. */
 const SHIPPED_HOOKS = [
   `${HOME}/hooks/engine.mjs`,
+  `${HOME}/hooks/guard-engine.mjs`,
+  `${HOME}/hooks/recovery-engine.mjs`,
+  `${HOME}/hooks/stop-runner.mjs`,
   `${HOME}/hooks/claude.mjs`,
   `${HOME}/hooks/codex.mjs`,
+  `${HOME}/hooks/codex-guard.mjs`,
+  `${HOME}/hooks/codex-recovery.mjs`,
   `${HOME}/hooks/cursor.mjs`,
   ".codex/hooks.json",
   ".cursor/hooks.json",
@@ -3543,6 +3556,17 @@ const RETIRED_SKILLS = {
     "caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637",
     "c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b",
   ],
+  // F147 consolidated the 10 phuryn/pm-skills into product-discovery and spec.
+  "create-prd": ["e3aa10a437ed7f748a957bd5d1eb06d8fa3f56dc728dcb93ce484387ecc3fa13"],
+  "customer-journey-map": ["656c0e16318b3b24870065a8eabb8a116b72e47c167472836ce76ea97ec5c75e"],
+  "identify-assumptions-existing": ["59d788213014552ac64f589c71ce82b135f9ef4b84fec457446ad90795fd439f"],
+  "identify-assumptions-new": ["962b1e0c01e45ceb930e4d806c0ffb05e36cf25dcfef5497e7828d89d6ae474b"],
+  "job-stories": ["69f75264b311418a1ebaf06c9872ed1271203cfc6316466fcb99cc948ade800b"],
+  "opportunity-solution-tree": ["6b23e44a5ace86aa20d64cc130322265ace6a53a29831cc403b974098a379bcc"],
+  "prioritize-assumptions": ["18160a0138c788790c9dd22995ffdcfac485c1f0599c170d8668678e59766073"],
+  "prioritize-features": ["d05c001ea9d71ccf6aca975e0530a2a85545192b1eec9e06cc6d1339156c0f87"],
+  "user-stories": ["8ce89cd81de5a3df7d504380d18c54cec6c59ccdb7fd18cbcb62b6b6183d0a55"],
+  "value-proposition": ["b07cc0399582fc178be31b513b313d2420c7941dd568b52a0bf6cfb0ab6c4ec7"],
 };
 
 function retireSkills(root) {
@@ -3570,6 +3594,16 @@ const RETIRED_HOOK_NOTES = {
   ".claude/skills/grill-me": "a second name for grilling: type /grilling",
   ".claude/skills/design-mock": "replaced by vendored impeccable skill",
   ".claude/skills/plan-review": "replaced by direct ./factory review (Interrogator) and .factory/tools/architecture-diagrams",
+  ".claude/skills/create-prd": "consolidated into spec",
+  ".claude/skills/customer-journey-map": "consolidated into product-discovery",
+  ".claude/skills/identify-assumptions-existing": "consolidated into product-discovery",
+  ".claude/skills/identify-assumptions-new": "consolidated into product-discovery",
+  ".claude/skills/job-stories": "consolidated into spec",
+  ".claude/skills/opportunity-solution-tree": "consolidated into product-discovery",
+  ".claude/skills/prioritize-assumptions": "consolidated into product-discovery",
+  ".claude/skills/prioritize-features": "consolidated into spec",
+  ".claude/skills/user-stories": "consolidated into spec",
+  ".claude/skills/value-proposition": "consolidated into product-discovery",
 };
 
 /** The shipped hook scripts a settings.json entry can name, so "ours" and "theirs" can be
@@ -3979,7 +4013,7 @@ function stripHostHooks(root, rel, dry = false) {
 // command is on the PATH, or the project has files of that host that the harness did not write.
 // .factory/config records the choice, so an update on another machine does not flip it (D159).
 const HOSTS = {
-  codex: { commands: ["codex"], files: [CODEX_HOOKS, `${HOME}/hooks/codex.mjs`] },
+  codex: { commands: ["codex"], files: [CODEX_HOOKS, `${HOME}/hooks/codex.mjs`, `${HOME}/hooks/codex-guard.mjs`, `${HOME}/hooks/codex-recovery.mjs`] },
   cursor: { commands: ["cursor-agent", "cursor"], files: [CURSOR_HOOKS, `${HOME}/hooks/cursor.mjs`] },
   opencode: { commands: ["opencode"], files: [OPENCODE_CONFIG, ".opencode/plugins/keep-going.js"] },
 };

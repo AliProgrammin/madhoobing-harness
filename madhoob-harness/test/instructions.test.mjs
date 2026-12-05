@@ -85,7 +85,7 @@ test('verification keeps independent boundaries and requires targeted defect ret
 })
 
 test('existing root skill mirrors match the basic template', () => {
-  for (const name of ['grilling', 'impeccable', 'create-prd', 'verify', 'harness-cli']) {
+  for (const name of ['grilling', 'impeccable', 'product-discovery', 'spec', 'verify', 'harness-cli']) {
     const suffix = `.claude/skills/${name}/SKILL.md`
     assert.equal(read(suffix), read(basic + suffix), fileURLToPath(new URL(suffix, root)))
   }

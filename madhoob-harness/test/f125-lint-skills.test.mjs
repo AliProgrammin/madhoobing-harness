@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { json, project } from "./_factory-helpers.mjs";
+import { json, project, tmp } from "./_factory-helpers.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BASIC = path.resolve(HERE, "../templates/basic");
@@ -26,8 +26,8 @@ function filesOf(dir, prefix = "") {
   });
 }
 
-test("F125: the list of skills from other authors has 14 entries, with the 2 lint skills fixed to a commit", () => {
-  assert.equal(Object.keys(MANIFEST.skills).length, 14);
+test("F125: the list of skills from other authors has 4 entries, with the 2 lint skills fixed to a commit", () => {
+  assert.equal(Object.keys(MANIFEST.skills).length, 4);
   assert.deepEqual(MANIFEST.skills["install-anti-slop"], {
     repository: "https://github.com/dmmulroy/anti-slop",
     commit: "63dbb09f73438e550a6991dc6d778f979ffbf183",
@@ -102,39 +102,52 @@ test("F125: lint-practices is a short harness skill with its key rules", () => {
   }
 });
 
-test("F125: a new project has the 3 skills, and the agreement lists only the harness skill", () => {
+test("F125: a new project has lint-practices by default, opts in to the 2 vendored lint skills via --with, and the agreement lists only the harness skill", () => {
   const dir = project();
-  for (const name of THREE) assert.ok(fs.existsSync(path.join(dir, ".claude/skills", name, "SKILL.md")), `${name} is installed`);
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/install-anti-slop/LICENSE")));
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/migrate-oxlint-config/LICENSE")));
-  const agreement = fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/lint-practices/SKILL.md")), "lint-practices is installed by default");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/install-anti-slop")), "install-anti-slop is optional and off by default");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/migrate-oxlint-config")), "migrate-oxlint-config is optional and off by default");
+
+  const withOpt = path.join(tmp(), "with-lint");
+  assert.equal(json(["create", withOpt, "--with", "install-anti-slop,migrate-oxlint-config"]).code, 0);
+  for (const name of THREE) assert.ok(fs.existsSync(path.join(withOpt, ".claude/skills", name, "SKILL.md")), `${name} is installed`);
+  assert.ok(fs.existsSync(path.join(withOpt, ".claude/skills/install-anti-slop/LICENSE")));
+  assert.ok(fs.existsSync(path.join(withOpt, ".claude/skills/migrate-oxlint-config/LICENSE")));
+  const agreement = fs.readFileSync(path.join(withOpt, "AGENTS.md"), "utf8");
   assert.match(agreement, /^- `lint-practices` - the lint of the project on the files that you changed, before you say done$/m);
   assert.doesNotMatch(agreement, /^- `(install-anti-slop|migrate-oxlint-config)` - /m, "a skill from another author adds no line to the agreement");
 });
 
-test("F125: update brings the 3 skills to a project that does not have them, and skills list shows them", () => {
+test("F125: update restores lint-practices, leaves optional lint skills off until enabled, and skills list shows all 3", () => {
   const dir = project();
-  for (const name of THREE) fs.rmSync(path.join(dir, ".claude/skills", name), { recursive: true });
+  fs.rmSync(path.join(dir, ".claude/skills/lint-practices"), { recursive: true });
   const before = json(["skills", "list", "--project", dir]).data.skills;
   for (const name of THREE) assert.equal(before.find((s) => s.name === name).installed, false, `${name} is off before update`);
 
   const r = json(["update", dir]);
   assert.equal(r.code, 0, r.stderr);
-  for (const name of THREE) assert.ok(r.data.skills.includes(name), `update names ${name}`);
+  assert.ok(r.data.skills.includes("lint-practices"), "update restores required lint-practices");
+  assert.ok(!r.data.skills.includes("install-anti-slop"), "update leaves optional install-anti-slop off");
+  assert.ok(!r.data.skills.includes("migrate-oxlint-config"), "update leaves optional migrate-oxlint-config off");
+  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /^- `lint-practices` - /m);
+
   for (const name of ["install-anti-slop", "migrate-oxlint-config"]) {
+    const en = json(["skills", "enable", name, "--project", dir]);
+    assert.equal(en.code, 0, en.stderr);
     for (const [rel, digest] of Object.entries(UPSTREAM[name].upstream)) {
       assert.equal(sha(path.join(dir, ".claude/skills", name, rel)), digest, `${name}/${rel} arrives with no change`);
     }
     assert.equal(sha(path.join(dir, ".claude/skills", name, "LICENSE")), UPSTREAM[name].license);
   }
-  assert.match(fs.readFileSync(path.join(dir, "AGENTS.md"), "utf8"), /^- `lint-practices` - /m);
 
   const listed = json(["skills", "list", "--project", dir]).data.skills;
-  for (const name of THREE) {
+  const lp = listed.find((s) => s.name === "lint-practices");
+  assert.ok(lp && lp.installed === true && lp.optional === false && lp.summary.length > 0);
+  for (const name of ["install-anti-slop", "migrate-oxlint-config"]) {
     const entry = listed.find((s) => s.name === name);
     assert.ok(entry, `${name} is in skills list`);
-    assert.equal(entry.installed, true, `${name} is on`);
-    assert.equal(entry.optional, false, `${name} is not optional`);
+    assert.equal(entry.installed, true, `${name} is on after enable`);
+    assert.equal(entry.optional, true, `${name} is optional`);
     assert.ok(entry.summary.length > 0, `${name} has a summary`);
   }
   assert.match(listed.find((s) => s.name === "install-anti-slop").summary, /dmmulroy\/anti-slop/);

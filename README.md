@@ -54,16 +54,17 @@ Note for Windows: the `./factory` shim is a shell script. Use WSL or Git Bash, o
 The harness runs on four hosts today. Each reads the same agreement, `AGENTS.md`. Each gets the
 same stop decision, `.factory/hooks/engine.mjs`, through an adapter for that host. `create`, `init`
 and `update` wire Claude Code always, and wire Codex, Cursor and OpenCode when their command is on
-`PATH` or requested with `--hosts`. PreToolUse command guards (`cloud-guard.mjs`, including `pkill`,
-heredocs and `checks: remote`), compaction recovery (`context-recovery.mjs`), `board-commit.mjs` and
-`verify-reminder.mjs` run on Claude Code only today; other hosts get the stop decision and the
-agreement rules.
+`PATH` or requested with `--hosts`. Shared PreToolUse command guards (`guard-engine.mjs`, including
+`pkill`, heredocs and `checks: remote`) and compaction recovery (`recovery-engine.mjs`) run on
+Claude Code, OpenCode, and Codex. Single-process Stop handling (`stop-runner.mjs`, including
+`board-commit.mjs` and `verify-reminder.mjs`) runs on Claude Code; Cursor gets the stop decision
+and the agreement rules.
 
-| Host | Reads the agreement | Stop decision | What you must do |
+| Host | Reads the agreement | Hooks and plugins | What you must do |
 |---|---|---|---|
-| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/settings.json` runs `.factory/hooks/claude.mjs` on Stop | Nothing. |
-| Codex | `AGENTS.md` | `.codex/hooks.json` runs `.factory/hooks/codex.mjs` on Stop | Trust the hook: run `/hooks` in Codex once, and again after any edit to the script. An untrusted hook does not fire and says nothing. |
-| OpenCode | `AGENTS.md` | `.opencode/plugins/keep-going.js` answers `session.idle` with a new prompt | Run the OpenCode app or `opencode serve`. A one-shot `opencode run` exits before the pushed turn starts. |
+| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/settings.json` runs `stop-runner.mjs` on Stop, `cloud-guard.mjs` on PreToolUse, `context-recovery.mjs` on SessionStart | Nothing. |
+| Codex | `AGENTS.md` | `.codex/hooks.json` runs `codex.mjs` on Stop, `codex-guard.mjs` on PreToolUse, `codex-recovery.mjs` on SessionStart | Trust the hooks: run `/hooks` in Codex once, and again after any edit to the scripts. Untrusted hooks do not fire and say nothing. |
+| OpenCode | `AGENTS.md` | `.opencode/plugins/keep-going.js` answers `session.idle`, guards tools on `tool.execute.before`, and injects board context on `experimental.session.compacting` | Run the OpenCode app or `opencode serve`. A one-shot `opencode run` exits before the pushed turn starts. |
 | Cursor | `AGENTS.md` | `.cursor/hooks.json` runs `.factory/hooks/cursor.mjs` on stop | Use `cursor-agent` in a session. A one-shot `cursor-agent -p` run fires no stop hook. |
 
 Claude Code and Codex block the stop, and the reason becomes the next turn. OpenCode starts a

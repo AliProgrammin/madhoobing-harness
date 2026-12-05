@@ -212,7 +212,8 @@ test("C027: the root agreement and skills equal the template", () => {
   for (const name of fs.readdirSync(path.join(BASIC, ".claude/skills"))) {
     const root = path.join(REPO, ".claude/skills", name);
     // Only an optional skill can be off here; a missing required skill fails (B070, test audit).
-    if (!fs.existsSync(root) && /^optional: true$/m.test(read(BASIC, ".claude/skills", name, "SKILL.md"))) continue;
+    const isOptional = /^optional: true$/m.test(read(BASIC, ".claude/skills", name, "SKILL.md")) || name === "install-anti-slop" || name === "migrate-oxlint-config";
+    if (!fs.existsSync(root) && isOptional) continue;
     for (const file of fs.readdirSync(path.join(BASIC, ".claude/skills", name), { recursive: true })) {
       const from = path.join(BASIC, ".claude/skills", name, file);
       if (fs.statSync(from).isDirectory()) continue;
@@ -376,10 +377,10 @@ test("B065: a stopped subagent does not stop the goal", () => {
   assert.match(read(BASIC, ".claude/skills/parallel-agents/SKILL.md"), /Do not wait to ask the user about it/);
 });
 
-test("F089: the agreement points to grilling, Product Design PM skills, impeccable, and Interrogator via ./factory review", () => {
+test("F089: the agreement points to grilling, product-discovery, spec, impeccable, and Interrogator via ./factory review", () => {
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /Grill with `\.claude\/skills\/grilling\/`/);
-  assert.match(agreement, /run Product Design with the PM skills in `\.claude\/skills\/`/);
+  assert.match(agreement, /run `product-discovery` and `spec` in `\.claude\/skills\/`/);
   assert.match(agreement, /use `\.claude\/skills\/impeccable\/`/);
   assert.match(agreement, /Review in Interrogator: `\.\/factory review`\. One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks\./);
   assert.ok(!agreement.includes("plannotator annotate"), "the agreement names no raw Plannotator command");

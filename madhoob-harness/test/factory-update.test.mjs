@@ -276,7 +276,7 @@ test("update from a project's own copy names every hook it could not put back", 
   const dir = gitRepo(project());
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"], { cwd: dir });
   const hooks = templateHooks();
-  assert.equal(hooks.length, 15, "the template ships fifteen hook files");
+  assert.equal(hooks.length, 20, "the template ships twenty hook files");
   for (const rel of hooks) fs.rmSync(path.join(dir, rel));
   fs.rmSync(path.join(dir, ".githooks"), { recursive: true });
   execFileSync("git", ["config", "--local", "--unset", "core.hooksPath"], { cwd: dir });
@@ -364,8 +364,8 @@ test("a fresh project has the durability hooks and their wiring", () => {
 
   const cfg = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
   const stop = cfg.hooks.Stop.flatMap((e) => e.hooks.map((h) => h.command));
-  assert.ok(stop.some((c) => c.includes("board-commit.mjs")), "the board commits itself on Stop");
-  assert.ok(stop.some((c) => c.includes("claude.mjs")), "and the stop hook is still there");
+  assert.equal(stop.length, 1, "one combined Stop hook entry");
+  assert.ok(stop.some((c) => c.includes("stop-runner.mjs")), "stop-runner runs board commit, stop decision, and verify reminder on Stop");
 
   const recovery = cfg.hooks.SessionStart.filter((e) => e.matcher === "compact");
   assert.equal(recovery.length, 1, "recovery runs on a compaction and nothing else");
@@ -854,7 +854,8 @@ test("init installs the skills even when the project already has a .claude", () 
 
   assert.ok(fs.existsSync(path.join(dir, ".claude/skills/grilling/SKILL.md")));
   assert.ok(fs.existsSync(path.join(dir, ".claude/skills/impeccable/SKILL.md")));
-  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/create-prd/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/product-discovery/SKILL.md")));
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/spec/SKILL.md")));
   assert.ok(fs.existsSync(path.join(dir, ".claude/skills/theirs/SKILL.md")), "and theirs stays");
   assert.deepEqual(json(["next"], { cwd: dir }).data.stale, undefined, "so nothing is stale");
 

@@ -1243,8 +1243,13 @@ const HOOK_DIRS = [
  *  here too, and a test holds this list to the template folders. */
 const SHIPPED_HOOKS = [
   `${HOME}/hooks/engine.mjs`,
+  `${HOME}/hooks/guard-engine.mjs`,
+  `${HOME}/hooks/recovery-engine.mjs`,
+  `${HOME}/hooks/stop-runner.mjs`,
   `${HOME}/hooks/claude.mjs`,
   `${HOME}/hooks/codex.mjs`,
+  `${HOME}/hooks/codex-guard.mjs`,
+  `${HOME}/hooks/codex-recovery.mjs`,
   `${HOME}/hooks/cursor.mjs`,
   ".codex/hooks.json",
   ".cursor/hooks.json",
@@ -1294,4 +1299,15 @@ const RETIRED_SKILLS = {
     "caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637",
     "c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b",
   ],
+  // F147 consolidated the 10 phuryn/pm-skills into product-discovery and spec.
+  "create-prd": ["e3aa10a437ed7f748a957bd5d1eb06d8fa3f56dc728dcb93ce484387ecc3fa13"],
+  "customer-journey-map": ["656c0e16318b3b24870065a8eabb8a116b72e47c167472836ce76ea97ec5c75e"],
+  "identify-assumptions-existing": ["59d788213014552ac64f589c71ce82b135f9ef4b84fec457446ad90795fd439f"],
+  "identify-assumptions-new": ["962b1e0c01e45ceb930e4d806c0ffb05e36cf25dcfef5497e7828d89d6ae474b"],
+  "job-stories": ["69f75264b311418a1ebaf06c9872ed1271203cfc6316466fcb99cc948ade800b"],
+  "opportunity-solution-tree": ["6b23e44a5ace86aa20d64cc130322265ace6a53a29831cc403b974098a379bcc"],
+  "prioritize-assumptions": ["18160a0138c788790c9dd22995ffdcfac485c1f0599c170d8668678e59766073"],
+  "prioritize-features": ["d05c001ea9d71ccf6aca975e0530a2a85545192b1eec9e06cc6d1339156c0f87"],
+  "user-stories": ["8ce89cd81de5a3df7d504380d18c54cec6c59ccdb7fd18cbcb62b6b6183d0a55"],
+  "value-proposition": ["b07cc0399582fc178be31b513b313d2420c7941dd568b52a0bf6cfb0ab6c4ec7"],
 };

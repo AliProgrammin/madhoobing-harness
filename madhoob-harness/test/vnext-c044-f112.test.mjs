@@ -2,7 +2,7 @@
 // built-in Harness Plannotator (`./factory review`), native `.review.json` sync, and `./factory diagram`.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -98,26 +98,17 @@ test("C044: template AGENTS.md is <= 8,000 bytes and passes simple-english/lint.
   assert.equal(parsed.total, 0, `expected 0 lint issues, got ${JSON.stringify(parsed.counts)}`);
 });
 
-test("C044: default create installs verify, lint-practices, session-review + 14 verbatim vendored skills, keeps output-styles/simple-english.md, and folds parallel rules into slot/next", (t) => {
+test("C044/F147/F148: default create installs the lean 8-skill core pack, keeps output-styles/simple-english.md, and folds parallel rules into slot/next", (t) => {
   const { dir } = project(t);
   const installed = fs.readdirSync(path.join(dir, ".claude/skills")).sort();
   assert.deepEqual(installed, [
-    "create-prd",
-    "customer-journey-map",
     "grilling",
-    "identify-assumptions-existing",
-    "identify-assumptions-new",
     "impeccable",
-    "install-anti-slop",
-    "job-stories",
     "lint-practices",
-    "migrate-oxlint-config",
-    "opportunity-solution-tree",
-    "prioritize-assumptions",
-    "prioritize-features",
+    "product-discovery",
+    "release-readiness",
     "session-review",
-    "user-stories",
-    "value-proposition",
+    "spec",
     "verify",
   ]);
 
@@ -126,15 +117,26 @@ test("C044: default create installs verify, lint-practices, session-review + 14 
   const settings = JSON.parse(fs.readFileSync(path.join(dir, ".claude/settings.json"), "utf8"));
   assert.equal(settings.outputStyle, "simple-english");
 
-  // Optional skills can still be listed and enabled
+  // Optional skills (including opt-in vendored lint skills and database-migrations) can still be listed and enabled
   const listed = json(["skills", "list"], { cwd: dir }).data.skills;
-  for (const name of ["harness-cli", "browser-qa", "parallel-agents", "security-check", "red-team-review", "simple-english"]) {
+  for (const name of [
+    "harness-cli",
+    "browser-qa",
+    "parallel-agents",
+    "security-check",
+    "red-team-review",
+    "simple-english",
+    "database-migrations",
+    "install-anti-slop",
+    "migrate-oxlint-config",
+  ]) {
     const entry = listed.find((s) => s.name === name);
     assert.ok(entry, `${name} appears in skills list`);
     assert.equal(entry.optional, true, `${name} is optional`);
     assert.equal(entry.installed, false, `${name} is off by default`);
   }
   assert.equal(listed.find((s) => s.name === "frontend-design"), undefined, "frontend-design removed from template");
+  assert.equal(listed.find((s) => s.name === "create-prd"), undefined, "retired pm-skills removed from template");
 
   // verify/SKILL.md carries the 6-item security checklist and is concise
   const verify = fs.readFileSync(path.join(dir, ".claude/skills/verify/SKILL.md"), "utf8");
@@ -155,6 +157,69 @@ test("C044: default create installs verify, lint-practices, session-review + 14 
   const nxt = json(["next"], { cwd: dir, env });
   assert.equal(nxt.data.alsoReady.length, 1);
   assert.match(nxt.data.parallel, /slot ports.*own files only.*worktree base.*kill by PID only.*memory\.md/);
+});
+
+test("F147: update retires unmodified old pm-skills, keeps user edits, installs product-discovery + spec, and drift reports retired names", (t) => {
+  const { dir } = project(t);
+  const RETIRED_PM = [
+    "create-prd",
+    "customer-journey-map",
+    "identify-assumptions-existing",
+    "identify-assumptions-new",
+    "job-stories",
+    "opportunity-solution-tree",
+    "prioritize-assumptions",
+    "prioritize-features",
+    "user-stories",
+    "value-proposition",
+  ];
+  const PM_COMMIT = "04ef7b630f3f46dac1a4b2bbfc040e9c5aebf2ba";
+  // Simulate an older project before F147: has the 10 old PM skills, lacks product-discovery & spec.
+  fs.rmSync(path.join(dir, ".claude/skills/product-discovery"), { recursive: true, force: true });
+  fs.rmSync(path.join(dir, ".claude/skills/spec"), { recursive: true, force: true });
+  for (const name of RETIRED_PM) {
+    const dest = path.join(dir, ".claude/skills", name);
+    fs.mkdirSync(dest, { recursive: true });
+    const content = execFileSync("git", ["show", `${PM_COMMIT}:madhoob-harness/templates/basic/.claude/skills/${name}/SKILL.md`], {
+      cwd: HERE,
+      encoding: "utf8",
+    });
+    fs.writeFileSync(path.join(dest, "SKILL.md"), name === "user-stories" ? content + "\n<!-- custom project edit -->\n" : content);
+  }
+
+  // Dry run reports retirement and new installs without mutating disk
+  const dry = json(["update", dir, "--dry-run"]);
+  assert.equal(dry.code, 0, dry.stderr);
+  for (const name of RETIRED_PM.filter((n) => n !== "user-stories")) {
+    assert.ok(dry.data.retired.includes(`.claude/skills/${name}`), `dry-run plans to retire ${name}`);
+    assert.ok(fs.existsSync(path.join(dir, ".claude/skills", name)), `dry-run leaves ${name} on disk`);
+  }
+  assert.ok(dry.data.kept.includes(".claude/skills/user-stories"), "dry-run keeps edited user-stories");
+  assert.ok(dry.data.skills.includes("product-discovery"));
+  assert.ok(dry.data.skills.includes("spec"));
+
+  // Real update retires the 9 unmodified skills, preserves the 1 edited skill, and installs product-discovery + spec
+  const real = json(["update", dir]);
+  assert.equal(real.code, 0, real.stderr);
+  assert.equal(real.data.updated, true);
+  for (const name of RETIRED_PM.filter((n) => n !== "user-stories")) {
+    assert.ok(!fs.existsSync(path.join(dir, ".claude/skills", name)), `${name} removed`);
+  }
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/user-stories/SKILL.md")), "edited user-stories preserved");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/product-discovery/SKILL.md")), "product-discovery installed");
+  assert.ok(fs.existsSync(path.join(dir, ".claude/skills/spec/SKILL.md")), "spec installed");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/install-anti-slop")), "optional install-anti-slop stays off");
+  assert.ok(!fs.existsSync(path.join(dir, ".claude/skills/migrate-oxlint-config")), "optional migrate-oxlint-config stays off");
+
+  // Drift catches lingering pointers to retired PM skills and points to spec / product-discovery
+  fs.appendFileSync(path.join(dir, ".factory/memory.md"), "\n- Use `create-prd` and `opportunity-solution-tree` before building.\n");
+  const drift = json(["skills", "drift", "--project", dir]).data.drift;
+  const prdDrift = drift.find((d) => d.skill === "create-prd");
+  const ostDrift = drift.find((d) => d.skill === "opportunity-solution-tree");
+  assert.ok(prdDrift && prdDrift.lingering.includes(".factory/memory.md"), "drift catches create-prd");
+  assert.match(prdDrift.reconcile, /`spec`/);
+  assert.ok(ostDrift && ostDrift.lingering.includes(".factory/memory.md"), "drift catches opportunity-solution-tree");
+  assert.match(ostDrift.reconcile, /`product-discovery`/);
 });
 
 // ─────────────────────────────────────────── F112: Built-in ./factory review

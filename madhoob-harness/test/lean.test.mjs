@@ -350,5 +350,5 @@ test("F103 C044: verify carries the 6-item security checklist cleanly, harness-c
   const names = factory(["help"]).commands.map((c) => c.name);
   assert.ok(!names.some((n) => /grade|session-grade/.test(n)), "no grade command");
   assert.deepEqual(fs.readdirSync(path.join(BASIC, ".factory/hooks")).sort(),
-    ["board-commit.mjs", "claude.mjs", "cloud-guard.mjs", "cloud-question.mjs", "codex.mjs", "context-recovery.mjs", "cursor.mjs", "engine.mjs", "verify-reminder.mjs"], "no new hook");
+    ["board-commit.mjs", "claude.mjs", "cloud-guard.mjs", "cloud-question.mjs", "codex-guard.mjs", "codex-recovery.mjs", "codex.mjs", "context-recovery.mjs", "cursor.mjs", "engine.mjs", "guard-engine.mjs", "recovery-engine.mjs", "stop-runner.mjs", "verify-reminder.mjs"], "shipped hook files match the expected set");
 });
