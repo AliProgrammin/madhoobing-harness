@@ -232,6 +232,11 @@ function parseArgs(argv) {
       continue;
     }
     const name = a.slice(2);
+    // F144: memory archive <id> --force "<why>" takes a reason. Everywhere else --force is a switch.
+    if (name === "force" && positional[0] === "memory" && argv[i + 1] !== undefined && !argv[i + 1].startsWith("--")) {
+      flags.force = argv[++i];
+      continue;
+    }
     if (["json", "help", "force", "peek", "clear", "all", "dry-run", "heavy", "remote", "list", "blocks-goal", "decided", "shared", "take", "number", "waste", "clean", "line", "mark-reported", "metrics", "no-open", "builtin", "write", "no-write", "ack", "quarantine", "untrusted", "open", "apply", "mark-ready", "short", "breaks-live", "archive", "auto"].includes(name)) {
       flags[name] = true;
     } else if (name === "yes") {
@@ -250,7 +255,7 @@ function parseArgs(argv) {
       }
       if (!Array.isArray(flags.evidence)) flags.evidence = [];
       flags.evidence.push({ file, note });
-    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests", "reviewed", "login", "cannot", "waits"].includes(name)) {
+    } else if (["project", "milestone", "blocked-by", "type", "status", "with", "on", "ticket", "brief", "kind", "name", "owner", "as", "requires", "to", "session", "template", "receipt", "label", "scope", "limit", "until", "note", "tried", "context", "default", "undo", "seen", "reversed", "answer", "serves", "file", "touches", "hosts", "behavior", "where", "check", "free-slot", "slot", "title", "port", "out", "format", "check-on", "transcript", "host", "since", "needs", "option", "told", "why", "recommend", "blocker", "state", "unpark", "recheck", "no-tests", "reviewed", "login", "waits"].includes(name)) {
       const value = argv[++i];
       if (value === undefined || value.startsWith("--")) {
         fail("bad-flag", `--${name} needs a value`);
@@ -1570,14 +1575,13 @@ function readTickets(root) {
         proof: PROOF_KINDS.includes(String(data.proof || "").trim().toLowerCase()) ? String(data.proof).trim().toLowerCase() : "",
         later: String(data.later || "").trim(),
         laterWhy: String(data["later-why"] || "").trim(),
-        // M28: what a ticket in review waits for (proof, user or ticket), why, since when, and a
-        // recorded reason why an agent cannot prove it now. A ticket that waits on a login of the
-        // access list. A bug that breaks live use, free of the limit of milestones in work.
-        reviewWaits: REVIEW_KINDS.includes(String(data["review-waits"] || "").trim().toLowerCase()) ? String(data["review-waits"]).trim().toLowerCase() : "",
+        // M28: a ticket in review waits for a live proof by an agent (proof) or for the owner's try
+        // (user). Any other value, and no value on a ticket made from version 90 on, is proof. A ticket
+        // from before with no value is "" (one push of next asks for it). A ticket that waits on a
+        // login of the access list. A bug that breaks live use, free of the limit of milestones in work.
+        reviewWaits: reviewKind(data),
         reviewWhy: String(data["review-why"] || "").trim(),
         reviewSince: String(data["review-since"] || "").trim(),
-        reviewCannot: String(data["review-cannot"] || "").trim(),
-        reviewCannots: Number(data["review-cannots"]) || 0,
         login: String(data.login || "").trim(),
         loginSince: String(data["login-since"] || "").trim(),
         breaksLive: /^(yes|true)$/i.test(String(data["breaks-live"] || "").trim()),
@@ -2234,13 +2238,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "93";
+const VERSION = "94";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  94: "a ticket in review has 2 states only: work for an agent, or handed to the owner; the memory sort moves exact copies only; login checks run at the same time",
   93: "a login check that hangs cannot open a stop, the limit of milestones never hides free work, the automatic memory sort moves only run results and marked records, and a ticket in review cannot be left with a weak reason",
   92: "a ticket in review that an agent can prove is work, one card for a login that expired, at most 3 milestones in work, a memory with an archive, and a plan is shown only on the review page",
   91: "a proof file is found in each working copy and must be a real image or video, a milestone check goes stale after new work, a removed line cannot skip the ticket rules, and Later respects a session that holds a ticket",
@@ -2889,6 +2894,7 @@ const SHIPPED_HOOK_HASHES = [
   "b6936ddcfbd4c291f775d19682817f3412c1fe5df85228650b4a8ce154cd2d6b", // .factory/hooks/engine.mjs
   "bb1a3966c766518afcc4c918a72f625e958b5eecac6989616849924cf1cb6d41", // .factory/hooks/engine.mjs
   "bd770acae4b9b644c2fd251e06b0684b8135b4d57627bb5e5d3cfa1186cdb562", // .factory/hooks/engine.mjs
+  "c4b1605c8c574fe9ee36110c0d9197345ebce536194c455cee99edb26ab84ad8", // .factory/hooks/engine.mjs
   "cdddae08aded3c71010368b13879bbe40b2c120109e3488b47511fc9ccd5895d", // .factory/hooks/engine.mjs
   "d32395c657e8730f5ff60bad12d3550dce42dfccfc23a334f112d37a2bf5ad48", // .factory/hooks/engine.mjs
   "d48130c094e9849acaa5876fde667a85c57fbb6c9fabcbe2cbbcb3d796fb59a0", // .factory/hooks/engine.mjs
@@ -3260,84 +3266,84 @@ const SHIPPED_SKILL_FILES = new Set([
   "397b81639710", "3a78f13dd4ad", "3b5c586c356d", "3c3cd7ce5e31", "3c4e1b15717a", "3d2a723589f9",
   "3d7eb6f9c1f2", "3db1f710b0d6", "3dc1d38a2d1f", "3dcde0d10ba7", "3e571688efa2", "3edbdf9889c9",
   "3f26a342c4de", "3f3e54cae72b", "401f65d709ce", "40c87038b5f7", "41434abb14bd", "428f7e481788",
-  "43780abcf10a", "460429f1d0cf", "4610ff358be2", "4753dc17755c", "47e6b148b606", "47edbdfaf270",
-  "48b1b024c2c2", "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49a0f9d70480", "49c727db10a8",
-  "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188", "4b379aff87ce",
-  "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1", "4db83fa39ae6", "4e5d410349eb", "4e5edcb5ed08",
-  "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88", "4eb05b2c8948", "4ff23f8943af", "50010db9e446",
-  "501691487b4a", "505616ebf73d", "51319196939e", "51592b206ae9", "5213f799fe30", "52707e218c63",
-  "528bba857b84", "52be6f5d9d6c", "530e0dec4408", "54a74498cf5f", "5520e97b177f", "55e690ab981e",
-  "56283668947a", "56285b28b0ff", "5636d8347312", "56500b1f9d2f", "56682ea98d78", "567efd379af6",
-  "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "58052394dde0", "581571c0e4ad",
-  "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd", "59d788213014",
-  "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135", "5a35f7d8a2dd", "5a5760e23c48", "5ad8d9a00529",
-  "5bc4c4181f16", "5c13360ee8fc", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4", "5dcdf4e6693e",
-  "607561090d61", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "63f2c07cc42b", "644457c4c4f7",
-  "64802d14087f", "649456714a15", "64b40d73626b", "64cbea818db2", "656c0e16318b", "65e5d753ceb4",
-  "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5", "67a39557950a",
-  "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "6926fa9a882e", "695fde57b9b0", "6996198844d6",
-  "69f75264b311", "6a729b362d2a", "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375", "6d5feb22da4d",
-  "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190", "71a592003a99",
-  "71be31e1c44c", "7293a994851b", "729b2d477965", "72c1fc7b14ac", "72dfec68faf7", "72e73c57d79e",
-  "72f8e981520f", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9", "761a40b9de8d",
-  "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c", "7a52dd7a94ee",
-  "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bc2f90135c7", "7bdf487f45a0",
-  "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9", "803be126a508", "80ac9cbcef10",
-  "81b541672293", "81df45f83b1b", "83371582d4b5", "833f8ba49193", "835f19a0a381", "843db9b10fea",
-  "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85aebe12fcb6", "85e8d154751d", "85e947d8461e",
-  "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef", "86a826dcbc9f", "872abbfd1450",
-  "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802", "89f39a50d0b2",
-  "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255", "8bb429d14c0e",
-  "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977", "8ce89cd81de5", "8ce8be46653f",
-  "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe", "8f367433afe7",
-  "8f9425969670", "9057c207550f", "905e318d3664", "91e65bc7ebba", "9205e222bc65", "9216714f5560",
-  "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51", "9360752370da",
-  "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "94309ecd136d", "945d8d523ee7", "95afe21035cb",
-  "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46", "96bea201747c", "98244db22d90", "98b556120a80",
-  "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d", "9ad0a871f866",
-  "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7", "9c757a09bc03",
-  "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e", "9deed4cb455b",
-  "9e980862b513", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163", "a0be737841d8",
-  "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c", "a276d8709676",
-  "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d", "a5702d46b5a1",
-  "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3", "a7b7730ed04d",
-  "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45", "aa1a42ab6dde",
-  "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860", "abb7e697bc35",
-  "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60", "ad80a650ea14",
-  "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582", "b090ad1be7ad",
-  "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6", "b2f9d3efc041",
-  "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45", "b6aab09860db",
-  "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6", "b7c8b7371f42",
-  "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb", "b9969c011688",
-  "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f", "bac1f91cee19",
-  "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37", "bce84c2c3c31",
-  "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17", "bf10c6d4d531",
-  "bf4606970333", "bf8a03ee1541", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f", "c0a7b87f47c8",
-  "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436", "c2c4c8d559af",
-  "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1", "c5b4bbe5f58e",
-  "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b", "c68bc6f57b0a",
-  "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6", "c95da2868f39",
-  "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810", "cc66ed229d89",
-  "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797", "ceddbcf4515c",
-  "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14", "d0a744c71dd5",
-  "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9", "d26a8241f999",
-  "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5", "d5723941f34e",
-  "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1", "d9bbd42c311e",
-  "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c", "dce4b08ee7ac",
-  "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4", "e0cdfeffc41a",
-  "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3", "e34000ccdd5c",
-  "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f", "e3aa10a437ed",
-  "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81", "e514889a77d2",
-  "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e76ee604d86a", "e7d56048a38d",
-  "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3", "ea0bb0d50cbc",
-  "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf", "ef36efee235e",
-  "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f", "f227c1dad78d",
-  "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4", "f67c8827c460",
-  "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd", "f96bf8981c3c",
-  "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b", "fbb775e4044e",
-  "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59", "fcda1b7963ce",
-  "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a", "ff3d52f2b1c1",
-  "ff4e1134091a",
+  "43780abcf10a", "460429f1d0cf", "4610ff358be2", "4626652d47fc", "4753dc17755c", "47e6b148b606",
+  "47edbdfaf270", "48b1b024c2c2", "48e0d02a8a01", "494426367a30", "498e24fd2c27", "49a0f9d70480",
+  "49c727db10a8", "49f073653ac3", "4a16fff7c261", "4a8678058c17", "4abcab5b8ee9", "4abe51a54188",
+  "4b379aff87ce", "4b82bd146e1d", "4d16bbf46b97", "4d405a06b9f1", "4db83fa39ae6", "4e5d410349eb",
+  "4e5edcb5ed08", "4e780c380249", "4e8bc700acb2", "4ea8e05d0f88", "4eb05b2c8948", "4ff23f8943af",
+  "50010db9e446", "501691487b4a", "505616ebf73d", "51319196939e", "51592b206ae9", "5213f799fe30",
+  "52707e218c63", "528bba857b84", "52be6f5d9d6c", "530e0dec4408", "54a74498cf5f", "5520e97b177f",
+  "55e690ab981e", "56283668947a", "56285b28b0ff", "5636d8347312", "56500b1f9d2f", "56682ea98d78",
+  "567efd379af6", "56adecdc40af", "56eeabaa3f6d", "57b92682554b", "57da67f12c93", "58052394dde0",
+  "581571c0e4ad", "58220fe7abc8", "587609a76b46", "5878eb11019b", "58f73473ab3a", "592277edb7fd",
+  "59d788213014", "59fd621b7fb6", "5a0cf93f13f1", "5a175082e135", "5a35f7d8a2dd", "5a5760e23c48",
+  "5ad8d9a00529", "5bc4c4181f16", "5c13360ee8fc", "5c7bf583c2aa", "5d55c96ae985", "5dac6a99cbc4",
+  "5dcdf4e6693e", "607561090d61", "60790fbfe2fd", "60ee849849a7", "63c002257ee1", "63f2c07cc42b",
+  "644457c4c4f7", "64802d14087f", "649456714a15", "64b40d73626b", "64cbea818db2", "656c0e16318b",
+  "65e5d753ceb4", "6664fe3422ff", "667d87198dcd", "668cb10d0d75", "66b426f8b45f", "6736c4cf60a5",
+  "67a39557950a", "67bf16323a5b", "67f3ac72d9f9", "68658cb949db", "6926fa9a882e", "695fde57b9b0",
+  "6996198844d6", "69f75264b311", "6a729b362d2a", "6ae23a82f8d3", "6b23e44a5ace", "6c382f828375",
+  "6d5feb22da4d", "6dbd73c12d61", "6ecc6b40ff82", "6ff0b3aafe00", "710c72eab7a1", "710d78cb5190",
+  "71a592003a99", "71be31e1c44c", "7293a994851b", "729b2d477965", "72c1fc7b14ac", "72dfec68faf7",
+  "72e73c57d79e", "72f8e981520f", "7322cf8dda42", "73d3d76667f7", "7539325c705c", "75a9acc8a6b9",
+  "761a40b9de8d", "7759deb0302d", "77be96ba858b", "781677a0319a", "78288242aae2", "78710487fa9c",
+  "7a52dd7a94ee", "7a8ea193e6c5", "7abc28f3d304", "7b04f16b6e4c", "7b55cdd6eda6", "7bc2f90135c7",
+  "7bdf487f45a0", "7d6a76274607", "7e6327a75ce8", "7e7469ca1b7e", "7ecc07226fa9", "803be126a508",
+  "80ac9cbcef10", "81b541672293", "81df45f83b1b", "83371582d4b5", "833f8ba49193", "835f19a0a381",
+  "843db9b10fea", "843e8ce38ae8", "850b018a6b22", "853ab37e23b7", "85aebe12fcb6", "85e8d154751d",
+  "85e947d8461e", "861709bcc4e7", "8638974ced71", "8671a9627eb2", "868d96f850ef", "86a826dcbc9f",
+  "872abbfd1450", "87e14749104b", "88016418b43b", "88b3308be536", "88cfa5d4d962", "89ed0d9a8802",
+  "89f39a50d0b2", "8a3a2d301bb2", "8ab1d4a4d16e", "8adcfcc020a3", "8b22f719f28b", "8b6aa55b3255",
+  "8bb429d14c0e", "8bbf4bb01717", "8be7197e4b7c", "8c438acaf113", "8ccbf9209977", "8ce89cd81de5",
+  "8ce8be46653f", "8daab3852907", "8db4a13a428c", "8dd024f6a380", "8f2a8870df26", "8f2c1eee6abe",
+  "8f367433afe7", "8f9425969670", "9057c207550f", "905e318d3664", "91e65bc7ebba", "9205e222bc65",
+  "9216714f5560", "923062ddfd0e", "927c5bb0ba9c", "9288b1ff7258", "93167cd0e38a", "93366c6d6b51",
+  "9360752370da", "937756b4bab7", "93d9bf9d9e62", "93f54f13767b", "94309ecd136d", "945d8d523ee7",
+  "95afe21035cb", "95c5aa0f8e23", "962b1e0c01e4", "96aef9d20c46", "96bea201747c", "98244db22d90",
+  "98b556120a80", "98de7e524fa6", "9a3854be402a", "9a506816d87e", "9a5e6d6e6d5a", "9abcc58e651d",
+  "9ad0a871f866", "9b09e6c8ed7d", "9b1795fb8bd2", "9b25db8150a8", "9ba4d6f4722b", "9c403c75eef7",
+  "9c757a09bc03", "9cb80c3c3068", "9cfaa988c957", "9d4c5c53d8f1", "9d5049c7a7ce", "9daafe59171e",
+  "9deed4cb455b", "9e980862b513", "9ed569418edc", "9fa9e5cd55b0", "9fbc1793b63f", "a028c1d36163",
+  "a0be737841d8", "a0c4f4739e1a", "a1049663d7ed", "a129c60e4874", "a13e82d8e3eb", "a146842ed93c",
+  "a276d8709676", "a3b871663906", "a400b0385c11", "a429d52d537b", "a55f016c046c", "a569989e6a3d",
+  "a5702d46b5a1", "a5703f1a6ed0", "a5dd4f0555a7", "a6282b247486", "a6abb64251f7", "a74a2a6146c3",
+  "a7b7730ed04d", "a836d0768014", "a93cdb67d287", "a96830620f51", "a9a9f6455d97", "a9d2203acd45",
+  "aa1a42ab6dde", "aa1e6dfab074", "aa45ef69db47", "aa4defe80e6d", "aa975f5c9710", "ab42e1073860",
+  "abb7e697bc35", "ac9621c65f00", "acbbc222a4f1", "acbeecbcbf65", "accd7fc589ad", "ad0470a25f60",
+  "ad80a650ea14", "ae0cb018f48a", "ae3624502620", "ae80df8da7e0", "af8ca9fd3796", "b07cc0399582",
+  "b090ad1be7ad", "b0ad24ef9ee2", "b101e851252a", "b1a14945fd70", "b29fb89922f9", "b2b3fd7c58c6",
+  "b2f9d3efc041", "b3142cf1b0aa", "b4caad0b50ca", "b52b518968e6", "b59910d37cce", "b61ef403cc45",
+  "b6aab09860db", "b6f62a929dbd", "b70d71e24e40", "b74ffc15b537", "b7790538c333", "b7c552a884f6",
+  "b7c8b7371f42", "b86e206f8c72", "b86f6d98fc99", "b8a615c3ec53", "b946fa87e143", "b96a97c869cb",
+  "b9969c011688", "b9f359aa2ba9", "ba070404e3f6", "ba0b853771cb", "ba6dae79b058", "ba8905ab865f",
+  "bac1f91cee19", "baead405a85b", "bb3666588912", "bbcc356c0af3", "bbfb8f7c359c", "bc67b2ddba37",
+  "bce84c2c3c31", "bcfc7105f40d", "bcfeac70dae3", "bd217b7bc011", "bd5f232b5485", "becdf4bcde17",
+  "bf10c6d4d531", "bf4606970333", "bf8a03ee1541", "bffa706b760c", "c05f1e85b890", "c061e39c3e0f",
+  "c0a7b87f47c8", "c0eb0f55399b", "c1868455fab3", "c261c03a7ae1", "c27bef59d463", "c2b7c71b8436",
+  "c2c4c8d559af", "c397d1132329", "c3b3e7d3e1b3", "c3ff29662f9f", "c4f31e68acdb", "c5b04daf23d1",
+  "c5b4bbe5f58e", "c61e72b00bfb", "c6498edd9d34", "c64e83199f03", "c655977dc2ec", "c65c367c776b",
+  "c68bc6f57b0a", "c6dcbeed7f13", "c7507868bf47", "c868d9f84181", "c8a60eeaf521", "c8ed9f50f1c6",
+  "c95da2868f39", "c99d940b0ccd", "ca3fb8c09fec", "caaf8b8de168", "cc3cd9700d63", "cc5c48888810",
+  "cc66ed229d89", "ccd0c3c3a932", "cd6dba9a9961", "cde5678572f2", "ce15fee18ae5", "ce987f6cf797",
+  "ceddbcf4515c", "cf32c660c336", "cf3636761d8a", "cfc7749b96f6", "d05c001ea9d7", "d08a2652ac14",
+  "d0a744c71dd5", "d1172df11f68", "d122a064465c", "d1b7bd13ca71", "d1fbd55074ab", "d2595ceeb3b9",
+  "d26a8241f999", "d2fc76f40ecc", "d3197faf96bc", "d47b12e263ad", "d47edf03d1a5", "d56f58f7aad5",
+  "d5723941f34e", "d5bfbd2ef51f", "d64b9282b956", "d69febc4ff02", "d85a316324bc", "d93db82165a1",
+  "d9bbd42c311e", "da7851d2c89a", "daa421558b66", "dac5d53f88f2", "db143b969b45", "dbf69e95e79c",
+  "dce4b08ee7ac", "de4ee1bf5152", "de6975316107", "df4f820d4c63", "df90dba20b66", "e042339a54d4",
+  "e0cdfeffc41a", "e18522629c6a", "e29ba7d9ba4a", "e300129cd44b", "e302d40542bc", "e3115b0fdfb3",
+  "e34000ccdd5c", "e352480236d7", "e360557253c5", "e38d41eeada8", "e38f10edfaa6", "e39f980e026f",
+  "e3aa10a437ed", "e3cc50387e95", "e426647b7b4c", "e433a8cb6dc5", "e488a113ac28", "e4e3356d4c81",
+  "e514889a77d2", "e581c8501176", "e66ff635a488", "e6e6587b03fe", "e748d9f91d5b", "e76ee604d86a",
+  "e7d56048a38d", "e7dda932da4b", "e80334592d38", "e821093e54db", "e91bece099b6", "e999335222a3",
+  "ea0bb0d50cbc", "ea9dfb9576f5", "eacec7255276", "ecb863ecc449", "ede89555d9b0", "ee5060116dbf",
+  "ef36efee235e", "efc7bdb0a7b3", "f028c53b6b31", "f1033e181845", "f1e273f56ce7", "f1e7c36b878f",
+  "f227c1dad78d", "f33fd6db0cbd", "f38d676340dc", "f4869ebd81e1", "f59abb54e1cf", "f5a619b368f4",
+  "f67c8827c460", "f71f31b1151d", "f7920a332106", "f80245be8e17", "f851af7a5d62", "f8fdd30f09fd",
+  "f96bf8981c3c", "f98541b9fe5f", "faac631f5459", "fab12236ec60", "fafa84b8c3a6", "fb2dd2130b5b",
+  "fbb775e4044e", "fbf4d70b0224", "fc264fcbd8b2", "fc5db396eb43", "fc7f003b05c6", "fc9fa661fd59",
+  "fcda1b7963ce", "fe5c6a4e1d00", "fe89e2e071d7", "fe99260a03ca", "febd0aca9557", "fef9cc5ece0a",
+  "ff3d52f2b1c1", "ff4e1134091a",
 ]);
 // </generated>
 
@@ -5332,6 +5338,7 @@ function cmdTicketNew(root, positional, flags) {
         command: `${FACTORY} ticket list`,
       });
     }
+    refuseDeadBlockers(tickets, blockedBy);
 
     // Stored uppercased, so a hand-typed `--milestone m1` and the file it names agree.
     const milestone = (flags.milestone || "").toUpperCase();
@@ -5811,6 +5818,11 @@ function cmdTicketBlock(root, positional, flags) {
     const unknown = on.filter((b) => !known.has(b));
     if (unknown.length) fail("unknown-blocker", `no such ticket: ${unknown.join(", ")}`, { command: `${FACTORY} ticket list` });
     if (on.includes(ticket.id.toUpperCase())) fail("bad-args", `${ticket.id} cannot block itself`);
+    // M28: a blocked-by is an exit that holds while it is true. A cancelled blocker never reaches
+    // done, and a ring never ends: both are refused.
+    refuseDeadBlockers(tickets, on);
+    const ring = blockRing(tickets, ticket.id.toUpperCase(), on);
+    if (ring) fail("block-cycle", `${ticket.id} blocked by ${on.join(", ")} makes a ring: ${ring.join(" -> ")}. Nothing in a ring can reach done. Block on a ticket outside it.`);
     const value = flags.clear ? "[]" : `[${on.join(", ")}]`;
     setField(root, ticket, "blocked-by", value);
     out(
@@ -6263,7 +6275,6 @@ function moveTicket(root, ticket, status, session, takenFrom, review = null) {
     if (status === "in-review") {
       setReviewWaits(root, moved, review?.kind || ticket.reviewWaits || "proof", review ? review.why : ticket.reviewWhy);
       setField(root, moved, "review-since", new Date(attentionNow()).toISOString());
-      if (ticket.reviewCannots) setField(root, moved, "review-cannots", "");
     }
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;
@@ -8391,7 +8402,13 @@ function memoryIndexLines(entries) {
 }
 
 function memoryWrite(root, entries, tail, keep = {}) {
-  const index = memoryIndexLines(entries);
+  // F144: an id that 2 entries share is written by no command: its index lines and its entries
+  // stay as they are in memory.md, or absent.
+  const dup = memoryDupVerbatim(root);
+  const byId = (a, b) => (a.match(/D\d+/) || [""])[0].localeCompare((b.match(/D\d+/) || [""])[0]);
+  const own = entries.filter((e) => !dup.ids.has(e.id));
+  const index = [...memoryIndexLines(own), ...dup.index].sort(byId);
+  const blocks = [...own.filter((e) => !memoryDead(e) && !e.archived).map((e) => memoryEntryLines(e).join("\n")), ...dup.blocks].sort(byId);
   const kept = (text) => (text?.trim() ? [text.replace(/^\n+|\n+$/g, ""), ""] : []);
   const out = [
     keep.pre?.trim() ? keep.pre.replace(/\n*$/, "\n") : MEMORY_HEAD,
@@ -8400,20 +8417,20 @@ function memoryWrite(root, entries, tail, keep = {}) {
     MEMORY_INDEX_NOTE,
     "",
     ...(index.length ? index : ["- (no decisions yet)"]),
-    ...archiveIndexLine(entries),
+    ...archiveIndexLine(own),
     "",
     ...kept(keep.post),
     "## Entries",
     "",
     ...kept(keep.lead),
-    ...entries.filter((e) => !memoryDead(e) && !e.archived).flatMap(memoryEntryLines),
+    ...blocks.flatMap((b) => [b, ""]),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
   const eol = ((fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").match(/\r\n?|\n/) || ["\n"])[0];
   const text = out.replace(/\n{3,}/g, "\n\n").replace(/\n*$/, "\n") + (tail ? "\n" + tail.replace(/\n*$/, "\n") : "");
   // The archive first: a crash between the two writes leaves an entry in both files, never in
   // neither, and memoryRead keeps one copy.
-  const dead = entries.filter(memoryDead);
+  const dead = own.filter(memoryDead);
   const archive = path.join(root, PATHS.memoryArchive);
   if (dead.length || fs.existsSync(archive)) {
     const body = [MEMORY_ARCHIVE_HEAD, ...dead.flatMap(memoryEntryLines)].join("\n");
@@ -8468,6 +8485,8 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
       if (!old) fail("no-such-entry", `no memory entry ${supersedes}`, { command: "factory memory list" });
       if (old.supersededBy) fail("already-superseded", `${supersedes} was already superseded by ${old.supersededBy}`, { command: "factory memory list" });
       if (old.retired) fail("already-retired", `${supersedes} is retired`, { command: `factory memory show ${supersedes}` });
+      // F144: an archived entry can be a record. Its new line names its own type: no type is carried over.
+      if (old.archived && !typeFlag) fail("needs-type", `${supersedes} is in the archive. A new line for it names its type: --type rule|decision|preference|correction|pointer|record|run-result. A rule, a limit or a decision needs --type rule or --type decision.`);
     }
     const id = memoryNextId(mem.entries);
     // A new decision on the same topic keeps the type of the one it replaces.
@@ -8518,7 +8537,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
         ...(named ? { naming: named.items, namingHint: named.hint } : {}),
         ...(similarWarn ? { similar: similar.map((e) => ({ id: e.id, title: e.title })), similarWarning: similarWarn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
-      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${shelved ? `\n  a ${type} goes to the archive at once: ${FACTORY} memory find <words> finds it` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
+      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${shelved ? `\n  This entry is in the archive, not in the index. A rule, a limit or a decision needs --type rule or --type decision.` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
         (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : "") + (named ? named.lines : ""),
     );
   });
@@ -8968,9 +8987,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   }
 
   // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
-  const loginsFreed = refreshLogins(root, { check: !peek });
-  // F141: a ticket in review that waited for tickets that are now closed waits for a live proof.
-  releaseReviewWaits(root);
+  const loginsFreed = refreshLogins(root, { peek });
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
@@ -9064,16 +9081,14 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const parkedByUser = []; // F128: the user said not yet. next gives it to nobody.
   const laterWork = []; // F137: in Later, not for now. next gives it to nobody.
   const onLogin = []; // F142: waits on a login of the access list: one card for the login.
-  const reviewHeld = []; // F141: in review for the user or for another ticket: no work for an agent.
-  const cannotNow = []; // F141: a live proof that an agent recorded it cannot run now, for 24 hours.
+  const reviewHeld = []; // F141: in review for the owner's try: no work for an agent.
   let holder;
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.parked) parkedByUser.push(t);
     else if (t.later) laterWork.push(t);
     else if (t.login) onLogin.push(t);
-    else if (t.status === "in-review" && (t.reviewWaits === "user" || t.reviewWaits === "ticket")) reviewHeld.push(t);
-    else if (t.status === "in-review" && t.reviewWaits === "proof" && cannotHolds(t)) cannotNow.push(t);
+    else if (t.status === "in-review" && t.reviewWaits === "user") reviewHeld.push(t);
     else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
@@ -9100,8 +9115,11 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     const [x, y] = [workRank(a), workRank(b)];
     return x[0] - y[0] || x[1] - y[1];
   };
+  // M28: a bug that breaks live use comes before each ticket that the asking session does not have
+  // in progress, proof tickets too.
+  const urgency = (t) => (t.status === "in-progress" && session && ours.has(t.session) ? 0 : t.status === "todo" && t.breaksLive ? 1 : 2);
   unblocked.sort(
-    (a, b) => outside(a) - outside(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || byWork(a, b) || a.id.localeCompare(b.id),
+    (a, b) => outside(a) - outside(b) || urgency(a) - urgency(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || byWork(a, b) || a.id.localeCompare(b.id),
   );
 
   // An open question of this session (factory ask) waits on the user. Work in the session's
@@ -9228,8 +9246,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       parts.push(`${laterWork.map((t) => t.id).join(", ")} ${laterWork.length === 1 ? "is" : "are"} in Later: not for now. ${FACTORY} ticket now <id> brings one back.`);
     }
     for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and next frees ${list.length === 1 ? "it" : "them"} when the login works.`);
-    for (const t of reviewHeld) parts.push(t.reviewWaits === "user" ? `${t.id} waits for the user to try it.` : `${t.id} waits for ${t.reviewWhy || "another ticket"}.`);
-    for (const t of cannotNow) parts.push(`${t.id} waits for a live proof that an agent cannot run now: ${t.reviewCannot.replace(/^\S+\s*/, "")}. next gives it again after 24 hours.`);
+    for (const t of reviewHeld) parts.push(`${t.id} waits for the user to try it.`);
     if (limitLine) parts.push(limitLine);
     const freeButHeld = unblocked.filter((t) => !notInWork.includes(t));
     if (freeButHeld.length && asked.length) {
@@ -9250,7 +9267,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
         ...(onLogin.length ? { logins: [...loginWaits(onLogin)].map(([login, list]) => ({ login, items: list.map((t) => t.id) })) } : {}),
-        ...(reviewHeld.length || cannotNow.length ? { review: [...reviewHeld, ...cannotNow].map((t) => ({ item: t.id, waits: t.reviewWaits, ...(cannotHolds(t) ? { cannot: t.reviewCannot } : {}) })) } : {}),
+        ...(reviewHeld.length ? { review: reviewHeld.map((t) => ({ item: t.id, waits: t.reviewWaits })) } : {}),
         ...(notInWork.length && !opensNew ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
@@ -9372,7 +9389,9 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
 
   // The other work that can start now, beside the ticket handed out: the orchestrator starts
   // an agent for each one that touches other files.
-  let alsoReady = handout.filter((t) => t !== pick && t.status === "todo" && inGoal(t) && !outside(t));
+  // M28: a proof ticket is ready work, like a todo ticket.
+  const freeWork = (t) => t.status === "todo" || (t.status === "in-review" && t.reviewWaits === "proof");
+  let alsoReady = handout.filter((t) => t !== pick && freeWork(t) && inGoal(t) && !outside(t));
   // With a touches line on the board, each ready ticket is marked against the work that runs
   // and the ticket handed out: free, overlaps <ids> or unknown. Free tickets come first.
   const running = tickets.filter((t) => t.status === "in-progress" || t.status === "in-review");
@@ -9405,7 +9424,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       owner: pick.owner,
       // How many todo tickets are free for this asker. The stop engine weighs it against the
       // background jobs that run: each job can hold one ticket, the rest is unstarted work.
-      ready: handout.filter((t) => t.status === "todo" && !outside(t)).length,
+      ready: handout.filter((t) => freeWork(t) && !outside(t)).length,
       ...(asked.length ? { questions: asked.map((q) => ({ n: q.n, text: q.text, ...(q.context ? { context: q.context } : {}), ...(q.default ? { default: q.default } : {}) })) } : {}),
       ...(held.length ? { heldElsewhere: held.map((t) => ({ item: t.id, session: t.session })) } : {}),
       ...(freedFrom ? { freedFrom } : {}),
@@ -9431,7 +9450,7 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       (handoff ? `\n  ${hint}\n\n  Hand-off:\n  ${handoff.replace(/\n/g, "\n  ")}` : "") +
       (stalled ? `\n  ${hint}` : firstSlice && !handoff ? `\n  ${firstSlice}` : "") +
       (over && !stalled ? `\n  ${over.hint}` : "") +
-      (proving && !stalled && !handoff ? `\n  ${proofHint(pick)}` : "") +
+      (proving && !stalled && !handoff ? `\n  ${proofLines(pick).join("\n  ")}` : "") +
       (limitLine ? `\n  ${limitLine}` : "") +
       (known && !stalled ? `\n ${knownLine}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
@@ -9527,7 +9546,6 @@ function boardStanding(root, tickets) {
 function cmdStatus(root) {
   applyDefaultAfter(root);
   const loginsFreed = refreshLogins(root);
-  releaseReviewWaits(root);
   const decided = decidedList(root);
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);
@@ -12419,7 +12437,15 @@ function laterList(root, tickets) {
     question: p.question,
     blocker: p.blocker,
   }));
-  return [...later, ...parked];
+  // M28: a ticket blocked by a ticket in Later or parked waits as long as that one: it shows too.
+  const asleep = new Map(tickets.filter((t) => OPEN_STATUSES.includes(t.status) && (t.later || t.parked)).map((t) => [t.id.toUpperCase(), t]));
+  const behind = tickets
+    .filter((t) => OPEN_STATUSES.includes(t.status) && !t.later && !t.parked && t.blockedBy.some((b) => asleep.has(b.toUpperCase())))
+    .map((t) => {
+      const b = asleep.get(t.blockedBy.find((x) => asleep.has(x.toUpperCase())).toUpperCase());
+      return { item: t.id, title: t.title, why: `waits for ${b.title || b.id}, which is ${b.later ? "in Later" : "parked"}`, since: b.later || b.parked, kind: "later", question: null, blocker: null };
+    });
+  return [...later, ...behind, ...parked];
 }
 
 // ─────────────────────────────────────────── the parts of status for the owner
@@ -12759,25 +12785,20 @@ function cmdMilestoneBudget(root, positional) {
 }
 // ─────────────────────────────────────────── a ticket in review is work (F141)
 
-// A ticket in review waits for one thing: a live proof that an agent can run (proof), a try by the
-// user (user), or another ticket (ticket). A proof ticket is free work for an agent; the other two
-// hold no stop. With no word from the agent, the move to in-review records proof: "an agent can
-// prove it" is the safe reading for the time of the user.
-const REVIEW_KINDS = ["proof", "user", "ticket"];
-// An agent that cannot prove a ticket now records why. The reason holds for this long.
-const CANNOT_PROVE_MS = 24 * 60 * 60_000;
+// A ticket in review has 2 states. proof: a live proof that an agent can run - free work, and the
+// stop check holds the agent. user: handed to the owner, who tries it; it holds no stop. With no
+// word from the agent the move to in-review records proof: "an agent can prove it" is the safe
+// reading for the time of the user. An agent that cannot prove a ticket now uses an exit that the
+// owner sees: a wait on a login, a question, a blocked-by, or Later.
+const REVIEW_KINDS = ["proof", "user"];
 
-/** The time of a recorded "cannot prove it now", or null. */
-const cannotAt = (t) => {
-  const at = Date.parse(String(t.reviewCannot || "").split(" ")[0]);
-  return Number.isFinite(at) ? at : null;
-};
-
-/** True while the reason of an agent that cannot prove a ticket holds. */
-const cannotHolds = (t) => {
-  const at = cannotAt(t);
-  return at !== null && attentionNow() - at < CANNOT_PROVE_MS;
-};
+/** The review state of a ticket file: user, proof, or "" for a ticket from before version 90
+ *  with no value. Any other value is proof. */
+function reviewKind(data) {
+  const raw = String(data["review-waits"] || "").trim().toLowerCase();
+  if (raw === "user") return "user";
+  return raw || String(data.made || "").trim() ? "proof" : "";
+}
 
 /** When a ticket started to wait in review: review-since, or the time its file last changed. */
 function reviewSince(root, t) {
@@ -12796,22 +12817,6 @@ function setReviewWaits(root, ticket, kind, why) {
   setField(root, ticket, "review-waits", kind);
   setField(root, ticket, "review-why", why ? redact(root, why) : "");
   if (!ticket.reviewSince) setField(root, ticket, "review-since", new Date(since).toISOString());
-  if (ticket.reviewCannot) setField(root, ticket, "review-cannot", "");
-  // The count of reasons in a row ends when the ticket waits for something else.
-  if (kind !== "proof" && ticket.reviewCannots) setField(root, ticket, "review-cannots", "");
-}
-
-/** A ticket in review that waits for other tickets waits for a live proof again when each of them
- *  is done or cancelled. next and status run it. */
-function releaseReviewWaits(root) {
-  const tickets = readTickets(root);
-  const closed = (id) => tickets.some((t) => t.id.toUpperCase() === id && ["done", "cancelled"].includes(t.status)) || !tickets.some((t) => t.id.toUpperCase() === id);
-  const free = tickets.filter((t) => t.status === "in-review" && t.reviewWaits === "ticket" && namedTickets(t.reviewWhy).every(closed));
-  if (!free.length) return [];
-  return withBoardLock(root, () => {
-    for (const t of free) setField(root, t, "review-waits", "proof");
-    return free.map((t) => t.id);
-  });
 }
 
 /** The kind and reason that a move to in-review records: --waits and --why, or proof. */
@@ -12822,64 +12827,33 @@ function reviewAtMove(flags) {
 }
 
 const words5 = (text) => String(text || "").split(/\s+/).filter((w) => /[A-Za-z]/.test(w)).length >= 5;
-// A third "cannot prove it now" in a row is refused: the agent proves it, or hands it to the owner.
-const CANNOT_MAX = 2;
 
-/** The ids that a ticket in review waits for: open tickets other than itself, named in the reason. */
-const namedTickets = (why) => [...new Set((String(why || "").match(/\b[FBC]\d{3,}\b/gi) || []).map((x) => x.toUpperCase()))];
-
-/** Refuse a review kind with no real reason: a ticket names an open ticket, a try by the owner says
- *  what only the owner can try, in 5 words or more. */
+/** A ticket handed to the owner says what only the owner can try, in 5 words or more. */
 function checkReview(tickets, ticket, kind, why) {
-  if (kind === "ticket") {
-    const named = namedTickets(why);
-    const open = (n) => tickets.some((t) => t.id.toUpperCase() === n && !["done", "cancelled"].includes(t.status));
-    if (!named.length || !named.every((n) => n !== ticket.id.toUpperCase() && open(n))) {
-      fail("bad-args", `name the open ticket that ${ticket.id} waits for (not done, not cancelled, not itself): --why "<id of the other ticket>"`);
-    }
-  }
   if (kind === "user" && !words5(why)) {
     fail("bad-args", `say what only the owner can try, and why an agent cannot, in 5 words or more: ${FACTORY} ticket review ${ticket.id} user --why "<what only you can try, and why I cannot>"`);
   }
 }
 
-/** factory ticket review <id> proof|user|ticket [--why "<why, or which ticket>"] [--cannot "<why>"] */
+/** factory ticket review <id> proof|user [--why "<what only the owner can try>"] */
 function cmdTicketReview(root, positional, flags) {
   const [id, given, ...rest] = positional;
-  const usage = `${FACTORY} ticket review <id> proof|user|ticket [--why "<why, or which ticket>"]   # or proof --cannot "<why, and what is needed>"`;
+  const usage = `${FACTORY} ticket review <id> proof|user [--why "<what only you can try, and why I cannot>"]`;
   const kind = String(given || "").toLowerCase();
   if (!id || !REVIEW_KINDS.includes(kind)) fail("bad-args", usage, { command: "factory help ticket" });
   const why = oneLine(flags.why !== undefined ? String(flags.why) : rest.join(" "), "the reason").replace(/\s+/g, " ").trim();
-  const cannot = flags.cannot === undefined ? null : oneLine(String(flags.cannot), "--cannot").replace(/\s+/g, " ").trim();
-  if (cannot !== null && kind !== "proof") fail("bad-args", "--cannot goes with proof: it records why an agent cannot prove the ticket now");
-  if (cannot !== null && !words5(cannot)) fail("bad-args", `say why you cannot prove it now, and what is needed, in 5 words or more: ${usage}`);
-  // A login that expired is no reason in words: the ticket waits on the login, and one card asks for
-  // it. Only a login of the access list, named as a whole word, that has a check command.
-  const login = cannot ? accessLogins(root).find((l) => l.check && new RegExp(`(^|[^\\w])${l.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`, "i").test(cannot)) : null;
-  if (login) fail("use-login", `the reason names the login ${login.name}. A ticket that needs a login waits on it, and one card asks the user: ${FACTORY} ticket wait ${id} --login "${login.name}"`, { command: `${FACTORY} ticket wait ${id} --login "${login.name}"` });
   withBoardLock(root, () => {
     const tickets = readTickets(root);
     const ticket = tickets.find((t) => t.id.toUpperCase() === String(id).toUpperCase());
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     if (!OPEN_STATUSES.includes(ticket.status)) fail("not-open", `${ticket.id} is in ${ticket.status}: only open work waits in review`);
     checkReview(tickets, ticket, kind, why);
-    if (cannot && ticket.reviewCannots >= CANNOT_MAX) {
-      fail("cannot-again", `${ticket.id} has ${ticket.reviewCannots} reasons in a row why it cannot be proved now. Prove it, or hand it to the owner: ${FACTORY} ticket review ${ticket.id} user --why "<what only you can try, and why I cannot>"`);
-    }
     guardHeld(root, ticket, flags);
     setReviewWaits(root, ticket, kind, why);
-    if (cannot) {
-      setField(root, ticket, "review-cannot", `${new Date(attentionNow()).toISOString()} ${redact(root, cannot)}`);
-      setField(root, ticket, "review-cannots", String(ticket.reviewCannots + 1));
-    }
-    const words = {
-      proof: cannot
-        ? `${ticket.id} waits for a live proof, and you cannot prove it now: ${cannot}. next gives it again after 24 hours.`
-        : `${ticket.id} waits for a live proof by an agent: it is free work, and next gives it before new work.`,
-      user: `${ticket.id} waits for the user to try it. It holds no stop.`,
-      ticket: `${ticket.id} waits for ${why}. It holds no stop.`,
-    }[kind];
-    out({ status: "ok", command: "ticket review", item: ticket.id, waits: kind, why: why || null, ...(cannot ? { cannot } : {}), path: ticket.path }, words);
+    const words = kind === "user"
+      ? `${ticket.id} waits for the owner to try it: ${why}. It holds no stop, and the try card of the question page shows it.`
+      : `${ticket.id} waits for a live proof by an agent: it is free work, and next gives it before new work.`;
+    out({ status: "ok", command: "ticket review", item: ticket.id, waits: kind, why: why || null, path: ticket.path }, words);
   });
 }
 
@@ -12942,9 +12916,51 @@ function applyTryAnswer(root, card, a) {
   return null;
 }
 
+/** The 4 exits of an agent that cannot prove a ticket now. Each one hides the ticket from next, is
+ *  in a list that the owner sees, and holds only while it is true. */
+const proofExits = (id) => [
+  `wait on a login: ${FACTORY} ticket wait ${id} --login "<name in ## Access>"`,
+  `ask the owner: ${FACTORY} ticket wait ${id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>"`,
+  `wait on another ticket: ${FACTORY} ticket block ${id} <other id>`,
+  `put it in Later with a reason: ${FACTORY} ticket later ${id} "<why>"`,
+];
+
 /** The hint of next for a proof ticket. */
 const proofHint = (t) =>
-  `${t.id} waits for a live proof. Prove each "Done when" line on the environment that it names: run it there, keep a screenshot or a log, and record it with ${FACTORY} ticket evidence ${t.id} <path> "<what it shows, on which environment>". Then ${FACTORY} ticket move ${t.id} done. If you cannot prove it now: ${FACTORY} ticket review ${t.id} proof --cannot "<why, and what is needed>".`;
+  `${t.id} waits for a live proof. Prove each "Done when" line on the environment that it names: run it there, keep a screenshot or a log, and record it with ${FACTORY} ticket evidence ${t.id} <path> "<what it shows, on which environment>". Then ${FACTORY} ticket move ${t.id} done. ` +
+  `When you cannot prove it now, use one of 4 exits - ${proofExits(t.id).join("; ")}. Or hand it to the owner: ${FACTORY} ticket review ${t.id} user --why "<what only you can try, and why I cannot>".`;
+
+/** A cancelled ticket never reaches done: it is no blocker. */
+function refuseDeadBlockers(tickets, ids) {
+  const dead = ids.filter((id) => tickets.some((t) => t.id.toUpperCase() === id && t.status === "cancelled"));
+  if (dead.length) fail("cancelled-blocker", `${dead.join(", ")} ${dead.length === 1 ? "is" : "are"} cancelled and never ${dead.length === 1 ? "reaches" : "reach"} done: ${dead.length === 1 ? "it blocks" : "they block"} nothing. Block on an open ticket.`);
+}
+
+/** The ring that `id` blocked by `blockers` makes, as a path back to id, or null. */
+function blockRing(tickets, id, blockers) {
+  const by = new Map(tickets.map((t) => [t.id.toUpperCase(), t.blockedBy.map((b) => b.toUpperCase())]));
+  by.set(id, blockers);
+  const seen = new Set();
+  const walk = (at, trail) => {
+    if (at === id && trail.length) return [...trail, at];
+    if (seen.has(at)) return null;
+    seen.add(at);
+    for (const next of by.get(at) || []) {
+      const ring = walk(next, [...trail, at]);
+      if (ring) return ring;
+    }
+    return null;
+  };
+  return walk(id, []);
+}
+
+/** The same as proofHint, one line for each exit, for the plain output of next. */
+const proofLines = (t) => [
+  `${t.id} waits for a live proof. Prove each "Done when" line on the environment that it names: run it there, keep a screenshot or a log, and record it with ${FACTORY} ticket evidence ${t.id} <path> "<what it shows, on which environment>". Then ${FACTORY} ticket move ${t.id} done.`,
+  "When you cannot prove it now, use one of 4 exits:",
+  ...proofExits(t.id).map((e) => `- ${e}`),
+  `Or hand it to the owner: ${FACTORY} ticket review ${t.id} user --why "<what only you can try, and why I cannot>".`,
+];
 
 /** The old tickets in review with no field, said one time for each list of them. */
 function reviewUnset(root, tickets, { mark }) {
@@ -12959,7 +12975,7 @@ function reviewUnset(root, tickets, { mark }) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, key + "\n");
   }
-  return { tickets: ids, hint: `${plural(ids.length, "ticket")} in review ${ids.length === 1 ? "says" : "say"} nothing of what ${ids.length === 1 ? "it waits" : "they wait"} for: ${ids.join(", ")}. Set it for each one: ${FACTORY} ticket review <id> proof|user|ticket ["<why, or which ticket>"]. proof is work for an agent; user and ticket hold no stop.` };
+  return { tickets: ids, hint: `${plural(ids.length, "ticket")} ${ids.length === 1 ? "is" : "are"} in review: ${ids.join(", ")}. Each is free work for you unless you hand it to the owner (${FACTORY} ticket review <id> user --why "<what only you can try>") or give it one of the 4 exits: a login wait, a question, a blocked-by, or Later.` };
 }
 
 // ─────────────────────────────────────────── a ticket waits on a login (F142)
@@ -12970,26 +12986,51 @@ function reviewUnset(root, tickets, { mark }) {
 const LOGIN_RECHECK_MS = 30 * 60_000;
 const RENEWED = "I renewed it - check again";
 
-/** Run the check command of one login: ok, expired or unknown. No output is kept or printed. */
-// A check that next, status or ticket wait runs answers within this time, or counts as unknown.
+// The checks of several logins run side by side, with one time limit for all of them: 5 seconds
+// for next, status and ticket wait; 2 seconds in the stop hook path (next --peek).
 const LOGIN_CHECK_MS = 5_000;
+const LOGIN_PEEK_MS = 2_000;
 
-/** Run the check command of one login: { state: ok|expired|unknown, note? }. note is "timeout"
- *  or "missing" (the command does not exist). No output is kept or printed. */
-function runLoginCheck(root, login) {
-  if (!login.check) return { state: "unknown" };
-  const r = spawnSync(login.check, { cwd: root, shell: true, stdio: "ignore", timeout: LOGIN_CHECK_MS, killSignal: "SIGKILL" });
-  if (r.error?.code === "ETIMEDOUT" || (r.status === null && r.signal)) return { state: "unknown", note: "timeout" };
-  if (r.error || r.status === 126 || r.status === 127) return { state: "unknown", note: "missing" };
-  return { state: r.status === 0 ? "ok" : "expired" };
+// A small runner in a child process: it starts each check in its own process group, stops each one
+// that passes the limit, and prints the results as JSON. No output of a check is kept or printed.
+const LOGIN_RUNNER = `
+const { spawn } = require("node:child_process");
+const [cwd, limit, ...cmds] = process.argv.slice(1);
+const out = cmds.map(() => null);
+let left = cmds.length;
+const end = () => { if (--left === 0) { process.stdout.write(JSON.stringify(out)); process.exit(0); } };
+if (!left) end();
+const kids = cmds.map((cmd, i) => {
+  const c = spawn("/bin/sh", ["-c", cmd], { cwd, stdio: "ignore", detached: true });
+  c.on("error", () => { if (!out[i]) { out[i] = { state: "unknown", note: "missing" }; end(); } });
+  c.on("exit", (code) => { if (out[i]) return; out[i] = code === 0 ? { state: "ok" } : code === 126 || code === 127 ? { state: "unknown", note: "missing" } : code === null ? { state: "unknown", note: "timeout" } : { state: "expired" }; end(); });
+  return c;
+});
+setTimeout(() => kids.forEach((c, i) => { if (!out[i]) { out[i] = { state: "unknown", note: "timeout" }; try { process.kill(-c.pid, "SIGKILL"); } catch {} end(); } }), Number(limit));
+`;
+
+/** Run the check commands of some logins side by side, within limitMs for all of them. Returns
+ *  { name: { state: ok|expired|unknown, note? } }; note is "timeout" or "missing". */
+function runLoginChecks(root, logins, limitMs) {
+  const todo = logins.filter((l) => l.check);
+  const results = Object.fromEntries(logins.filter((l) => !l.check).map((l) => [l.name, { state: "unknown" }]));
+  if (!todo.length) return results;
+  const r = spawnSync(process.execPath, ["-e", LOGIN_RUNNER, root, String(limitMs), ...todo.map((l) => l.check)], { encoding: "utf8", timeout: limitMs + 2_000 });
+  let parsed = [];
+  try {
+    parsed = JSON.parse(r.stdout);
+  } catch {}
+  todo.forEach((l, i) => (results[l.name] = parsed[i] || { state: "unknown", note: "timeout" }));
+  return results;
 }
 
-/** Run the checks of the named logins and keep the states. */
-function checkLogins(root, names) {
+/** Run the checks of the named logins and keep each result, also unknown after the time limit: the
+ *  same check runs once in 30 minutes. */
+function checkLogins(root, names, limitMs = LOGIN_CHECK_MS) {
+  const results = runLoginChecks(root, accessLogins(root).filter((l) => names.includes(l.name)), limitMs);
   const state = readAccessState(root);
   const checked = new Date().toISOString();
-  // Each result is saved, also unknown after a time limit: the same check runs once in 30 minutes.
-  for (const login of accessLogins(root).filter((l) => names.includes(l.name))) state[login.name] = { ...runLoginCheck(root, login), checked };
+  for (const [name, result] of Object.entries(results)) state[name] = { ...result, checked };
   const file = path.join(root, HOME, ...ACCESS_STATE);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
@@ -13004,14 +13045,25 @@ function loginWaits(tickets) {
 }
 
 /** Check each login that tickets wait on when its last result is older than 30 minutes, and free
- *  the tickets of each login that works. With check false (next --peek, which the stop hook runs)
- *  no check runs: the saved result decides. Returns [{ item, login }]. */
-function refreshLogins(root, { check = true } = {}) {
+ *  the tickets of each login that works. In the stop hook path (peek) the checks get 2 seconds in
+ *  all: ok frees the tickets and is saved, anything else keeps the saved state. Returns
+ *  [{ item, login }]. */
+function refreshLogins(root, { peek = false } = {}) {
   const waits = loginWaits(readTickets(root));
   if (!waits.size) return [];
   const before = readAccessState(root);
-  const due = check ? [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS)) : [];
-  const state = due.length ? checkLogins(root, due) : before;
+  const due = [...waits.keys()].filter((name) => !(Date.now() - Date.parse(before[name]?.checked || "") < LOGIN_RECHECK_MS));
+  let state = before;
+  if (due.length && !peek) state = checkLogins(root, due);
+  if (due.length && peek) {
+    const results = runLoginChecks(root, accessLogins(root).filter((l) => due.includes(l.name)), LOGIN_PEEK_MS);
+    const works = Object.keys(results).filter((name) => results[name].state === "ok");
+    if (works.length) {
+      state = readAccessState(root);
+      for (const name of works) state[name] = { state: "ok", checked: new Date().toISOString() };
+      fs.writeFileSync(path.join(root, HOME, ...ACCESS_STATE), JSON.stringify(state, null, 2) + "\n");
+    }
+  }
   const free = [...waits.entries()].filter(([name]) => state[name]?.state === "ok");
   if (!free.length) return [];
   return withBoardLock(root, () => {
@@ -13122,7 +13174,7 @@ function milestonesInWorkLimit(root) {
  *  parked, not in Later, not waiting on the user or on a login. Oldest first, by number. */
 function milestonesInWork(tickets) {
   const free = (t) => !t.parked && !t.later && !t.waitingOn && !t.login;
-  const agentWork = (t) => free(t) && (t.status === "in-progress" || (t.status === "in-review" && (!t.reviewWaits || t.reviewWaits === "proof") && !cannotHolds(t)));
+  const agentWork = (t) => free(t) && (t.status === "in-progress" || (t.status === "in-review" && t.reviewWaits !== "user"));
   const by = new Map();
   for (const t of tickets) {
     if (!t.milestone) continue;
@@ -13196,18 +13248,13 @@ function cmdReviewList(root) {
 // carries the line `Archived: <date>`, and leaves the index and the entries of memory.md. Nothing
 // is deleted. `memory find` and `start` read both shelves.
 const ARCHIVE_TYPES = ["record", "run-result"];
-const NEVER_AUTO_TYPES = ["rule", "preference", "correction", "pointer"];
-// The second guard: words that keep an entry in the index whatever else it is. A line about money,
-// security, credentials, a limit, a deploy or the user's own words goes to the user, never to the
-// archive by a command.
-const KEEP_WORDS = /\b(?:money|spend\w*|budgets?|usd|cost limits?|security|secrets?|credentials?|keys?|tokens?|passwords?|production|delet\w*|wallets?|limits?|lock(?:s|ed|ing)?|risk\w*|sign(?:s|ed|ing|ature)?|network\w*|deploy\w*|block\w*|verif\w*|permission\w*|roles?|access\w*)\b|\bthe user\b/i;
-// A title that starts with a ticket or milestone id can hold a live decision of that work: an
-// agent reads each one. --auto never moves it.
+// memory archive <id> asks for --force "<why>" for these: they are what each session must read.
+const INDEX_TYPES = ["rule", "preference", "correction"];
+// The candidates that `memory archive --auto` lists for an agent to read, and never moves: a title
+// that starts with a ticket or milestone id, and a run id with a result word.
 const RECORD_TITLE = /^(?:[FBC]\d{3,}|M\d+)\b/;
-// A result of a benchmark or test run: a run id with a result word, and no sentence of a rule.
 const RUN_ID = /\b(?:run[\s#-]*\d+|(?:bench(?:mark)?|eval|test)\s+run)\b/i;
 const RESULT_WORD = /\b(?:scored?|scores|passed|failed|minutes?|usd)\b/i;
-const RULE_WORDS = /\b(?:must|never|always|rule|limit)\b/i;
 
 /** Duplicate ids of the memory: the same id twice in memory.md, in 2 files, or in a file and in
  *  memory.md with another title. Each has its sources. Nothing of either is read over the other. */
@@ -13238,6 +13285,26 @@ function memoryMerge(fromMd, dirEntries) {
   return { here, duplicates: [...duplicates].map(([id, sources]) => ({ id, sources })) };
 }
 
+/** The ids that 2 entries share, with their index lines and entry blocks as memory.md holds them
+ *  now, word for word. memoryWrite writes them back as they are, and writes no other version. */
+function memoryDupVerbatim(root) {
+  let mem;
+  try {
+    mem = memoryRead(root);
+  } catch {
+    return { ids: new Set(), index: [], blocks: [] };
+  }
+  const ids = new Set((mem.duplicates || []).map((d) => d.id));
+  if (!ids.size) return { ids, index: [], blocks: [] };
+  const file = path.join(root, PATHS.memory);
+  const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n?/g, "\n") : "";
+  const [head, ...rest] = text.split(/^## Entries[^\n]*\n/m);
+  const index = (head.match(/^- D\d{3,} .*$/gm) || []).filter((l) => ids.has(l.match(/D\d{3,}/)[0]));
+  const body = rest.join("").split(new RegExp(`^${MEMORY_TRY}\\s*$`, "m"))[0];
+  const blocks = body.split(/^(?=### D\d{3,} - )/m).filter((b) => ids.has((b.match(/^### (D\d{3,}) - /) || [])[1])).map((b) => b.replace(/\n+$/, ""));
+  return { ids, index, blocks };
+}
+
 /** A write command refuses an id that 2 entries share, and names both places. */
 function refuseDuplicate(mem, id) {
   const d = (mem.duplicates || []).find((x) => x.id === String(id || "").toUpperCase());
@@ -13260,21 +13327,20 @@ function unshelve(e) {
   delete e.archived;
 }
 
-/** What `memory archive --auto` does with each live entry of the index: move (with the reason),
- *  read (a title with a ticket or milestone id: an agent decides), duplicate (an id of 2 entries),
- *  or keep. */
+/** What `memory archive --auto` does with each live entry of the index. It moves only an exact
+ *  copy: an entry whose title and text are byte-equal to an older entry's (the newer id moves, the
+ *  older stays). It guesses nothing else: an entry that looks like a record or a run result goes
+ *  to the list "An agent must read each of these". An id of 2 entries is listed and not touched. */
 function autoPlan(mem) {
   const dupIds = new Set((mem.duplicates || []).map((d) => d.id));
   const live = mem.entries.filter((e) => !memoryDead(e) && !e.archived);
-  const body = (e) => `${e.title}\n${e.text.split("\n").filter((l) => !/^(Type|Check again on): /.test(l)).join("\n")}`.trim();
+  const full = (e) => `${e.title}\n${e.text}`;
   const plan = { move: [], read: [], duplicate: [], keep: [] };
   for (const e of live) {
+    const older = live.find((o) => o.id < e.id && !dupIds.has(o.id) && full(o) === full(e));
     if (dupIds.has(e.id)) plan.duplicate.push(e);
-    else if (NEVER_AUTO_TYPES.includes(e.type) || KEEP_WORDS.test(`${e.title}\n${e.text}`)) plan.keep.push(e);
-    else if (ARCHIVE_TYPES.includes(e.type)) plan.move.push({ e, why: `a ${e.type}` });
-    else if (live.some((o) => o.id < e.id && body(o) === body(e))) plan.move.push({ e, why: `the same as ${live.find((o) => o.id < e.id && body(o) === body(e)).id}` });
-    else if (RUN_ID.test(e.title) && RESULT_WORD.test(`${e.title}\n${e.text}`) && !e.text.split(/(?<=[.!?])\s+|\n/).some((s) => RULE_WORDS.test(s)) && !RULE_WORDS.test(e.title)) plan.move.push({ e, why: "the result of a run" });
-    else if (RECORD_TITLE.test(e.title)) plan.read.push(e);
+    else if (older) plan.move.push({ e, why: `an exact copy of ${older.id}` });
+    else if (ARCHIVE_TYPES.includes(e.type) || RECORD_TITLE.test(e.title) || (RUN_ID.test(e.title) && RESULT_WORD.test(full(e)))) plan.read.push(e);
     else plan.keep.push(e);
   }
   return plan;
@@ -13301,7 +13367,13 @@ function cmdMemoryArchive(root, positional, flags) {
     const { mem, e } = readMemoryEntry(root, id);
     if (memoryDead(e)) fail("not-live", `${e.id} is ${e.retired ? "retired" : "superseded"}: it is not in the index`);
     if (e.archived) fail("already-archived", `${e.id} is in the archive since ${e.archived}`, { command: `${FACTORY} memory restore ${e.id}` });
-    shelve(e, why);
+    // A rule, a preference or a correction is what each session must read: it leaves the index
+    // only with a reason, which the entry keeps.
+    const force = typeof flags.force === "string" ? oneLine(flags.force, "--force").replace(/\s+/g, " ").trim() : "";
+    if (INDEX_TYPES.includes(e.type) && !force) {
+      fail("index-type", `${e.id} is a ${e.type}: each session reads it in the index. To move it anyway, say why: ${FACTORY} memory archive ${e.id} --force "<why it no longer needs the index>"`);
+    }
+    shelve(e, [why, force ? `a ${e.type}, moved with the reason: ${force}` : ""].filter(Boolean).join("; "));
     // The file first: the entry leaves memory.md only when its file holds it.
     memoryWriteEntryFile(root, e);
     const count = memoryWrite(root, mem.entries, mem.tail, mem.keep);
@@ -13345,7 +13417,7 @@ function memoryArchiveAuto(root, dry) {
           "",
           ...(plan.move.length ? plan.move.map(({ e, why }) => `- ${e.id} ${e.title} (${why}) - undo: ./factory memory restore ${e.id}`) : ["- none"]),
           "",
-          "An agent must read each of these: the title names a ticket or a milestone, and the entry can hold a live decision. Move it, or keep it.",
+          "An agent must read each of these: each looks like a record of a ticket or the result of a run, and can hold a live decision. Move it, or keep it.",
           "",
           ...(plan.read.length ? plan.read.map((e) => `- ${e.id} ${e.title} - move: ./factory memory archive ${e.id} "<why>", or keep it`) : ["- none"]),
           "",
@@ -13362,9 +13434,9 @@ function memoryArchiveAuto(root, dry) {
     out(
       { status: "ok", command: "memory archive --auto", dryRun: dry, moved: plan.move.map(({ e, why }) => ({ id: e.id, title: e.title, why })), toRead: plan.read.map((e) => ({ id: e.id, title: e.title })), duplicates: dupIds, kept: plan.keep.length, index, ...(list ? { list } : {}) },
       `${dry ? "memory archive --auto would move" : "memory archive --auto moved"} ${plural(plan.move.length, "entry", "entries")} to the archive: ${plan.move.length ? plan.move.map(({ e }) => e.id).join(", ") : "none"}` +
-        `\n  ${plural(plan.read.length, "entry", "entries")} with a ticket or milestone id in the title: an agent must read each one, and move it with ${FACTORY} memory archive <id> "<why>", or keep it` +
+        `\n  ${plural(plan.read.length, "entry", "entries")} that look like records or run results: an agent must read each one, and move it with ${FACTORY} memory archive <id> "<why>", or keep it` +
         (dupIds.length ? `\n  duplicate ids, not changed: ${dupIds.join(", ")}` : "") +
-        `\n  ${plural(plan.keep.length, "entry", "entries")} ${plan.keep.length === 1 ? "stays" : "stay"} in the index: rules, preferences, corrections, pointers, live decisions, and each line about money, security, credentials, a limit, a deploy or the user` +
+        `\n  ${plural(plan.keep.length, "entry", "entries")} ${plan.keep.length === 1 ? "stays" : "stay"} in the index. --auto moves exact copies only and lists candidates` +
         (list ? `\n  the list, with the undo command for each move and the entries to read: ${list}` : "") +
         `\n  index: ${plural(index, "line")}` + (dry && plan.move.length ? `\n  Nothing moved. ${FACTORY} memory archive --auto moves them.` : ""),
     );
@@ -13447,7 +13519,7 @@ function memorySortNote(root) {
   if (!n) return "";
   fs.mkdirSync(path.dirname(marker), { recursive: true });
   fs.writeFileSync(marker, new Date().toISOString() + "\n");
-  return `the memory index holds ${plural(n, "record")} of tickets or runs. ./factory memory archive --auto --dry-run shows them, and ./factory memory archive --auto moves them to the archive with an undo list. Rules and lines about money, security or credentials stay.`;
+  return `the memory index holds ${plural(n, "exact copy", "exact copies")} of other entries. ./factory memory archive --auto --dry-run shows them, and ./factory memory archive --auto moves them to the archive with an undo list.`;
 }
 // ─────────────────────────────────────────── attention: what the questions cost the user (F122)
 
@@ -15761,15 +15833,16 @@ HELP.status.detail +=
 HELP.review.detail += " When the user sends the page, the last line of the output is \"The user sent the page. Read the answers above and continue.\" (not with --json), and .factory/state/answered.json gets { at, kind: plan or questions, title, file, session }. Start the command as a background job of your host with a time limit, never in a detached shell, so the end of the command wakes the session.";
 HELP.questions.detail += " questions --open ends the same way as review: the last line says that the user sent the page, and .factory/state/answered.json gets kind questions.";
 // M28: a ticket in review is work, a login is one card, milestones in work, two memory shelves.
-HELP.ticket.usage += '\nfactory ticket review <id> proof|user|ticket ["<why, or which ticket>"] [--cannot "<why, and what is needed>"]\nfactory ticket move <id> in-review [--waits proof|user|ticket] [--why "<why, or which ticket>"]\nfactory ticket wait <id> --login "<name in ## Access>"\nfactory ticket new "<title>" --type bug --breaks-live';
+HELP.ticket.usage += '\nfactory ticket review <id> proof|user [--why "<what only you can try, and why I cannot>"]\nfactory ticket move <id> in-review [--waits proof|user] [--why "<what only you can try>"]\nfactory ticket wait <id> --login "<name in ## Access>"\nfactory ticket new "<title>" --type bug --breaks-live';
 HELP.ticket.detail +=
-  " F141: a ticket in review says what it waits for in review-waits: proof (a live proof that an agent can run), user (a try by the user) or ticket (another ticket, named in the reason). The move to in-review records proof when --waits is not given. A proof ticket is free work: next gives it before new work, the oldest first, with the order to prove each Done when line on the environment that it names and then move it to done; the stop check therefore does not let the session stop while one is open. --cannot records why an agent cannot prove it now, in 5 words or more; next gives it again after 24 hours, and a third --cannot in a row is refused: prove it, or hand it to the owner with review <id> user --why. user needs --why in 5 words or more; ticket needs the id of an open ticket, and it turns back to proof when that ticket is done or cancelled. The question page shows the tickets for the owner's try as one group card, and status --json has where.yourTry: { count, oldestDays }. A reason that names a login of the access list is refused: wait on the login. user and ticket hold no stop. next gives one push that lists the tickets in review with no review-waits. F142: wait --login makes a ticket wait on a login of \"## Access\" that has a check command, with no question of its own; the check runs first, and a login that works is refused. The question page has one card for each expired login with waiting tickets: \"I renewed it - check again\" runs the check and frees the tickets when it passes, Not yet parks them. next, status and the stop check run the check of such a login when its last result is older than 30 minutes, and free the tickets of a login that works. wait <id> --clear ends a login wait. F143: in a project with .factory/brief.md, new needs --serves <lines>, or --serves outside --why \"<reason>\". --breaks-live (bugs only) marks a bug that breaks live use: it is free of the limit of milestones in work, and next gives it first.";
+  " F141: a ticket in review has 2 states in review-waits. proof (the default, and the reading of no value on a ticket made from version 90 on, or of any other value): free work for an agent - next gives it before new work, the oldest first, with the order to prove each Done when line on the environment that it names and then move it to done, and the stop check holds the session while one is open. user: handed to the owner with review <id> user --why \"<5 words or more>\"; it holds no stop, status --json counts it in where.yourTry: { count, oldestDays }, and the question page shows these tickets in one try card. An agent that cannot prove a ticket now uses one of 4 exits that the owner sees, each true only while it holds: wait --login, a question (wait with --needs), block (a blocked-by), or later. block refuses a ring of blocked-by, also through 3 tickets, and a blocker that is cancelled; a ticket blocked by one in Later or parked shows in the Later list of status. next gives one push that lists the tickets in review from before version 90 with no review-waits. F142: wait --login makes a ticket wait on a login of \"## Access\" that has a check command, with no question of its own: a recent result stands, else the check runs, and a login that works, or whose check command does not exist, is refused. The question page has one card for each expired login with waiting tickets, or whose check did not answer: \"I renewed it - check again\" runs the check and frees the tickets when it passes, Not yet parks them. next, status and ticket wait run the checks of such logins side by side, with one limit of 5 seconds for all, when the last result is older than 30 minutes; each result is saved, unknown after the limit, so a check runs once in 30 minutes. In the stop hook path (next --peek) the due checks get 2 seconds in all: ok frees the tickets, anything else keeps the saved state. wait <id> --clear ends a login wait. F143: in a project with .factory/brief.md, new needs --serves <lines>, or --serves outside --why \"<reason>\". --breaks-live (bugs only) marks a bug that breaks live use: it is free of the limit of milestones in work, and next gives it before each ticket that the asking session does not have in progress, proof tickets too.";
 HELP.next.detail +=
-  " F143: at most milestones-in-work (in .factory/config, 3 by default) milestones are in work: a milestone with a ticket in progress or in review, or with a done ticket and open tickets. next gives the work of the milestones in work first, the oldest milestone first, and a ticket of another milestone only while fewer are in work; it says in one line which tickets wait for this reason. Nothing is refused.";
-HELP.brief.detail += " F143: set and add warn about a line that fits each ticket: a line with every, each, all or any before ticket, task, item, issue or work, or the word everything, or the backlog or the board as a whole.";
-HELP.memory.usage += '\nfactory memory archive <id> ["<why>"] | --auto [--dry-run]\nfactory memory restore <id>\nfactory memory find <words>\nfactory memory list --archive | --type <type>';
+  " F143: at most milestones-in-work (in .factory/config, 3 by default) milestones are in work: a milestone with a ticket that an agent can work on now - in progress, or in review for a live proof - with no hold. next gives the work of the milestones in work first, the oldest milestone first, and says in one line which tickets of other milestones wait; with no free ticket in them it gives the oldest free ticket of another milestone. next never stops while a free ticket is on the board. A bug with --breaks-live comes before each ticket that the asking session does not have in progress.";
+HELP.brief.detail += " F143: set and add warn about a line about the work items of the project: every, each, all, any, finish or close, then within 3 words ticket, tickets, backlog, open work or the board.";
+HELP.memory.usage += '\nfactory memory archive <id> ["<why>"] [--force "<why a rule, preference or correction leaves the index>"] | --auto [--dry-run]\nfactory memory restore <id>\nfactory memory find <words>\nfactory memory list --archive | --type <type>';
 HELP.memory.detail +=
-  " F144: the archive is the second shelf. An archived entry keeps its file in .factory/memory/ with the line \"Archived: <date>\", and leaves the index and the entries of memory.md; the index ends with one line that counts the archive. restore brings it back. find searches the index and the archive, at most 10 results, by shared words of the title and the text. archive --auto moves only an entry of the type record or run-result, an entry whose title and text are the same as an older entry, and the result of a run (a run id and a result word: score, passed, failed, minutes, USD, with no sentence that has must, never, always, rule or limit). It never moves a rule, a preference, a correction or a pointer, nor an entry that names money, spend, budget, USD, a cost limit, security, a secret, a credential, a key, a token, a password, production, a deletion, a wallet, a limit, a lock, a risk, a sign, the network, a deploy, a block, verify, a permission, a role, access or the user. An entry whose title starts with a ticket or milestone id is not moved: it is listed under \"An agent must read each of these\", with its command. Two entries with one id are listed under \"Duplicate ids\", and archive, restore, retire and supersede refuse that id. It writes .factory/artifacts/memory-archive-<date>.md with the undo command for each move. add --type record|run-result goes to the archive at once. start prints at most 5 entries of both shelves that fit the title and the goal of the ticket (2 shared main words or a shared id), and the count of rules. update says one time how many entries archive --auto can move. The index warning counts the index only.";
+  " F144: the archive is the second shelf. An archived entry keeps its file in .factory/memory/ with the line \"Archived: <date>\", and leaves the index and the entries of memory.md; the index ends with one line that counts the archive. restore brings it back. archive refuses a rule, a preference or a correction unless --force \"<why>\" gives a reason, which the entry keeps. find searches the index and the archive, at most 10 results, by shared words of the title and the text. --auto moves exact copies only and lists candidates: it moves an entry whose title and text are byte-equal to an older entry's (the newer id moves), and nothing else. The entries that look like a record or a run result (a title that starts with a ticket or milestone id, the type record or run-result, a run id with a result word) are listed under \"An agent must read each of these\", with the command for each. Two entries with one id are listed under \"Duplicate ids\": archive, restore, retire and supersede refuse that id, and no command writes any version of it into memory.md or its index. It writes .factory/artifacts/memory-archive-<date>.md. add --type record|run-result goes to the archive at once, because the type is the agent's own word. supersede of an archived entry needs --type. start prints at most 5 entries of both shelves that fit the title and the goal of the ticket (2 shared main words or a shared id), and the count of rules. update says one time how many entries archive --auto can move. The index warning counts the index only.";
+
 HELP.status.detail += " M28: where also has proofWaits: { count, oldestDays } for the tickets in review that wait for a live proof, and briefNoTicket: the brief lines with no ticket. The Left line names both.";
 HELP.review.usage += "\nfactory review --list";
 HELP.review.detail += " --list prints each plan with question blocks and no answer file, at any age (at most 10), and each plan that changed in the last 24 hours, with the review address of one that a review shows now, and the 3 first lines of status. It opens no page and starts no process. Answer 'where can I see the plan' with this output.";
