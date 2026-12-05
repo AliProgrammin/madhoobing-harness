@@ -1,30 +1,30 @@
 {
   "scope": "repository",
-  "result": "fail",
-  "revision": "b8212178f53960aeb77bd2a39c9117c4ce4a398c",
-  "worktree": "f8f17d248a3c210e2a4d9ffc3f7e319f33fd38f702fe6c614c451ec3fbe37611",
+  "result": "pass",
+  "revision": "f085dd5cc91d520555c04ebcf3820310172feaa1",
+  "worktree": "bf4edeef7cd9be82d4def7f1753348270496cbd0874089ba2c3638732c9f1a38",
   "environment": "darwin 24.6.0 arm64 node v22.22.3",
-  "startedAt": "2026-12-05T16:10:46.533Z",
-  "durationMs": 332234,
+  "startedAt": "2026-12-05T16:22:48.659Z",
+  "durationMs": 154259,
   "heavy": true,
   "lockWaitMs": 1,
   "checks": [
     {
       "command": "cd madhoob-harness && nice npm test",
-      "exitCode": 1,
-      "durationMs": 317908,
-      "tail": "  type: 'test'\n  ...\n# Subtest: B070 CLI-H2: a killed holder whose check still runs keeps the heavy lock\nnot ok 19 - B070 CLI-H2: a killed holder whose check still runs keeps the heavy lock\n  ---\n  duration_ms: 3805.056167\n  type: 'test'\n  location: '/Users/alihussain/Documents/Projects/Madhoobing-harness/madhoob-harness/test/review-fixes.test.mjs:273:1'\n  failureType: 'testCodeFailure'\n  error: 'the next check waited for the check of the killed holder (870 ms)'\n  code: 'ERR_ASSERTION'\n  name: 'AssertionError'\n  expected: true\n  actual: false\n  operator: '=='\n  stack: |-\n    TestContext.<anonymous> (file:///Users/alihussain/Documents/Projects/Madhoobing-harness/madhoob-harness/test/review-fixes.test.mjs:287:10)\n    process.processTicksAndRejections (node:internal/process/task_queues:103:5)\n    async Test.run (node:internal/test_runner/test:1054:7)\n    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)\n  ...\n# Subtest: B070 HOOK-M7: the board commit never takes credentials.md, even when git tracks it\nok 20 - B070 HOOK-M7: the board commit never takes credentials.md, even when git tracks it\n  ---\n  duration_ms: 4921.787833\n  type: 'test'\n  ...\n# Subtest: B070 UPD-C3: update keeps a ./factory that the project wrote itself\nok 21 - B070 UPD-C3: update keeps a ./factory that the project wrote itself\n  ---\n  duration_ms: 2179.400458\n  type: 'test'\n  ...\n1..21\n# tests 21\n# suites 0\n# pass 20\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 67045.917208"
+      "exitCode": 0,
+      "durationMs": 141955,
+      "tail": "tention.test.mjs (5/5, 2.49s)\nok   f125-lint-skills.test.mjs (5/5, 1.42s)\nok   release-flow.test.mjs (8/8, 57.40s)\nok   f123-session-review.test.mjs (12/12, 3.35s)\nok   attention-c046.test.mjs (13/13, 4.71s)\nok   plan-review.test.mjs (11/11, 7.17s)\nok   f120-decided.test.mjs (12/12, 7.47s)\nok   f130-one-page.test.mjs (8/8, 3.56s)\nok   f129-people.test.mjs (7/7, 4.89s)\nok   f128-answers.test.mjs (12/12, 8.49s)\nok   f132-owner-ticket.test.mjs (7/7, 4.56s)\nok   f128-design.test.mjs (12/12, 9.19s)\nok   f133-proof.test.mjs (7/7, 4.92s)\nok   f128-round1.test.mjs (8/8, 8.91s)\nok   f140-continue.test.mjs (3/3, 0.70s)\nok   f138-stalled.test.mjs (3/3, 1.46s)\nok   f137-later.test.mjs (5/5, 2.41s)\nok   f136-known-mode.test.mjs (6/6, 3.70s)\nok   f126-questions.test.mjs (24/24, 17.26s)\nok   f135-milestone-check.test.mjs (12/12, 10.17s)\nok   f144-memory-shelves.test.mjs (9/9, 5.28s)\nok   host-parity.test.mjs (9/9, 2.35s)\nok   sdlc-gates.test.mjs (3/3, 0.41s)\nok   memory-f121.test.mjs (12/12, 3.48s)\nok   f141-review-waits.test.mjs (17/17, 11.48s)\nok   f143-milestones-brief.test.mjs (9/9, 10.96s)\nok   vnext-f114-scout.test.mjs (5/5, 2.36s)\nok   stop-runner.test.mjs (8/8, 6.80s)\nok   vnext-f115-remote-checks.test.mjs (6/6, 4.67s)\nok   f134-where.test.mjs (5/5, 21.88s)\nok   guard-matrix.test.mjs (4/4, 11.51s)\nok   f141-no-hang.test.mjs (2/2, 18.01s)\nok   f142-login-card.test.mjs (11/11, 48.16s)\n# tests 1006\n# suites 0\n# pass 1006\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 141784"
     },
     {
       "command": "cd madhoob-harness && nice npm run test:guards",
       "exitCode": 0,
-      "durationMs": 12200,
-      "tail": "\n> madhoob-harness@0.1.0 test:guards\n> node --import ./test/setup.mjs --test test/guard-matrix.test.mjs\n\nTAP version 13\n# Subtest: 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\nok 1 - 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\n  ---\n  duration_ms: 8154.468625\n  type: 'test'\n  ...\n# Subtest: 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\nok 2 - 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\n  ---\n  duration_ms: 3657.180166\n  type: 'test'\n  ...\n# Subtest: release.mjs --check-guards reports guard changes clearly\nok 3 - release.mjs --check-guards reports guard changes clearly\n  ---\n  duration_ms: 137.726792\n  type: 'test'\n  ...\n# Subtest: build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\nok 4 - build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\n  ---\n  duration_ms: 7.127292\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12045.457959"
+      "durationMs": 10695,
+      "tail": "\n> madhoob-harness@0.1.0 test:guards\n> node --import ./test/setup.mjs --test test/guard-matrix.test.mjs\n\nTAP version 13\n# Subtest: 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\nok 1 - 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\n  ---\n  duration_ms: 7100.122875\n  type: 'test'\n  ...\n# Subtest: 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\nok 2 - 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\n  ---\n  duration_ms: 3217.269542\n  type: 'test'\n  ...\n# Subtest: release.mjs --check-guards reports guard changes clearly\nok 3 - release.mjs --check-guards reports guard changes clearly\n  ---\n  duration_ms: 138.123583\n  type: 'test'\n  ...\n# Subtest: build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\nok 4 - build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\n  ---\n  duration_ms: 7.009333\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 10535.214166"
     },
     {
       "command": "node madhoob-harness/scripts/release.mjs --check",
       "exitCode": 0,
-      "durationMs": 2125,
+      "durationMs": 1608,
       "tail": "release check: ok"
     }
   ],
