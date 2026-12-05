@@ -18,7 +18,7 @@ Ship a faster, cleaner, better-guarded harness with OpenCode and Codex parity, A
 - [x] One-page Architecture block and release-readiness check are wired for new projects and high-risk or production work
 - [x] Shared command guards and compaction recovery run on OpenCode and Codex without breaking Claude Code
 - [x] CLI sources are reorganized into clean domain modules with full tests green
-- [ ] Paired 4-task benchmark report is published in madhoob-harness/docs/benchmark-results.md
+- [x] Paired 4-task benchmark report is published in madhoob-harness/docs/benchmark-results.md
 - [x] Independent blind verification passes before release
 
 Proof rounds: 1

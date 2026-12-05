@@ -159,3 +159,8 @@ When a user-facing ticket is done, add or correct its entry.
 - Get to it: `.factory/hooks/guard-engine.mjs`, `.factory/hooks/recovery-engine.mjs`, `.opencode/plugins/keep-going.js`, and `.codex/hooks.json`.
 - Use it: OpenCode enforces command guards on `tool.execute.before` and injects board recovery on `experimental.session.compacting`. Codex wires `PreToolUse` (`codex-guard.mjs`) and `SessionStart` (`codex-recovery.mjs`) alongside `Stop`.
 - Traps: Codex hooks require `/hooks` trust after any script edit; Cursor remains Stop-hook only.
+
+### Paired 4-task benchmark runner and report (F151)
+- Get to it: `madhoob-harness/scripts/benchmark.mjs` and `madhoob-harness/docs/benchmark-results.md`.
+- Use it: run `node madhoob-harness/scripts/benchmark.mjs --dry-run` to validate the 4 hidden evaluators fail on baseline, or `--runner codex|opencode|claude --out <path>` to execute matched plain-vs-harness runs on isolated temp checkouts.
+- Traps: `--runner claude` requires an active Claude Code OAuth session; `--runner codex` uses `-C <tmp> -s workspace-write --dangerously-bypass-hook-trust --ephemeral` so hooks execute safely inside temp directories only.
