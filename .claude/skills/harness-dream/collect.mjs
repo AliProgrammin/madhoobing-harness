@@ -23,7 +23,8 @@ const arg = (name) => {
 };
 const last = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, "utf8")) : null;
 const days = Number(arg("--days") || 7);
-const since = arg("--since") || last?.at || new Date(Date.now() - days * 86400000).toISOString();
+// --since wins, then --days, then the time of the last run, then 7 days.
+const since = arg("--since") || (arg("--days") ? new Date(Date.now() - days * 86400000).toISOString() : last?.at) || new Date(Date.now() - days * 86400000).toISOString();
 if (Number.isNaN(Date.parse(since))) {
   console.error(`error: --since is not a time: ${since}`);
   process.exit(2);
