@@ -60,6 +60,33 @@ it with `./factory milestone check <id> --reviewed "<what you reviewed and what 
 `./factory milestone budget <id> 4h`. When the work passes it, `next` says so: record the rest with
 `./factory ticket later <id> "<why>"` and continue with the next scope.
 
+A ticket in review says what it waits for: `./factory ticket review <id> proof|user|ticket`. The
+move to in-review records `proof` when you give no `--waits`. A `proof` ticket is your work: prove
+each "Done when" line on the environment that it names, record the evidence, and move it to done.
+When you cannot prove it now: `./factory ticket review <id> proof --cannot "<why, and what is
+needed>"`. A ticket that needs a login waits on it: `./factory ticket wait <id> --login "<name>"`.
+One card on the question page asks for each expired login, and `next` frees the tickets when the
+check passes.
+
+At most 3 milestones are in work (`milestones-in-work:` in `.factory/config`). `next` finishes the
+oldest first. A bug that breaks live use is free of the limit: `ticket new --type bug --breaks-live`.
+In a project with a brief, each new ticket names its line: `--serves R2`, or `--serves outside
+--why "<reason>"`.
+
+The memory has 2 shelves. The index holds rules, preferences and live decisions. The archive holds
+records of tickets and results of runs: `./factory memory add --type record|run-result` goes there
+at once, `./factory memory archive --auto` moves the records, `./factory memory find <words>`
+searches both, and `start` prints the entries that fit the ticket.
+
+Where the user reads a plan, a question or the state:
+
+- A plan, a question for the user, or a status is never a new HTML page. A plan is a file in
+  `.factory/plans/` that the user reads on the review page: `./factory review <plan>`.
+- When the user asks where to see a plan or the state, give the path or the review link, and the
+  3 first lines of `./factory status`: `./factory review --list` prints both. Make no new page for it.
+- Open a browser window only when the user asks for it, or when you start a review page for the
+  user's answers. A mock or a diagram goes inside the plan.
+
 `./factory ticket later <id> "<why>"` takes work out of the work of now: `next` does not give it.
 `./factory ticket now <id>` brings it back. `status --json` lists it in `later`, with parked work.
 

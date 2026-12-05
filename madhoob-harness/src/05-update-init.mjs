@@ -832,9 +832,12 @@ function cmdUpdate(positional, flags) {
   if (divergence) lines.push(`  ${divergence}`);
   const driftText = driftLines(drift);
   if (driftText) lines.push(driftText.trimStart());
+  // F144: one time, how many records the memory archive can take.
+  const memorySort = memorySortNote(root);
+  if (memorySort) lines.push(`  ${memorySort}`);
 
   out(
-    { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement,
+    { status: "ok", command: "update", project: root, updated: true, version: VERSION, files, skills: stale, agreement, ...(memorySort ? { memorySort } : {}),
       surfaces, ...(DRY_RUN ? { dryRun: true } : {}), ...(retiredHooks.length ? { retired: retiredHooks } : {}),
       ...(kept.length ? { kept } : {}), ...(divergence ? { divergence, extraLines } : {}),
       ...(codexNote ? { codexSkillsNote: codexNote } : {}),

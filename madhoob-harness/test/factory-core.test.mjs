@@ -450,7 +450,8 @@ test("every next result carries an actionable hint", () => {
 
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   const review = json(["next"], { cwd: dir }).data.hint;
-  assert.match(review, /Review F001 against its Done when list/);
+  // F141: a move to in-review with no --waits records proof: the hint is the live proof.
+  assert.match(review, /F001 waits for a live proof\. Prove each "Done when" line/);
   assert.match(review, /\.\/factory ticket move F001 done/);
   assert.match(review, /Nothing on this board waits on the user/, "no gates in a fresh project");
 

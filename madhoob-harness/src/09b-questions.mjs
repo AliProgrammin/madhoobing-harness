@@ -416,6 +416,8 @@ function questionCards(root, offset = 0) {
     if (!q.needs) legacy.push({ ...base, on: q.text });
     else cards.push({ ...base, header: cardHeader("", question, q.needs), needs: q.needs, default: questionDefault(q), context: q.context || "", tried: q.tried || "", options: Array.isArray(q.options) ? q.options : [], yes: q.yes || "", recommend: q.recommend || "", why: q.why || "", blocker: q.blocker || "", rechecked: q.rechecked || null, on: q.text });
   }
+  // F142: one card for each expired login with tickets that wait, not one for each ticket.
+  cards.push(...loginCards(root, readTickets(root)));
   cards.sort((a, b) => String(a.asked || "").localeCompare(String(b.asked || "")) || a.item.localeCompare(b.item));
   const byBlocker = new Map();
   for (const c of cards) if (c.blocker) byBlocker.set(blockerKey(c.blocker), [...(byBlocker.get(blockerKey(c.blocker)) || []), c]);
@@ -578,6 +580,11 @@ function renderQuestionPage(root, order, plan = null) {
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
+    if (card.login) {
+      lines.push(":::question", `${headline(card)}: ${card.question}`, "", `The tickets: ${card.titles.join("; ")}.`, "", ...(card.renew ? [`Renew it: ${card.renew}`, ""] : []), "With no answer: the tickets wait, and the agent checks the login every 30 minutes.", "", ...loginOptions(card).map((o) => `- [ ] ${o}`), "", ":::", "");
+      spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
+      continue;
+    }
     const { options, recommended } = cardOptions(card);
     lines.push(":::question", `${headline(card)}: ${card.question}`, "");
     if (cardKind(card) === "old") lines.push(OLD_CARD_LINE, "");
@@ -603,7 +610,7 @@ function staleCards(cards) {
     return !Number.isFinite(t) || t <= limit;
   };
   return cards
-    .filter((c) => Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
+    .filter((c) => !c.login && Number.isFinite(Date.parse(c.asked || "")) && old(c.asked) && old(c.rechecked))
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -632,7 +639,7 @@ function pageCards(order, page) {
 function noChoiceCards(cards) {
   const choices = '--option "<label> - <what it means and what it costs>" --option "<label> - <what it means and what it costs>"';
   return cards
-    .filter((c) => cardKind(c) === "old")
+    .filter((c) => !c.login && cardKind(c) === "old")
     .map((c) => ({
       item: c.item,
       header: c.header,
@@ -1085,6 +1092,7 @@ function applyQuestionReview(root, review, { record = null } = {}) {
   const skipped = [];
   const used = new Set();
   const groupAnswers = [];
+  const loginAnswers = [];
   const clean = (s) => (s ? redact(root, oneLine(String(s).replace(/[\r\n]+/g, " "), "the answer")) : "");
   for (const a of all) {
     const ref = refOf(a.header);
@@ -1100,6 +1108,10 @@ function applyQuestionReview(root, review, { record = null } = {}) {
       continue;
     }
     const card = hits[0];
+    if (card.login) {
+      loginAnswers.push({ card, a });
+      continue;
+    }
     if (card.group) {
       groupAnswers.push({ ...groupOfAnswer(a, card), n: a.n, note: clean(a.note) });
       continue;
@@ -1210,6 +1222,12 @@ function applyQuestionReview(root, review, { record = null } = {}) {
       followed.push(...followBlocker(root, p.name, p.state));
     }
   });
+  // F142: a login card: check the login again, or park its tickets.
+  for (const { card, a } of loginAnswers) {
+    const r = applyLoginAnswer(root, card, a, stamp);
+    if (r) applied.push({ n: a.n, ticket: null, question: card.question, ...r });
+    else skipped.push({ n: a.n, header: a.header, item: card.item, why: `a login card takes one of its 2 buttons: "${RENEWED}" or "Not yet"` });
+  }
   const page = writeQuestionPage(root);
   // F128: the cards that were not on the page of this review wait on the next page.
   const seen = new Set((record?.cards || []).map((c) => c.item));

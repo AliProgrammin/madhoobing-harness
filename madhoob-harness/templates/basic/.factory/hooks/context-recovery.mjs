@@ -48,9 +48,14 @@ try {
   // No payload is not a reason to stay silent: the board is worth printing either way.
 }
 
-// The matcher in settings.json already narrows this to a compaction. Checking the
-// source again costs nothing and keeps the script honest if it is ever wired wider.
-if (input.source && input.source !== "compact") say("");
+// Where the user reads a plan, a question or the state. Each session gets these lines at its
+// start, not only a grilling round: an agent that made its own HTML page for a plan and opened
+// it took the attention of the user.
+const PAGE_RULES = [
+  "A plan, a question for the user, or a status is never a new HTML page. A plan is a file in .factory/plans/ that the user reads on the review page: ./factory review <plan>.",
+  "When the user asks where to see a plan or the state, give the path or the review link, and the 3 first lines of ./factory status: ./factory review --list prints both. Make no new page for it.",
+  "Open a browser window only when the user asks for it, or when you start a review page for the user's answers. A mock or a diagram goes inside the plan.",
+];
 
 function findRoot(from) {
   let dir = path.resolve(from || process.cwd());
@@ -64,6 +69,10 @@ function findRoot(from) {
 
 const root = findRoot(input.cwd);
 if (!root) say("");
+
+// A session that starts, resumes or clears gets the page rules only. A compaction gets the work
+// in flight too, read from the files.
+if (input.source && input.source !== "compact") say(PAGE_RULES.join("\n"));
 
 function ticketsIn(status) {
   try {
@@ -269,6 +278,8 @@ function render() {
     "Nothing above is proof that a check is green now. Re-run what your change can reach.",
     "",
     ...memoryLines,
+    "",
+    ...PAGE_RULES,
     "",
     state.hintText ? `Next: ${state.hintText}` : "",
   ]

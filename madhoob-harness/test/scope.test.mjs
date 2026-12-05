@@ -57,6 +57,14 @@ function project({ git = false } = {}) {
 
 const skill = (name) => fs.readFileSync(path.join(BASIC, ".claude/skills", name, "SKILL.md"), "utf8").replace(/\s+/g, " ");
 
+// F143: ticket new refuses a ticket with no line of the brief; a ticket from before can still have none.
+function noServes(dir, title) {
+  const r = json(["ticket", "new", title, "--serves", "outside", "--why", "old"], dir).data;
+  const f = path.join(dir, r.path);
+  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replace(/^serves:.*\n/m, "").replace(/^outside-why:.*\n/m, ""));
+  return r.item;
+}
+
 // ─────────────────────────────────────────── F090: the brief and the serves line
 
 test("F090: brief set writes numbered lines in the user's words and brief prints them", () => {
@@ -90,7 +98,7 @@ test("F090: ticket new takes --serves, and a line that is not in the brief is an
   const ok = json(["ticket", "new", "Build the first", "--serves", "r1,R2"], dir);
   assert.equal(ok.code, 0);
   assert.match(fs.readFileSync(path.join(dir, ok.data.path), "utf8"), /^serves: \[R1, R2\]$/m);
-  const outside = json(["ticket", "new", "Add a dashboard", "--serves", "outside"], dir);
+  const outside = json(["ticket", "new", "Add a dashboard", "--serves", "outside", "--why", "not agreed yet"], dir);
   assert.match(fs.readFileSync(path.join(dir, outside.data.path), "utf8"), /^serves: outside$/m);
   const bad = json(["ticket", "new", "Something", "--serves", "R7"], dir);
   assert.equal(bad.code, 2);
@@ -102,9 +110,9 @@ test("F090: brief outside lists the open tickets that serve no line or say outsi
   const { dir } = project();
   run(["brief", "set", "First need\nSecond need"], dir);
   json(["ticket", "new", "Serves one", "--serves", "R1"], dir);
-  json(["ticket", "new", "Add CI", "--serves", "outside"], dir);
-  json(["ticket", "new", "No serves line"], dir);
-  const gone = json(["ticket", "new", "Cancelled outside", "--serves", "outside"], dir).data.item;
+  json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir);
+  noServes(dir, "No serves line");
+  const gone = json(["ticket", "new", "Cancelled outside", "--serves", "outside", "--why", "not agreed yet"], dir).data.item;
   run(["ticket", "move", gone, "cancelled"], dir);
   const { code, data } = json(["brief", "outside"], dir);
   assert.equal(code, 0);
@@ -160,7 +168,7 @@ test("F090: status, report and next show the tickets outside the brief, and next
   const { dir } = project();
   run(["brief", "set", "First need"], dir);
   json(["ticket", "new", "In scope", "--serves", "R1"], dir);
-  const outside = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
+  const outside = json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir).data.item;
   assert.equal(json(["status"], dir).data.brief.outside, 1);
   assert.match(run(["status"], dir).stdout, /outside the brief: 1 open ticket/);
   const report = json(["report", "the app", "it runs"], dir).data;
@@ -170,14 +178,14 @@ test("F090: status, report and next show the tickets outside the brief, and next
   assert.deepEqual(first.outsideBrief.tickets, [outside]);
   assert.equal(json(["next"], dir).data.outsideBrief, undefined, "said once, not on every next");
   // A new ticket outside the brief changes the list, so next says it again.
-  json(["ticket", "new", "Add a dashboard"], dir);
+  json(["ticket", "new", "Add a dashboard", "--serves", "outside", "--why", "not agreed yet"], dir);
   assert.equal(json(["next"], dir).data.outsideBrief.count, 2);
 });
 
 test("F090: nothing refuses work because of the brief", () => {
   const { dir } = project();
   run(["brief", "set", "First need"], dir);
-  const id = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
+  const id = json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir).data.item;
   assert.equal(json(["next"], dir).data.action, "ask");
   for (const status of ["in-progress", "in-review", "done"]) assert.equal(run(["ticket", "move", id, status], dir).code, 0);
 });
@@ -396,8 +404,8 @@ function hook(dir, input = {}) {
 test("B066: in a project with a brief, next gives brief work first and never offers outside work beside it", () => {
   const { dir } = project();
   run(["brief", "set", "First need"], dir);
-  const out1 = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
-  json(["ticket", "new", "No serves line"], dir);
+  const out1 = json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir).data.item;
+  noServes(dir, "No serves line");
   const inside = json(["ticket", "new", "Build the need", "--serves", "R1"], dir).data.item;
   const next = json(["next", "--peek"], dir).data;
   assert.equal(next.action, "implement");
@@ -410,7 +418,7 @@ test("B066: in a project with a brief, next gives brief work first and never off
 test("B066: when only outside work is left, next names the ask and the path after the user's yes", () => {
   const { dir } = project();
   run(["brief", "set", "First need"], dir);
-  const id = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
+  const id = json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir).data.item;
   const { data } = json(["next"], dir);
   assert.equal(data.action, "ask");
   assert.equal(data.item, id);
@@ -452,7 +460,7 @@ test("B066: in mode cloud, next gives the ticket wait path", () => {
   const config = path.join(dir, ".factory/config");
   fs.writeFileSync(config, fs.readFileSync(config, "utf8").replace(/^mode: local$/m, "mode: cloud"));
   run(["brief", "set", "First need"], dir);
-  const id = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
+  const id = json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir).data.item;
   const { data } = json(["next", "--peek"], dir);
   assert.equal(data.action, "ask");
   assert.match(data.hint, /Nobody is at the keyboard \(mode: cloud\)/);
@@ -464,7 +472,7 @@ test("B066: every session hears about the outside list once", () => {
   const { dir } = project();
   run(["brief", "set", "First need"], dir);
   json(["ticket", "new", "Build", "--serves", "R1"], dir);
-  json(["ticket", "new", "Add CI", "--serves", "outside"], dir);
+  json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir);
   assert.equal(json(["next"], dir, { FACTORY_SESSION: "one" }).data.outsideBrief.count, 1);
   assert.equal(json(["next"], dir, { FACTORY_SESSION: "two" }).data.outsideBrief.count, 1);
   assert.equal(json(["next"], dir, { FACTORY_SESSION: "one" }).data.outsideBrief, undefined);
@@ -473,7 +481,7 @@ test("B066: every session hears about the outside list once", () => {
 test("B066: the stop hook names the ask, not a build, for work outside the brief", () => {
   const { dir } = project();
   run(["brief", "set", "First need"], dir);
-  const id = json(["ticket", "new", "Add CI", "--serves", "outside"], dir).data.item;
+  const id = json(["ticket", "new", "Add CI", "--serves", "outside", "--why", "not agreed yet"], dir).data.item;
   const first = hook(dir);
   assert.equal(first.decision, "block");
   assert.doesNotMatch(first.reason, /Build it|unblocked work/);
@@ -505,6 +513,9 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     say();
     say({ stop_hook_active: true });
     cli("ticket", "move", "F001", "in-review");
+    // F141: a ticket in review from before review-waits, as both versions read it.
+    const inReview = path.join(dir, ".factory/tickets/in-review/F001-one.md");
+    fs.writeFileSync(inReview, fs.readFileSync(inReview, "utf8").replace(/^review-(?:waits|why|since):.*\n/gm, ""));
     say({ stop_hook_active: true });
     // F126: a wait from before the gate, as both versions read it. The old CLI has no --needs.
     legacyWait(dir, "F002", "Which colour?");

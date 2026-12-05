@@ -510,17 +510,20 @@ function whereStanding(root, tickets) {
   const active = milestones.filter((m) => open.some((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase()));
   const last = [...milestones].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1))).pop();
   const goal = (active.length ? active : last ? [last] : []).map((m) => `${m.id} ${m.title}`.trim()).join("; ");
-  const noTicket = lines ? lines.filter((l) => !l.tickets).length : 0;
+  const briefNoTicket = lines ? lines.filter((l) => !l.tickets).map((l) => l.id) : [];
+  const noTicket = briefNoTicket.length;
+  const proofWaits = proofWaitsStanding(root, tickets);
   const names = open.slice(0, 3).map((t) => t.title || t.id).join("; ");
   const left = finished
     ? "Nothing is left."
     : [
         open.length ? `${plural(open.length, "open ticket")}${waits.length ? `, ${waits.length} ${waits.length === 1 ? "waits" : "wait"} on the user` : ""}: ${names}${open.length > 3 ? `; and ${open.length - 3} more` : ""}.` : "",
         theirs.length ? forYou : "",
-        noTicket ? `${plural(noTicket, "line")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
+        proofWaits.count ? `${plural(proofWaits.count, "ticket")} ${proofWaits.count === 1 ? "waits" : "wait"} for a live proof by an agent, the oldest for ${plural(proofWaits.oldestDays, "day")}.` : "",
+        noTicket ? `${briefNoTicket.join(", ")} of the brief ${noTicket === 1 ? "has" : "have"} no ticket.` : "",
       ].filter(Boolean).join(" ") || `${linesTotal - linesWork} of ${linesTotal} lines of the brief do not work yet.`;
   const expired = accessList(root).filter((l) => l.state === "expired").map((l) => l.name);
-  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length };
+  return { finished, goal, linesWork, linesTotal, open: whereToOpen(root), left, expired, forYou: theirs.length, agentOpen: open.length, proofWaits, briefNoTicket };
 }
 
 function whereLines(where) {

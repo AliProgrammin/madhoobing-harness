@@ -109,3 +109,28 @@ When a user-facing ticket is done, add or correct its entry.
 - Get to it: `./factory review <plan>` or `./factory questions --open`, started as a background job of the host.
 - Use it: on send, the last line is "The user sent the page. Read the answers above and continue.", and `.factory/state/answered.json` gets { at, kind, title, file, session }.
 - Traps: with --json the line is not printed. A closed page with no answer writes nothing.
+
+### A ticket in review is work for an agent (F141)
+- Get to it: `./factory ticket move <id> in-review [--waits proof|user|ticket]`, `./factory ticket review <id> ...`, `./factory next`.
+- Use it: a proof ticket comes first in next, the oldest first, and holds the stop. `--cannot "<why>"` holds for 24 hours. The 3 lines show the count and the oldest age.
+- Traps: the move records proof when --waits is not given. A reason that names a login is refused: wait on the login.
+
+### One card for an expired login (F142)
+- Get to it: `./factory ticket wait <id> --login "<name>"`, then `./factory questions`.
+- Use it: one card for each expired login with its tickets and the renew command. "I renewed it - check again" frees the tickets when the check passes. next and status check every 30 minutes.
+- Traps: the login needs a `check:` command in `## Access`. No banner comes at once.
+
+### Milestones in work and the brief link (F143)
+- Get to it: `milestones-in-work:` in `.factory/config`, `ticket new --serves`, `brief set`.
+- Use it: next opens no new milestone while the limit is reached and says so; `--breaks-live` bugs are free of it. With a brief, a new ticket needs `--serves` or `--serves outside --why`.
+- Traps: a catch-all line of the brief gets a warning, not a refusal.
+
+### A memory with 2 shelves (F144)
+- Get to it: `./factory memory archive|restore|find`, `memory list --archive`, `start <id>`.
+- Use it: `archive --auto` moves records with an undo list in `.factory/artifacts/`. start prints the entries that fit the ticket and the count of rules.
+- Traps: a rule, a preference, a correction, a pointer, or a line about money, security, credentials or the user never moves by --auto.
+
+### Where the user sees a plan (F141)
+- Get to it: `./factory review --list`, and the session-start text of `.factory/hooks/context-recovery.mjs`.
+- Use it: the plans that wait or changed in 24 hours, with the review address, and the 3 lines of status. No page opens.
+- Traps: the session-start text reaches Claude Code only; other hosts read the harness-cli skill.

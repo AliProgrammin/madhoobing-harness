@@ -35,7 +35,8 @@ test("F136: in the known mode next says that a normal-risk ticket needs its gree
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   const review = json(["next"], { cwd: dir }).data;
   assert.doesNotMatch(review.hint, /green checks and one review/);
-  assert.match(review.hint, /^Check F001 against its Done when list with its green checks\./);
+  // M28: a ticket in review waits for a live proof; the known-mode line follows it.
+  assert.match(review.hint, /^F001 waits for a live proof\.[^\n]* Known mode: a normal-risk ticket needs its green checks only\./);
   // The texts that the agent follows say the same.
   assert.match(fs.readFileSync(path.join(SKILLS, "verify/SKILL.md"), "utf8"), /In the known mode \(`\.\/factory goal mode known`\), a normal-risk ticket needs its green checks only/);
   assert.match(fs.readFileSync(path.join(SKILLS, "grilling/SKILL.md"), "utf8"), /Mode: How do I build this goal\?/);

@@ -148,8 +148,11 @@ need.
 
 ## Hand a page to the user
 
-To show the user a page (a review, the running app, a report), write its url where the app that
-shows this project looks for it. Name the url in your reply also:
+A plan, a question or a status is never a page of its own: it is a plan file on the review page
+(`./factory review <plan>`), and `./factory review --list` says where it is.
+
+To show the user a page (a review, the running app), write its url where the app that shows this
+project looks for it. Name the url in your reply also:
 
 ```
 mkdir -p .factory/state && echo "<url>" > .factory/state/browser.url

@@ -26,7 +26,7 @@ test("F134: status and report start with 3 lines, and status --json has the same
   const dir = project();
   // An old project with no part and no brief still answers.
   const old = json(["status"], { cwd: dir }).data.where;
-  assert.deepEqual(old, { finished: true, goal: "", linesWork: null, linesTotal: null, open: [], left: "Nothing is left.", expired: [], forYou: 0, agentOpen: 0 });
+  assert.deepEqual(old, { finished: true, goal: "", linesWork: null, linesTotal: null, open: [], left: "Nothing is left.", expired: [], forYou: 0, agentOpen: 0, proofWaits: { count: 0, oldestDays: null }, briefNoTicket: [] });
   setPart(dir, "Where to open it", ["- staging: https://staging.example.com", "- production: https://example.com"]);
   json(["milestone", "new", "Checkout"], { cwd: dir });
   json(["brief", "set", "Pay with a card\nGet a receipt"], { cwd: dir });
@@ -37,7 +37,7 @@ test("F134: status and report start with 3 lines, and status --json has the same
   assert.deepEqual(where, {
     finished: false, goal: "M1 Checkout", linesWork: 1, linesTotal: 2,
     open: [{ env: "staging", url: "https://staging.example.com" }, { env: "production", url: "https://example.com" }],
-    left: "1 open ticket: Receipt mail.", expired: [], forYou: 0, agentOpen: 1,
+    left: "1 open ticket: Receipt mail.", expired: [], forYou: 0, agentOpen: 1, proofWaits: { count: 0, oldestDays: null }, briefNoTicket: [],
   });
   const lines = text(dir, ["status"]).split("\n");
   assert.deepEqual(lines.slice(0, 4), [

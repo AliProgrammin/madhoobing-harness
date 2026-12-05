@@ -9,7 +9,15 @@ function cmdTicketNew(root, positional, flags) {
 
   // The brief lines the ticket serves. Only a project with a brief writes the line at all.
   const { brief, serves } = parseServes(root, flags.serves);
+  // F143: in a project with a brief, each new ticket names its line, or says outside and why.
+  if (brief && !serves.length) {
+    fail("needs-serves", `${PATHS.brief} exists, so a new ticket names the line that it serves: --serves <R1,R2>, or --serves outside --why "<reason>". The lines: ${brief.map((l) => `${l.id}. ${l.text}`).join("; ") || "none"}`, { command: `${FACTORY} brief` });
+  }
+  const outsideWhy = serves.includes("OUTSIDE") ? oneLine(String(flags.why || ""), "--why").replace(/\s+/g, " ").trim() : "";
+  if (brief && serves.includes("OUTSIDE") && !outsideWhy) fail("needs-serves", `a ticket outside the brief says why: --serves outside --why "<reason>"`, { command: `${FACTORY} brief` });
   const servesLine = !brief && !serves.length ? null : `serves:${serves.length ? " " + servesValue(serves) : ""}`;
+  const typeName = (flags.type || "feature").toLowerCase();
+  if (flags["breaks-live"] && typeName !== "bug") fail("bad-args", "--breaks-live is for a bug that breaks live use: add --type bug");
   oneLine(flags.touches, "--touches");
   const touches = flags.touches === undefined ? [] : parseTouches(root, flags.touches);
 
@@ -65,6 +73,8 @@ function cmdTicketNew(root, positional, flags) {
       "waiting-on:",
       `owner: ${owner}`,
       ...(servesLine ? [servesLine] : []),
+      ...(outsideWhy ? [`outside-why: ${redact(root, outsideWhy)}`] : []),
+      ...(flags["breaks-live"] ? ["breaks-live: yes"] : []),
       ...(touches.length ? [`touches: [${touches.join(", ")}]`] : []),
       ...(goalProof ? [`proof: ${goalProof}`] : []),
       // F132: the owner checks apply to a ticket made from this version on.
@@ -337,6 +347,15 @@ function cmdEvidence(root, kind, positional) {
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
   if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] [--context "<what the work is>"] [--tried "<what you tried>"] [--blocker "<name>"] [--to requester|admin]   # or --clear`);
+  // F142: a ticket that needs a login waits on the login, with no question of its own.
+  if (flags.login !== undefined) {
+    if (flags.clear || what || flags.needs) fail("bad-args", `--login takes no question, no --needs and no --clear: ${FACTORY} ticket wait ${id} --login "<name of a login in ## Access>"`);
+    return waitOnLogin(root, id, flags.login);
+  }
+  if (flags.clear) {
+    const t = findTicket(root, id);
+    if (t?.login) withBoardLock(root, () => dropFields(root, findTicket(root, id), (key) => key === "login" || key === "login-since"));
+  }
   if (!flags.clear && !what) {
     fail("bad-args", "say what the ticket waits on, in one line, and the default you take if the user does not answer - or pass --clear", {
       command: `${FACTORY} ticket wait ${id} "Can you make an admin token at /settings/api-tokens? - default: I test against the sandbox" --needs access --yes "I test the admin page against the live API with your token" --context "the sign-in test of the admin page" --tried "the CLI and the API have no command that makes a token"`,
@@ -759,6 +778,8 @@ function cmdTicketMove(root, positional, flags = {}) {
   }
   const recordFeed = status === "done" && (flags.behavior !== undefined || flags.where !== undefined || flags.status !== undefined);
   if (recordFeed && flags.status !== undefined) inferChangeStatus(flags.where, flags.status);
+  const review = status === "in-review" && flags.waits !== undefined ? reviewAtMove(flags) : null;
+  if (flags.waits !== undefined && status !== "in-review") fail("bad-args", "--waits goes with the move to in-review");
   const me = callerOf(flags);
   if (flags.as) beat(root, me);
 
@@ -766,7 +787,7 @@ function cmdTicketMove(root, positional, flags = {}) {
     const ticket = findTicket(root, id);
     if (!ticket) fail("no-such-ticket", `no ticket with id ${id}`);
     const from = guardHeld(root, ticket, flags);
-    const { body, human } = moveTicket(root, ticket, status, me, from);
+    const { body, human } = moveTicket(root, ticket, status, me, from, review);
     if (recordFeed) {
       body.change = recordChange(root, {
         id: ticket.id,
@@ -803,9 +824,14 @@ function cmdStart(root, positional, flags = {}) {
   const slotLine = slotInfo
     ? `\n  slot ${slotInfo.slot} (${slotInfo.name})${slotInfo.again ? " - already yours" : ""}`
     : "";
+  // F144: the memory that fits the words of the ticket, from the index and the archive.
+  let fit = null;
+  try {
+    fit = memoryFit(root, findTicket(root, id));
+  } catch {}
   out(
-    { ...moved.body, command: "start", ...(slotInfo ? { slot: slotInfo } : {}) },
-    moved.human + slotLine,
+    { ...moved.body, command: "start", ...(slotInfo ? { slot: slotInfo } : {}), ...(fit ? { memory: fit } : {}) },
+    moved.human + slotLine + memoryFitLines(fit),
   );
 }
 
@@ -891,7 +917,7 @@ function cmdTicketRelease(root, positional, flags = {}) {
 }
 
 /** Move one ticket and say what the move did. The caller holds the board lock. */
-function moveTicket(root, ticket, status, session, takenFrom) {
+function moveTicket(root, ticket, status, session, takenFrom, review = null) {
   // F132, F133: a ticket that an owner cannot read cold, or with no proof that the user asked
   // for, does not reach in-review or done. The refusal exits before anything moves.
   const unclear = ownerCheck(root, ticket, status);
@@ -946,6 +972,11 @@ function moveTicket(root, ticket, status, session, takenFrom) {
     if (ticket.later && ["in-progress", "in-review", "done"].includes(status)) dropFields(root, moved, (key) => key === "later" || key === "later-why");
     // F136: the clock of a scope with a budget starts at its first ticket in progress.
     if (status === "in-progress") startBudgetClock(root, ticket.milestone);
+    // F141: a ticket in review says what it waits for. With no word from the agent: a live proof.
+    if (status === "in-review") {
+      setReviewWaits(root, moved, review?.kind || ticket.reviewWaits || "proof", review ? review.why : ticket.reviewWhy);
+      setField(root, moved, "review-since", new Date(attentionNow()).toISOString());
+    }
     // The claim tells every other checkout who holds it now.
     const holder = takes ? session : ticket.session;
     if ((status === "in-progress" || status === "in-review") && holder) writeClaim(root, ticket.id, holder, "move");

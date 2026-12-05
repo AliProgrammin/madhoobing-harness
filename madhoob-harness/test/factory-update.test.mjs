@@ -480,13 +480,16 @@ test("the recovery hook reads the board and the briefs back after a compaction",
   assert.match(said.additionalContext, /npm test/, "and the last recorded green check run");
 });
 
-test("the recovery hook says nothing when the session did not come from a compaction", () => {
+test("the recovery hook gives a session that did not come from a compaction the page rules only", () => {
   const dir = project();
   const raw = execFileSync(process.execPath, [path.join(dir, ".factory/hooks/context-recovery.mjs")], {
     input: JSON.stringify({ source: "startup", cwd: dir }),
     encoding: "utf8",
   });
-  assert.equal(raw, "");
+  // F141 (plans): each session reads where the user sees a plan. The board comes after a compaction only.
+  const text = JSON.parse(raw).hookSpecificOutput.additionalContext;
+  assert.match(text, /^A plan, a question for the user, or a status is never a new HTML page\./);
+  assert.doesNotMatch(text, /The board:/);
 });
 
 test("the commit-msg hook warns on a message with no ticket id, and never blocks", () => {
@@ -567,7 +570,8 @@ test("with review gates off, in-review work is pushed, not parked", () => {
 
   const r = hook(dir);
   assert.equal(r.decision, "block");
-  assert.match(r.reason, /Review F001 against its Done when list/);
+  // F141: a ticket in review that waits for a live proof is work: the push names the proof.
+  assert.match(r.reason, /F001 waits for a live proof/);
   assert.match(r.reason, /Nothing on this board waits on the user/);
 });
 

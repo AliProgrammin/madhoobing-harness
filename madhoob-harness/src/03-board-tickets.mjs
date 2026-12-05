@@ -377,6 +377,16 @@ function readTickets(root) {
         proof: PROOF_KINDS.includes(String(data.proof || "").trim().toLowerCase()) ? String(data.proof).trim().toLowerCase() : "",
         later: String(data.later || "").trim(),
         laterWhy: String(data["later-why"] || "").trim(),
+        // M28: what a ticket in review waits for (proof, user or ticket), why, since when, and a
+        // recorded reason why an agent cannot prove it now. A ticket that waits on a login of the
+        // access list. A bug that breaks live use, free of the limit of milestones in work.
+        reviewWaits: REVIEW_KINDS.includes(String(data["review-waits"] || "").trim().toLowerCase()) ? String(data["review-waits"]).trim().toLowerCase() : "",
+        reviewWhy: String(data["review-why"] || "").trim(),
+        reviewSince: String(data["review-since"] || "").trim(),
+        reviewCannot: String(data["review-cannot"] || "").trim(),
+        login: String(data.login || "").trim(),
+        loginSince: String(data["login-since"] || "").trim(),
+        breaksLive: /^(yes|true)$/i.test(String(data["breaks-live"] || "").trim()),
         status,
         file,
         path: path.relative(root, full),

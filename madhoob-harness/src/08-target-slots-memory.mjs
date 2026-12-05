@@ -408,7 +408,8 @@ const MEMORY_TRY = "# Try it yourself";
 const ENTRY_RE = /^### (D\d{3,}) - (\d{4}-\d{2}-\d{2}) - (.+)$/;
 // The kind of fact a line holds. An entry with no `Type:` line is a decision, so a file from
 // before version 74 stays valid and its index does not change.
-const MEMORY_TYPES = ["correction", "preference", "decision", "rule", "pointer"];
+// F144: a record of a finished ticket and the result of a run live in the archive, not in the index.
+const MEMORY_TYPES = ["correction", "preference", "decision", "rule", "pointer", "record", "run-result"];
 // A line that no session opened for this many days is a candidate to leave.
 const MEMORY_STALE_DAYS = 30;
 // The limit warning names at most this many candidates.
@@ -424,10 +425,12 @@ const memoryUseFile = (root) => path.join(root, PATHS.state, "memory-use.json");
 function memoryMeta(text) {
   const meta = { type: "decision", checkOn: null };
   for (const line of String(text).split("\n")) {
-    const type = line.match(/^Type: ([a-z]+)\s*$/);
+    const type = line.match(/^Type: ([a-z-]+)\s*$/);
     const check = line.match(/^Check again on: (\d{4}-\d{2}-\d{2})\s*$/);
+    const archived = line.match(/^Archived: (\d{4}-\d{2}-\d{2})(?: - (.*))?$/);
     if (type && MEMORY_TYPES.includes(type[1])) meta.type = type[1];
     else if (check) meta.checkOn = check[1];
+    else if (archived) Object.assign(meta, { archived: archived[1], archivedWhy: (archived[2] || "").trim() });
     else break;
   }
   return meta;
@@ -448,7 +451,7 @@ function memoryAges(root, entries) {
   const used = memoryUseRead(root);
   const now = today();
   const limit = new Date(Date.now() - MEMORY_STALE_DAYS * 86400000).toISOString().slice(0, 10);
-  return entries.filter((e) => !memoryDead(e)).map((e) => {
+  return entries.filter((e) => !memoryDead(e) && !e.archived).map((e) => {
     const opened = /^\d{4}-\d{2}-\d{2}$/.test(used[e.id] || "") ? used[e.id] : null;
     const lastUsed = opened && opened > e.date ? opened : e.date;
     return { id: e.id, date: e.date, title: e.title, type: e.type || "decision", checkOn: e.checkOn || null, lastUsed, stale: lastUsed <= limit, checkDue: Boolean(e.checkOn && e.checkOn <= now) };
@@ -658,7 +661,7 @@ function aroundIndex(text) {
 function memoryIndexLines(entries) {
   // The type is a suffix, and a decision has none: the id, the date and the title stay where
   // each reader of the index expects them, and an old file gives the same index.
-  return entries.filter((e) => !memoryDead(e)).map((e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}`);
+  return entries.filter((e) => !memoryDead(e) && !e.archived).map((e) => `- ${e.id} ${e.date} - ${e.title}${e.type && e.type !== "decision" ? ` [${e.type}]` : ""}`);
 }
 
 function memoryWrite(root, entries, tail, keep = {}) {
@@ -671,12 +674,13 @@ function memoryWrite(root, entries, tail, keep = {}) {
     MEMORY_INDEX_NOTE,
     "",
     ...(index.length ? index : ["- (no decisions yet)"]),
+    ...archiveIndexLine(entries),
     "",
     ...kept(keep.post),
     "## Entries",
     "",
     ...kept(keep.lead),
-    ...entries.filter((e) => !memoryDead(e)).flatMap(memoryEntryLines),
+    ...entries.filter((e) => !memoryDead(e) && !e.archived).flatMap(memoryEntryLines),
   ].join("\n");
   const file = path.join(root, PATHS.memory);
   const eol = ((fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").match(/\r\n?|\n/) || ["\n"])[0];
@@ -741,10 +745,12 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const id = memoryNextId(mem.entries);
     // A new decision on the same topic keeps the type of the one it replaces.
     const type = typeFlag || (old ? old.type : null) || "decision";
-    const meta = [type !== "decision" ? `Type: ${type}` : "", checkOn ? `Check again on: ${checkOn}` : ""].filter(Boolean).join("\n");
+    // F144: a record of a ticket or the result of a run goes to the archive at once.
+    const shelved = ARCHIVE_TYPES.includes(type);
+    const meta = [shelved ? `Archived: ${today()} - a ${type}, not a rule` : "", type !== "decision" ? `Type: ${type}` : "", checkOn ? `Check again on: ${checkOn}` : ""].filter(Boolean).join("\n");
     const said = rest.join(" ").trim();
     // Text of the user that starts as a meta line would change the type or the check date.
-    if (/^(Type|Check again on): /.test(said)) {
+    if (/^(Type|Check again on|Archived): /.test(said)) {
       fail("bad-args", "the text starts with a `Type:` or `Check again on:` line. Use --type and --check-on, or reword that line.", { command: "factory help memory" });
     }
     const text = [meta, said, supersedes ? `Supersedes: ${supersedes}` : ""].filter(Boolean).join("\n\n");
@@ -758,7 +764,7 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     if (mark.supersededBy || mark.retired) {
       fail("bad-args", "the text ends with a line that marks a decision as superseded or retired. Put that line elsewhere in the text.", { command: "factory help memory" });
     }
-    const entry = { id, date: today(), title: title.trim(), text, type, checkOn, supersededBy: null, retired: false };
+    const entry = { id, date: today(), title: title.trim(), text, type, checkOn, supersededBy: null, retired: false, ...(shelved ? { archived: today() } : {}) };
     mem.entries.push(entry);
     if (old) {
       old.supersededBy = id;
@@ -781,11 +787,11 @@ function cmdMemoryAdd(root, positional, flags, supersedes) {
     const hint = `These open tickets name the same thing. Check each one against the decision before other work. Cancel or change the ones that the decision removes: ${FACTORY} ticket move <id> cancelled, with the reason in the ticket.`;
     const named = supersedes ? namingDecision(root, supersedes) : null;
     out(
-      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), type, checkOn, supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn, candidates } : {}),
+      { status: "ok", command: supersedes ? "memory supersede" : "memory add", id, title: title.trim(), type, checkOn, archived: shelved, supersedes: supersedes || null, index: count, path: PATHS.memory, entryFile: entryFileRel, ...(warn ? { warning: warn, candidates } : {}),
         ...(named ? { naming: named.items, namingHint: named.hint } : {}),
         ...(similarWarn ? { similar: similar.map((e) => ({ id: e.id, title: e.title })), similarWarning: similarWarn } : {}),
         ...(naming.length ? { tickets: naming.map((t) => ({ item: t.id, status: t.status, title: t.title })), hint } : {}) },
-      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
+      `${id}  ${title.trim()}${type !== "decision" ? ` [${type}]` : ""}${checkOn ? `\n  check again on ${checkOn}` : ""}${shelved ? `\n  a ${type} goes to the archive at once: ${FACTORY} memory find <words> finds it` : ""}${supersedes ? `\n  supersedes ${supersedes}, which leaves the index` : ""}\n  index: ${plural(count, "line")}` + (warn ? `\n  warning: ${warn}` : "") + (similarWarn ? `\n  warning: ${similarWarn}` : "") +
         (naming.length ? naming.map((t) => `\n  ${t.id.padEnd(6)} ${t.status.padEnd(12)} ${t.title}`).join("") + `\n  ${hint}` : "") + (named ? named.lines : ""),
     );
   });

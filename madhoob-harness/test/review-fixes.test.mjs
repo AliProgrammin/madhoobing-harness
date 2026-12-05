@@ -72,7 +72,7 @@ test("B070: memory add, retire and index say 1 line, not 1 lines", (t) => {
 test("B070: next holds a ticket it asks about, so a second session does not ask about it too", (t) => {
   const dir = project(t);
   json(dir, ["brief", "set", "R1. The one need"]);
-  json(dir, ["ticket", "new", "Extra", "--serves", "outside"]);
+  json(dir, ["ticket", "new", "Extra", "--serves", "outside", "--why", "not agreed yet"]);
   const a = json(dir, ["next"], { FACTORY_SESSION: "sess-a" });
   assert.equal(a.data.action, "ask");
   assert.equal(a.data.item, "F001");

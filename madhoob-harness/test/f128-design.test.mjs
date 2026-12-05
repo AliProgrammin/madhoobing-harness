@@ -233,7 +233,8 @@ function forms(source) {
   for (const m of joined.matchAll(/(?:\.\/factory|\$\{FACTORY\}|\bfactory) (?:ticket wait|ask) [^\n`']*/g)) {
     let form = m[0].split(/\. (?=[A-Z])/)[0];
     if (!/"</.test(form) && !/\$\{JSON/.test(form)) continue;
-    if (/--clear|--list|--answer|--decided|--seen|--reversed|--told|--unpark|--recheck|\$\{JSON\.stringify/.test(form)) continue;
+    // F142: a wait on a login is no question: it takes no --needs and no choices.
+    if (/--clear|--list|--answer|--decided|--seen|--reversed|--told|--unpark|--recheck|--login|\$\{JSON\.stringify/.test(form)) continue;
     found.push(form);
   }
   return found;

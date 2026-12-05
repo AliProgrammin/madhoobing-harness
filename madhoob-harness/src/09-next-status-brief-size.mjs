@@ -164,6 +164,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     );
   }
 
+  // F142: a login that tickets wait on is checked every 30 minutes; one that works frees them.
+  const loginsFreed = refreshLogins(root);
   const tickets = readTickets(root);
   // Handing out work from a contradictory board is worse than stopping.
   refuseIfAmbiguous(tickets);
@@ -234,9 +236,12 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const scoutLine = scoutNotice
     ? `Brownfield trust check: ${scoutNotice.file} found ${scoutNotice.summary}. Verify claims against code, schema, and git before trusting inherited docs, comments, or tests.`
     : "";
+  // F141: the old tickets in review that say nothing of what they wait for, one time for each list.
+  const unset = reviewUnset(root, tickets, { mark: !peek });
   const say = (obj, human) => {
     const withScoutHint = scoutLine ? { ...obj, hint: obj.hint ? `${obj.hint} ${scoutLine}` : scoutLine } : obj;
-    const body = { command: "next", ...withScoutHint, ...counts, ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
+    human += (loginsFreed.length ? `\n\n${freedLine(loginsFreed)}` : "") + (unset ? `\n\nreview: ${unset.hint}` : "");
+    const body = { command: "next", ...withScoutHint, ...counts, ...(loginsFreed.length ? { loginsFreed } : {}), ...(unset ? { reviewUnset: unset } : {}), ...(scoutNotice ? { scout: scoutNotice } : {}), ...(install.length ? { install } : {}), ...(readme ? { readme } : {}), ...(waste ? { waste } : {}), ...(newUserPass ? { newUserPass } : {}), ...(outsideBrief ? { outsideBrief } : {}), ...(resumed ? { resumed: true, ...(pausedBy ? { pausedBy } : {}) } : {}), ...(stale ? { stale } : {}), ...(behind ? { behind } : {}), ...(decided.length ? { decided } : {}), ...(saidNo.length ? { saidNo } : {}) };
     out(body, human + (decided.length ? `\n\ndecided without you:\n  ${decided.map(decidedNote).join("\n  ")}` : "") +
       (saidNo.length ? `\n\nanswers of the user:\n  ${saidNo.map((s) => s.message).join("\n  ")}` : "") + (scoutLine ? `\n\n${scoutLine}` : "") + (readme ? `\n\nreadme: ${readme}` : "") +
       (waste ? `\n\n${waste.line}` + (waste.cleanup ? `\n  ${waste.cleanup.hint}\n  Done when:${waste.cleanup.doneWhen.map((l) => `\n  - [ ] ${l}`).join("")}` : "") : "") +
@@ -253,11 +258,17 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   const held = []; // in-progress or in-review under another session's id
   const parkedByUser = []; // F128: the user said not yet. next gives it to nobody.
   const laterWork = []; // F137: in Later, not for now. next gives it to nobody.
+  const onLogin = []; // F142: waits on a login of the access list: one card for the login.
+  const reviewHeld = []; // F141: in review for the user or for another ticket: no work for an agent.
+  const cannotNow = []; // F141: a live proof that an agent recorded it cannot run now, for 24 hours.
   let holder;
   for (const t of open) {
     const missing = t.blockedBy.filter((b) => !doneIds.has(b.toUpperCase()));
     if (t.parked) parkedByUser.push(t);
     else if (t.later) laterWork.push(t);
+    else if (t.login) onLogin.push(t);
+    else if (t.status === "in-review" && (t.reviewWaits === "user" || t.reviewWaits === "ticket")) reviewHeld.push(t);
+    else if (t.status === "in-review" && t.reviewWaits === "proof" && cannotHolds(t)) cannotNow.push(t);
     else if (t.status === "blocked") stalledOutside.push(t);
     else if (!mine(t, as)) theirs.push(t);
     else if (session && (holder = holderOf(root, t)) && !ours.has(holder)) held.push({ ...t, session: holder });
@@ -273,8 +284,19 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   // every ticket that serves a line of the brief.
   const briefIds = new Set((readBrief(root) || []).map((l) => l.id));
   const outside = (t) => briefNow !== null && !t.serves.some((s) => briefIds.has(s));
+  // F141: proof tickets in review, the oldest first. F143: new work of the milestones in work, the
+  // oldest milestone first; a bug that breaks live use first of all; a ticket of a milestone that is
+  // not in work last.
+  const inWork = milestonesInWork(tickets);
+  const workRank = (t) => (t.breaksLive ? [0, 0] : !t.milestone ? [1, inWork.length] : inWork.includes(t.milestone.toUpperCase()) ? [1, inWork.indexOf(t.milestone.toUpperCase())] : [2, 0]);
+  const byWork = (a, b) => {
+    if (a.status === "in-review" && b.status === "in-review") return reviewSince(root, a) - reviewSince(root, b);
+    if (a.status !== "todo" || b.status !== "todo") return 0;
+    const [x, y] = [workRank(a), workRank(b)];
+    return x[0] - y[0] || x[1] - y[1];
+  };
   unblocked.sort(
-    (a, b) => outside(a) - outside(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || a.id.localeCompare(b.id),
+    (a, b) => outside(a) - outside(b) || STATUS_RANK[a.status] - STATUS_RANK[b.status] || byWork(a, b) || a.id.localeCompare(b.id),
   );
 
   // An open question of this session (factory ask) waits on the user. Work in the session's
@@ -289,6 +311,14 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
   // a question that the goal itself waits on (--blocks-goal) leaves nothing to hand out.
   let handout = unblocked;
   if (asked.some((q) => q.blocksGoal)) handout = [];
+  // F143: with the limit of milestones in work reached, no ticket opens a new milestone. Nothing is
+  // refused: next gives the work of the milestones in work, and says what waits.
+  const workLimit = milestonesInWorkLimit(root);
+  const notInWork = inWork.length < workLimit ? [] : handout.filter((t) => t.status === "todo" && t.milestone && !t.breaksLive && !inWork.includes(t.milestone.toUpperCase()));
+  handout = handout.filter((t) => !notInWork.includes(t));
+  const limitLine = notInWork.length
+    ? `${notInWork.map((t) => t.id).join(", ")} ${notInWork.length === 1 ? "waits" : "wait"}: ${inWork.length} milestones are in work (${inWork.join(", ")}), and milestones-in-work in ${PATHS.config} is ${workLimit}. Finish one of them first.`
+    : "";
 
   if (!handout.length) {
     record(null, null);
@@ -386,8 +416,13 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
     if (laterWork.length) {
       parts.push(`${laterWork.map((t) => t.id).join(", ")} ${laterWork.length === 1 ? "is" : "are"} in Later: not for now. ${FACTORY} ticket now <id> brings one back.`);
     }
-    if (unblocked.length) {
-      parts.push(`${unblocked.map((t) => t.id).join(", ")} ${unblocked.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
+    for (const [name, list] of loginWaits(onLogin)) parts.push(`${list.map((t) => t.id).join(", ")} ${list.length === 1 ? "waits" : "wait"} on the login ${name}: one card on the question page, and next frees ${list.length === 1 ? "it" : "them"} when the login works.`);
+    for (const t of reviewHeld) parts.push(t.reviewWaits === "user" ? `${t.id} waits for the user to try it.` : `${t.id} waits for ${t.reviewWhy || "another ticket"}.`);
+    for (const t of cannotNow) parts.push(`${t.id} waits for a live proof that an agent cannot run now: ${t.reviewCannot.replace(/^\S+\s*/, "")}. next gives it again after 24 hours.`);
+    if (limitLine) parts.push(limitLine);
+    const freeButHeld = unblocked.filter((t) => !notInWork.includes(t));
+    if (freeButHeld.length && asked.length) {
+      parts.push(`${freeButHeld.map((t) => t.id).join(", ")} ${freeButHeld.length === 1 ? "is" : "are"} free, but not in the goal while ${asked.map((q) => `Q${q.n}`).join(", ")} ${asked.length === 1 ? "waits" : "wait"}.`);
     }
     const reason = `Nothing unblocked. ${parts.join(" ")}`;
     return say(
@@ -403,6 +438,9 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
         ...(rings.length ? { cycles: rings } : {}),
         ...(parkedByUser.length ? { parked: parkedByUser.map((t) => t.id) } : {}),
         ...(laterWork.length ? { later: laterWork.map((t) => t.id) } : {}),
+        ...(onLogin.length ? { logins: [...loginWaits(onLogin)].map(([login, list]) => ({ login, items: list.map((t) => t.id) })) } : {}),
+        ...(reviewHeld.length || cannotNow.length ? { review: [...reviewHeld, ...cannotNow].map((t) => ({ item: t.id, waits: t.reviewWaits, ...(cannotHolds(t) ? { cannot: t.reviewCannot } : {}) })) } : {}),
+        ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
         hint: waiting.length
           ? `Nothing here is yours until the user answers. Do all work with no ticket that needs no answer first. The question page holds each question with a reason: ${FACTORY} questions --open. ${FACTORY} ticket move <id> <status> clears the wait when it arrives.` +
             (asking.length ? ` A target question clears on the user's answer: a raised plateau or cap in the block, or ${FACTORY} target reset <milestone>.` : "") +
@@ -471,6 +509,13 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
           (reviewGates
             ? " Only at a review gate before the handoff does it wait: ask, then stop. After the handoff, record it with ticket wait and continue."
             : parked);
+  // F141: a ticket that waits for a live proof is work for an agent: prove it, then done.
+  const proving = pick.status === "in-review" && pick.reviewWaits === "proof";
+  if (proving) {
+    hint = proofHint(pick) + (known ? knownLine : " Low risk: check it yourself. Normal risk: green checks and one review (your own structured review or a second agent). Use blind verification only at a milestone end, before a push, or for high risk. Use browser-qa for a UI journey.") +
+      (reviewGates ? " Only at a review gate before the handoff does it wait: ask, then stop. After the handoff, record it with ticket wait and continue." : parked);
+  }
+  if (limitLine) hint += ` ${limitLine}`;
 
   const entry = record(pick.id, pick.status);
   const pendingMove = reviewGates
@@ -560,6 +605,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       ...(stalled ? { stalled } : {}),
       ...(firstSlice ? { firstSlice: { milestone: home.id, path: home.path } } : {}),
       ...(over ? { overBudget: over } : {}),
+      ...(proving ? { review: { waits: "proof", since: new Date(reviewSince(root, pick)).toISOString() } } : {}),
+      ...(notInWork.length ? { notInWork: notInWork.map((t) => t.id), inWork } : {}),
       ...(known ? { mode: "known" } : {}),
       ...(ordering ? { ordering } : {}),
       ...(warnings.length ? { warnings } : {}),
@@ -573,6 +620,8 @@ function nextAnswer(root, flags, decided = [], saidNo = []) {
       (handoff ? `\n  ${hint}\n\n  Hand-off:\n  ${handoff.replace(/\n/g, "\n  ")}` : "") +
       (stalled ? `\n  ${hint}` : firstSlice && !handoff ? `\n  ${firstSlice}` : "") +
       (over && !stalled ? `\n  ${over.hint}` : "") +
+      (proving && !stalled && !handoff ? `\n  ${proofHint(pick)}` : "") +
+      (limitLine ? `\n  ${limitLine}` : "") +
       (known && !stalled ? `\n ${knownLine}` : "") +
       (ordering ? `\n\n  ${ordering.message}` : "") +
       warningLines(warnings),
@@ -630,172 +679,6 @@ function blockerNumbers(root, waiting, limited) {
   };
 }
 
-// ─────────────────────────────────────────── attention: what the questions cost the user (F122)
-
-// Each question to the user leaves 2 lines in one append-only file: one when it is asked, one
-// when it is answered. The file is local state, like questions.json: it holds question text,
-// and an append-only file that each worktree writes does not merge. Each line is JSON:
-//   { at, event: "asked", kind: "ask"|"wait"|"review", id, text, default? }
-//   { at, event: "answered", kind, id, answer?, usedDefault?, asked?, questions?: [{ text, usedDefault }] }
-//   { at, event: "closed", kind, id }      - the question left with no answer
-//   { at, event: "answered", ..., usedDefault: true, byTimeLimit: true, minutes } - F120: the
-//     time limit took the default; at is the end of the limit, not the time of the check
-const ATTENTION_FILE = ["state", "attention.jsonl"];
-const ATTENTION_DAYS = 7;
-
-/** The time now. FACTORY_NOW sets it, so that a test gets exact numbers. */
-function attentionNow() {
-  const set = Date.parse(process.env.FACTORY_NOW || "");
-  return Number.isFinite(set) ? set : Date.now();
-}
-
-/** One line in the attention file. A failed write never stops the command. */
-function recordAttention(root, entry) {
-  if (!root) return;
-  try {
-    const file = path.join(root, HOME, ...ATTENTION_FILE);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, JSON.stringify({ at: new Date(attentionNow()).toISOString(), ...entry }) + "\n");
-  } catch {}
-}
-
-/** True when the answer is the recorded default: the same words, or the word "default". */
-function tookDefault(answer, dflt) {
-  const norm = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[.!]+$/, "").trim();
-  if (!norm(dflt) || !norm(answer)) return false;
-  return norm(answer) === norm(dflt) || ["default", "the default", "take the default"].includes(norm(answer));
-}
-
-/** The answered questions in the feedback of a plan review. An answer line that ends with
- *  "(your recommendation)" is the default. */
-function reviewAnswers(feedback) {
-  const found = [];
-  let title = null;
-  for (const line of String(feedback || "").split(/\r?\n/)) {
-    const head = line.match(/^#{1,6}\s+Q\d+[.:]\s*(.+?)(?:\s*\(lines? [^)]*\))?\s*$/);
-    const answer = line.match(/^Answer:\s*(.*)$/);
-    if (head) title = head[1];
-    else if (answer && title !== null) {
-      found.push({ text: title, usedDefault: /\(your recommendation\)\s*$/.test(answer[1]) });
-      title = null;
-    } else if (/^#{1,6}\s/.test(line)) title = null;
-  }
-  return found;
-}
-
-/** The end of a plan review: an answer, or a page that closed with no answer. */
-function reviewAttention(root, id, review) {
-  if (!review || review.decision === "dismissed") return recordAttention(root, { event: "closed", kind: "review", id });
-  recordAttention(root, { event: "answered", kind: "review", id, ...(typeof review.at === "string" ? { at: review.at } : {}), questions: reviewAnswers(review.feedback) });
-}
-
-/** The topic of a question: for a plan question, the title before the first colon. For each
- *  other question, and for a plan title with no colon, the first 3 words. */
-function questionTopic(kind, text) {
-  const t = String(text || "").replace(/\s+/g, " ").trim();
-  const colon = t.indexOf(":");
-  const head = kind === "review" && colon > 0 ? t.slice(0, colon) : t.split(" ").slice(0, 3).join(" ");
-  return head.replace(/[?.!,;:]+$/, "").trim();
-}
-
-/** The cost of the questions in the last 7 days, read from the attention file. Work facts
- *  only: it counts minutes that passed, and it estimates nothing. */
-function attentionNumbers(root) {
-  const now = attentionNow();
-  const from = now - ATTENTION_DAYS * 86_400_000;
-  let raw = "";
-  try {
-    raw = fs.readFileSync(path.join(root, HOME, ...ATTENTION_FILE), "utf8");
-  } catch {}
-  const events = raw.split("\n").flatMap((line) => {
-    try {
-      const e = JSON.parse(line);
-      const t = Date.parse(e.at);
-      return e && e.kind && e.id && Number.isFinite(t) && t <= now ? [{ ...e, t }] : [];
-    } catch {
-      return [];
-    }
-  }).map((e, i) => ({ ...e, i })).sort((a, b) => a.t - b.t || a.i - b.i);
-
-  // Pair each asked line with the next answered or closed line of the same question.
-  const open = new Map();
-  const waits = [];
-  for (const e of events) {
-    const key = `${e.kind}:${e.id}`;
-    let w = open.get(key);
-    if (e.event === "asked") {
-      // A question asked again while it is open is the same wait.
-      if (w) Object.assign(w, { text: e.text || w.text, default: e.default || "" });
-      else {
-        w = { kind: e.kind, text: e.text || "", default: e.default || "", asked: e.t, end: null, answers: null };
-        open.set(key, w);
-        waits.push(w);
-      }
-      continue;
-    }
-    if (e.event !== "answered" && e.event !== "closed") continue;
-    if (!w) {
-      // A question from before this file: its answer line carries the asked time.
-      const asked = Date.parse(e.asked);
-      if (e.event !== "answered" || !Number.isFinite(asked) || asked > e.t) continue;
-      w = { kind: e.kind, text: e.text || "", default: e.default || "", asked, end: null, answers: null };
-      waits.push(w);
-    }
-    open.delete(key);
-    w.end = e.t;
-    // F120: the time limit took the default. The wait ends, but the user gave no answer: it
-    // counts for the blocked time, not for the answers, the median or the default share.
-    if (e.event === "answered" && e.byTimeLimit) continue;
-    if (e.event === "answered") {
-      const mark = (v) => (typeof v === "boolean" ? v : null);
-      w.answers = e.kind === "review" && Array.isArray(e.questions) && e.questions.length
-        ? e.questions.map((q) => ({ text: String(q.text || ""), usedDefault: mark(q.usedDefault) }))
-        : [{ text: w.text, usedDefault: mark(e.usedDefault) }];
-    }
-  }
-
-  const recent = waits.filter((w) => (w.end ?? now) >= from);
-  const answered = recent.filter((w) => w.answers);
-  // Blocked time: the minutes with 1 or more open waits. An ask with a default holds no work.
-  const spans = recent
-    .filter((w) => w.kind !== "ask" || !w.default)
-    .map((w) => [Math.max(w.asked, from), w.end ?? now])
-    .sort((a, b) => a[0] - b[0]);
-  let blockedMs = 0;
-  let reach = -Infinity;
-  for (const [start, end] of spans) {
-    if (end > reach) blockedMs += end - Math.max(start, reach);
-    reach = Math.max(reach, end);
-  }
-  const times = answered.map((w) => w.end - w.asked).sort((a, b) => a - b);
-  const mid = times.length >> 1;
-  const medianMs = !times.length ? null : times.length % 2 ? times[mid] : (times[mid - 1] + times[mid]) / 2;
-  const marks = answered.flatMap((w) => w.answers).filter((a) => a.usedDefault !== null);
-  const defaults = marks.filter((a) => a.usedDefault).length;
-
-  // A topic where the last 3 answers were the default, with the last one in the 7 days.
-  const topics = new Map();
-  for (const w of waits.filter((x) => x.answers).sort((a, b) => a.end - b.end)) {
-    for (const a of w.answers) {
-      const topic = questionTopic(w.kind, a.text);
-      if (a.usedDefault === null || !topic) continue;
-      const seen = topics.get(topic.toLowerCase()) || { topic, run: 0, last: 0 };
-      topics.set(topic.toLowerCase(), { topic, run: a.usedDefault ? seen.run + 1 : 0, last: w.end });
-    }
-  }
-  return {
-    days: ATTENTION_DAYS,
-    questions: recent.reduce((n, w) => n + (w.answers ? w.answers.length : 1), 0),
-    answered: answered.reduce((n, w) => n + w.answers.length, 0),
-    blockedMinutes: Math.round(blockedMs / 60_000),
-    medianAnswerMinutes: medianMs === null ? null : Math.round(medianMs / 60_000),
-    defaultAnswers: defaults,
-    comparedAnswers: marks.length,
-    defaultShare: marks.length ? Math.round((defaults / marks.length) * 100) / 100 : null,
-    defaultTopics: [...topics.values()].filter((t) => t.run >= 3 && t.last >= from).map((t) => ({ topic: t.topic, times: t.run })).sort((a, b) => b.times - a.times || a.topic.localeCompare(b.topic)),
-  };
-}
-
 /** What makes this install differ from the harness, said by status and next: hooks that no
  *  version shipped (review 2d.3), an agreement that update keeps at an old version because it
  *  holds lines of the project (UPD-H2), and git hooks that git does not run (UPD-L6). */
@@ -832,6 +715,7 @@ function boardStanding(root, tickets) {
 
 function cmdStatus(root) {
   applyDefaultAfter(root);
+  const loginsFreed = refreshLogins(root);
   const decided = decidedList(root);
   const tickets = readTickets(root);
   const { open, inProgress, milestones } = boardStanding(root, tickets);
@@ -858,7 +742,7 @@ function cmdStatus(root) {
 
   // F134, F136, F137, F138: where we are first, then the logins, the mode, Later and the stops.
   const { where, access, mode, later, stalled, checksOff, head } = ownerStatus(root, tickets);
-  const lines = ["status", ...head];
+  const lines = ["status", ...head, ...(loginsFreed.length ? [`  ${freedLine(loginsFreed)}`] : [])];
   lines.push("  in progress:", ...(inProgress.length
     ? inProgress.map((t) => `    ${t.item.padEnd(6)} ${t.title}  - ` +
         (t.session ? `session ${t.session}, ` + (t.lastSeenMinutes === null ? "no heartbeat" : `last seen ${t.lastSeenMinutes} min ago`) : "no session"))
@@ -933,7 +817,7 @@ function cmdStatus(root) {
   }
   const install = installNotes(root);
   if (install.length) lines.push("  install:", ...install.map((n) => `    ${n}`));
-  out({ status: "ok", command: "status", where, access, mode, later, stalled, checksOff, inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
+  out({ status: "ok", command: "status", where, access, mode, later, stalled, checksOff, ...(loginsFreed.length ? { loginsFreed } : {}), inProgress, milestones, waiting, decided, questions, parked, ...(shared.length ? { waitGroups: waitGroups.map((g) => ({ on: g.on, items: g.items })) } : {}), limited,...(ready.length ? { ready } : {}), ...(brief ? { brief } : {}), blockers, attention, ...(install.length ? { install } : {}) }, lines.join("\n"));
 }
 
 // ─────────────────────────────────────────── brief: the user's request, line by line
@@ -1094,7 +978,8 @@ function cmdBrief(root, positional, flags) {
       fs.writeFileSync(file, before.replace(/\n*$/, "\n") + `R${top + 1}. ${text}\n`);
       return `R${top + 1}`;
     });
-    return out({ status: "ok", command: "brief add", id, text, path: PATHS.brief }, `${id}  ${text}\n  added to ${PATHS.brief}. Point a ticket at it: ${FACTORY} ticket serves <id> ${id}`);
+    const catchAll = catchAllWarnings([{ id, text }]);
+    return out({ status: "ok", command: "brief add", id, text, path: PATHS.brief, ...(catchAll.length ? { catchAll } : {}) }, `${id}  ${text}\n  added to ${PATHS.brief}. Point a ticket at it: ${FACTORY} ticket serves <id> ${id}` + catchAll.map((w) => `\n  warning: ${w}`).join(""));
   } else if (sub && sub !== "outside") {
     fail("bad-args", "brief takes: set, add, outside, or nothing to print it", { command: "factory help brief" });
   }
@@ -1118,7 +1003,7 @@ function cmdBrief(root, positional, flags) {
   const noTicket = lines.filter((l) => !l.tickets).length;
   const unverifiedDone = lines.reduce((sum, l) => sum + Math.max(0, l.done - l.verified), 0);
   const twice = [...new Set(lines.map((l) => l.id).filter((id, i, all) => all.indexOf(id) !== i))];
-  const warning = twice.length ? `${twice.join(", ")} ${twice.length === 1 ? "is" : "are"} in the brief more than once. Give each line its own id.` : "";
+  const warning = [twice.length ? `${twice.join(", ")} ${twice.length === 1 ? "is" : "are"} in the brief more than once. Give each line its own id.` : "", ...(sub === "set" ? catchAllWarnings(brief) : [])].filter(Boolean).join(" ");
   const formatLine = (l) => {
     if (!l.tickets) return "no ticket";
     if (!l.done) return `${plural(l.tickets, "ticket")}, 0 done`;
