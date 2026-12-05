@@ -64,7 +64,8 @@ A ticket in review says what it waits for: `./factory ticket review <id> proof|u
 move to in-review records `proof` when you give no `--waits`. A `proof` ticket is your work: prove
 each "Done when" line on the environment that it names, record the evidence, and move it to done.
 When you cannot prove it now: `./factory ticket review <id> proof --cannot "<why, and what is
-needed>"`. A ticket that needs a login waits on it: `./factory ticket wait <id> --login "<name>"`.
+needed>"`. After 2 such reasons, prove it, or hand it to the owner: `./factory ticket review <id>
+user --why "<what only you can try, and why I cannot>"`. A ticket that needs a login waits on it: `./factory ticket wait <id> --login "<name>"`.
 One card on the question page asks for each expired login, and `next` frees the tickets when the
 check passes.
 

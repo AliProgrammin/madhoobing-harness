@@ -26,6 +26,10 @@ import { StringDecoder } from "node:string_decoder";
 // earns one quiet mention.
 const BG_STOPS_BEFORE_NOTE = 3;
 
+// The board check (next --peek) must end before the host stops this hook (20 s in settings): a
+// hook that the host stops allows the stop. Past this limit the check is no answer.
+const PEEK_LIMIT_MS = 12_000;
+
 // A background job whose start states no timeout gets this one. A job past its timeout may
 // hang, and an agent that waits on it forever is the stall this decision exists to end.
 const JOB_TIMEOUT_MS = 60 * 60_000;
@@ -299,6 +303,18 @@ function decideBoard(input) {
   const stateDir = path.join(root, ".factory", "state");
   const session = input.sessionId || "session";
   const counter = path.join(stateDir, `keep-going-${session}`);
+  // M28: a board check that did not finish never allows a stop. It counts against the same budget
+  // as each push, so a check that always hangs does not hold the session forever.
+  const boardTimeout = () => {
+    let used = 0;
+    try {
+      used = Number(fs.readFileSync(counter, "utf8")) || 0;
+    } catch {}
+    if (used >= maxContinuations) return { kind: "allow", status: "The board check did not finish, and the automatic continuations are spent. Run ./factory next." };
+    fs.mkdirSync(path.dirname(counter), { recursive: true });
+    fs.writeFileSync(counter, String(used + 1));
+    return { kind: "push", reason: "The board check did not finish. Run ./factory next." };
+  };
   const spoken = path.join(stateDir, `keep-going-said-${session}`);
   const boardSeen = path.join(stateDir, `keep-going-board-${session}`);
   const bgStops = path.join(stateDir, `keep-going-bg-${session}`);
@@ -437,10 +453,12 @@ function decideBoard(input) {
   // --peek is the read-only look: plain `next` clears a pause, and this decision must never
   // resume a loop the user paused. --session says who is asking, so a ticket another session
   // is building is walked past rather than nagged about. A failed peek allows the stop: a
-  // plain `next` here would write state and lift the user's pause.
+  // plain `next` here would write state and lift the user's pause. A peek that passes its time
+  // limit is no answer: it never allows a stop (M28), so it comes back as timedOut.
   const peek = () => {
     const who = [...(input.sessionId ? ["--session", String(input.sessionId)] : []), ...(input.sharedGoalMarker ? ["--shared"] : [])];
-    const run = spawnSync(jsRuntime(), [cli, "next", "--json", "--peek", ...who], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    const run = spawnSync(jsRuntime(), [cli, "next", "--json", "--peek", ...who], { cwd: root, encoding: "utf8", timeout: PEEK_LIMIT_MS });
+    if (run.error?.code === "ETIMEDOUT" || (run.status === null && run.signal)) return { timedOut: true };
     if (run.status !== 0 || !run.stdout) return null;
     try {
       return JSON.parse(run.stdout);
@@ -603,6 +621,7 @@ function decideBoard(input) {
     }
 
     next = peek();
+    if (next?.timedOut) return boardTimeout();
     const told = decidedPush(next);
     if (told) return told;
     working = jobs.filter((job) => !isService(job, checks));
@@ -665,6 +684,7 @@ function decideBoard(input) {
     fs.rmSync(jobClock, { force: true });
     fs.rmSync(jobChecks, { force: true });
     next = peek();
+    if (next?.timedOut) return boardTimeout();
     const told = decidedPush(next);
     if (told) return told;
   }
@@ -734,7 +754,8 @@ function decideBoard(input) {
   // like any other work. in-progress is pushed too: `next --session` already walked past a
   // ticket another session holds, and a delegated build that runs is a background job above.
   const gates = Boolean(next.reviewGates);
-  if (next.status === "in-review" && gates && !outside) {
+  // M28: a ticket that waits for a live proof is work, with review gates on too: it gets the push.
+  if (next.status === "in-review" && gates && !outside && next.review?.waits !== "proof") {
     fs.rmSync(counter, { force: true });
     const res = sayOnce(
       `${next.item}:${next.status}`,
