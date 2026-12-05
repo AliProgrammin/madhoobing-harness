@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "F151",
+      "title": "Run the 4-task paired benchmark comparing plain agent and harness",
+      "behavior": "Paired 4-task benchmark runner built and executed on Codex comparing plain agent vs Harness v96, with results published in madhoob-harness/docs/benchmark-results.md",
+      "where": "local repository",
+      "status": "built",
+      "date": "2026-12-05",
+      "reported": false,
+      "session": ""
+    },
+    {
       "id": "F150",
       "title": "Refactor CLI source modules into clean domain folders and remove dead legacy branches",
       "behavior": "CLI sources reorganized from 20 patch-stacked files into 16 domain modules (01 to 16, max 1457 lines)",

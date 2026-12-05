@@ -37,3 +37,11 @@ Terminal in the repository root:
 - [ ] Check it as a user
 - [ ] Add its entry to the feature map in `.factory/verify.md`
 - [ ] Remove what the change orphaned
+
+## Checks
+
+- 2026-12-05 green: node madhoob-harness/scripts/benchmark.mjs --dry-run, node madhoob-harness/scripts/benchmark.mjs --runner codex --timeout 180 --out madhoob-harness/docs/benchmark-results.md
+
+## Commits
+
+- 9473e93 F151: paired 4-task benchmark runner and v96 results report
