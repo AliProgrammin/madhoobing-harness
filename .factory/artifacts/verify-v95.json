@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "aeb20b5e7767aa30622997bfaa29549f6903153f",
+  "worktree": "fdb87b507a977437a95d08a23ae4fe34645e0ec23d52015458a6fd4557e680a8",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-05T12:26:35.243Z",
+  "durationMs": 142769,
+  "heavy": true,
+  "lockWaitMs": 1,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm test",
+      "exitCode": 0,
+      "durationMs": 142769,
+      "tail": "07s)\nok   ready.test.mjs (3/3, 2.09s)\nok   lean.test.mjs (19/19, 9.27s)\nok   vnext-f110-f111.test.mjs (15/15, 19.49s)\nok   proof.test.mjs (8/8, 9.61s)\nok   agreement.test.mjs (23/23, 10.62s)\nok   f125-lint-skills.test.mjs (5/5, 1.09s)\nok   attention.test.mjs (5/5, 3.06s)\nok   f123-session-review.test.mjs (12/12, 4.25s)\nok   attention-c046.test.mjs (13/13, 5.54s)\nok   plan-review.test.mjs (11/11, 7.88s)\nok   f120-decided.test.mjs (12/12, 8.41s)\nok   f130-one-page.test.mjs (8/8, 4.13s)\nok   f129-people.test.mjs (7/7, 5.62s)\nok   f132-owner-ticket.test.mjs (7/7, 5.10s)\nok   f128-answers.test.mjs (12/12, 9.91s)\nok   f128-design.test.mjs (12/12, 10.10s)\nok   f128-round1.test.mjs (8/8, 10.07s)\nok   f140-continue.test.mjs (3/3, 0.72s)\nok   f138-stalled.test.mjs (3/3, 1.59s)\nok   f133-proof.test.mjs (7/7, 5.88s)\nok   f137-later.test.mjs (5/5, 2.76s)\nok   f136-known-mode.test.mjs (6/6, 4.24s)\nok   f126-questions.test.mjs (24/24, 19.54s)\nok   f144-memory-shelves.test.mjs (9/9, 5.78s)\nok   f135-milestone-check.test.mjs (12/12, 11.20s)\nok   vnext-f114-scout.test.mjs (5/5, 2.62s)\nok   memory-f121.test.mjs (12/12, 3.88s)\nok   f143-milestones-brief.test.mjs (9/9, 11.84s)\nok   f141-review-waits.test.mjs (17/17, 12.70s)\nok   vnext-f115-remote-checks.test.mjs (6/6, 5.03s)\nok   f134-where.test.mjs (5/5, 22.07s)\nok   f141-no-hang.test.mjs (2/2, 19.20s)\nok   f142-login-card.test.mjs (11/11, 48.57s)\n# tests 981\n# suites 0\n# pass 981\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 142644"
+    }
+  ],
+  "attestation": "executed"
+}
