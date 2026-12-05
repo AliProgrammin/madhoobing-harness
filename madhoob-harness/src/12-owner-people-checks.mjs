@@ -1,3 +1,185 @@
+// ─────────────────────────────────────────── people and permissions (F129)
+
+// The people and teams that the work depends on live in the project rules, the file that
+// factory update never replaces. The user says one time that a person is not available, and no
+// agent asks again: a wait with that blocker parks at once, with no card.
+const PROJECT_RULES = `${HOME}/project.md`;
+const PEOPLE_STATES = ["available", "not yet", "no"];
+// "- <name>: <what they own> - <state>, <date>"
+const PERSON_LINE = /^- (.+?): (.*) - (available|not yet|no), (\d{4}-\d{2}-\d{2})\s*$/i;
+
+/** The list lines of one `## ` part of the project rules, or null when the part is missing. */
+function rulesSection(text, heading) {
+  const range = sectionRange(text, heading);
+  if (!range) return null;
+  return text.slice(range.start, range.end).split("\n").filter((l) => l.startsWith("- ") && !l.includes("<"));
+}
+
+function readRules(root) {
+  try {
+    return fs.readFileSync(path.join(root, PROJECT_RULES), "utf8").replace(/\r\n?/g, "\n");
+  } catch {
+    return "";
+  }
+}
+
+/** Each person of `## People`: { name, owns, state, date }. */
+function readPeople(root) {
+  return (rulesSection(readRules(root), "People") || []).flatMap((line) => {
+    const m = line.match(PERSON_LINE);
+    return m ? [{ name: m[1].trim(), owns: m[2].trim(), state: m[3].toLowerCase(), date: m[4] }] : [];
+  });
+}
+
+/** The lines of `## People` that are not in the form of a person line: people warns about each. */
+const badPeopleLines = (root) => (rulesSection(readRules(root), "People") || []).filter((line) => !PERSON_LINE.test(line));
+
+/** One blocker for each name, with no case, space or punctuation: "Beyon IT.", "Beyon-IT", "beyon it". */
+const blockerKey = (name) => String(name || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+const findPerson = (root, name) => readPeople(root).find((p) => blockerKey(p.name) === blockerKey(name)) || null;
+
+/** The open cards follow a new state of their blocker. Not yet parks each one. No leaves each one
+ *  open: the page marks it, and the agent must cancel it or change the design. The caller holds
+ *  the board lock. Returns one line for each card. */
+function followBlocker(root, name, state) {
+  const key = blockerKey(name);
+  const stamp = new Date(attentionNow()).toISOString();
+  const found = [];
+  // F128: available brings back each card that this blocker parked, as it was.
+  if (state === "available") {
+    for (const t of readTickets(root)) {
+      if (!OPEN_STATUSES.includes(t.status) || !t.parked || t.parkedBy !== "blocker" || blockerKey(t.parkedBlocker) !== key) continue;
+      unparkTicket(root, t);
+      found.push({ item: t.id, state, line: `${t.id} is back on the question page: ${name} is available.` });
+    }
+    const data = readQuestions(root);
+    const back = data.questions.filter((q) => q.parked && q.parkedBy === "blocker" && !q.answer && !q.cleared && blockerKey(q.blocker) === key);
+    for (const q of back) {
+      delete q.parked;
+      delete q.parkedBy;
+      q.at = stamp;
+      found.push({ item: `Q${q.n}`, state, line: `Q${q.n} is back on the question page: ${name} is available.` });
+    }
+    if (back.length) writeQuestions(root, data);
+    return found;
+  }
+  for (const t of readTickets(root)) {
+    if (!OPEN_STATUSES.includes(t.status) || !t.waitingOn || blockerKey(t.blocker) !== key) continue;
+    if (state === "not yet") parkTicket(root, t, stamp, null, "blocker");
+    found.push({ item: t.id, state, line: state === "not yet" ? `${t.id} is parked: ${name} is not yet available. ${FACTORY} ticket unpark ${t.id} brings it back.` : `${t.id} waits on ${name}, who is recorded as no. Cancel it or change the design.` });
+  }
+  const data = readQuestions(root);
+  let changed = false;
+  for (const q of data.questions) {
+    if (!isOpen(q) || blockerKey(q.blocker) !== key) continue;
+    if (state === "not yet") {
+      q.parked = stamp;
+      q.parkedBy = "blocker";
+      changed = true;
+    }
+    found.push({ item: `Q${q.n}`, state, line: state === "not yet" ? `Q${q.n} is parked: ${name} is not yet available. ${FACTORY} ask --unpark ${q.n} brings it back.` : `Q${q.n} waits on ${name}, who is recorded as no. Clear it or change the design.` });
+  }
+  if (changed) writeQuestions(root, data);
+  return found;
+}
+
+/** Write the line of one person with today's date. The part is added when it is missing. owns
+ *  keeps the old text when it is empty; ownsIfNew is the text for a person that is not listed. */
+function setPerson(root, name, owns, state, ownsIfNew = "") {
+  const file = path.join(root, PROJECT_RULES);
+  const text = readRules(root);
+  const old = findPerson(root, name);
+  const what = flat(owns || old?.owns || ownsIfNew || "not said", "what they own").replace(/ - (available|not yet|no),/gi, ",");
+  name = old ? old.name : noColon(name);
+  const line = `- ${name}: ${what} - ${state}, ${today()}`;
+  const range = sectionRange(text, "People");
+  let next;
+  if (!range) {
+    next = (text.trim() ? text.replace(/\n*$/, "\n") + "\n" : "") + `## People\n\n${line}\n`;
+  } else {
+    const lines = text.slice(range.start, range.end).replace(/\n+$/, "").split("\n");
+    // The line of the same person, also a line in a wrong form, is replaced.
+    const at = lines.findIndex((l) => {
+      const m = l.match(/^- (.+?):/);
+      return m && !l.includes("<") && blockerKey(m[1]) === blockerKey(name);
+    });
+    if (at >= 0) lines[at] = line;
+    else {
+      // The example line of the template leaves when the first real line comes.
+      const example = lines.findIndex((l) => l.startsWith("- <"));
+      if (example >= 0) lines[example] = line;
+      else lines.push(line);
+    }
+    next = text.slice(0, range.start) + lines.join("\n") + "\n" + (range.end < text.length ? "\n" + text.slice(range.end) : "");
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, next);
+  return { name, owns: what, state, date: today(), line };
+}
+
+/** The warning of an unpark while the blocker is still not yet or no, or "". */
+function blockerWarning(root, name) {
+  const person = name ? findPerson(root, name) : null;
+  if (!person || person.state === "available") return "";
+  return `the project rules still say "${person.name}: ${person.state}" (${person.date}). The card is back on the page, but ${person.name} cannot answer it now.`;
+}
+
+/** The gate of --blocker on ask and ticket wait. A blocker that the project rules mark "no"
+ *  refuses. "not yet" tells the caller to park at once. Unknown or available: a normal card. */
+function blockerGate(root, given) {
+  const name = given === undefined ? "" : flat(given, "the blocker");
+  if (!name) return { name: "", state: "" };
+  const person = findPerson(root, name);
+  if (person?.state === "no") {
+    fail(
+      "blocker-no",
+      `the project rules say "${person.name}: no" (${person.date}). Do not ask. Cancel the ticket (${FACTORY} ticket move <id> cancelled, with the reason), or change the design so that it does not need ${person.name}.`,
+      { command: `${FACTORY} people` },
+    );
+  }
+  const state = person ? person.state : "";
+  return {
+    name: person ? person.name : name,
+    state,
+    parkLine: (item, back) => `${item} is parked with no card: the project rules say "${person?.name || name}: not yet" (${person?.date || ""}). ${back} brings it back.`,
+  };
+}
+
+/** factory people [set "<name>" "<what they own>" --state available|not-yet|no] */
+function cmdPeople(root, positional, flags) {
+  const sub = positional.shift();
+  if (sub === "set") {
+    const [name, owns] = positional;
+    const state = String(flags.state || "").trim().toLowerCase().replace(/-/g, " ");
+    if (!name || !flat(name, "the name") || !PEOPLE_STATES.includes(state)) {
+      fail("bad-args", `${FACTORY} people set "<name>" "<what they own>" --state available|not-yet|no`, { command: "factory help people" });
+    }
+    if (!owns && !findPerson(root, name)) fail("bad-args", `say what ${name} owns: ${FACTORY} people set "${name}" "<what they own>" --state ${state.replace(/ /g, "-")}`);
+    const { p, followed } = withBoardLock(root, () => {
+      const p = setPerson(root, name, owns ? flat(owns, "what they own") : "", state);
+      return { p, followed: followBlocker(root, p.name, state) };
+    });
+    if (followed.length) writeQuestionPage(root);
+    return out(
+      { status: "ok", command: "people set", person: p, path: PROJECT_RULES, followed },
+      `${p.line}\n  written to ${PROJECT_RULES}` + (state === "not yet" ? `\n  a wait with --blocker "${p.name}" now parks at once, with no card` : state === "no" ? `\n  a wait with --blocker "${p.name}" is now refused` : "") +
+        followed.map((f) => `\n  ${f.line}`).join(""),
+    );
+  }
+  if (sub && sub !== "list") fail("bad-args", "people takes: list, set", { command: "factory help people" });
+  const people = readPeople(root);
+  const permissions = rulesSection(readRules(root), "Permissions") || [];
+  const bad = badPeopleLines(root);
+  const warnings = bad.map((l) => `the line "${l}" in ## People is not in the form "- <name>: <what they own> - available|not yet|no, <YYYY-MM-DD>". No wait reads it. Write it again: ${FACTORY} people set "<name>" "<what they own>" --state <state>`);
+  out(
+    { status: "ok", command: "people", people, permissions: permissions.map((l) => l.slice(2)), path: PROJECT_RULES, ...(warnings.length ? { warnings } : {}) },
+    `people (${PROJECT_RULES}):` + (people.length ? people.map((p) => `\n  ${p.name.padEnd(16)} ${p.state.padEnd(9)} ${p.date}  ${p.owns}`).join("") : "\n  none yet") +
+      `\npermissions:` + (permissions.length ? permissions.map((l) => `\n  ${l.slice(2)}`).join("") : "\n  none yet: read-only steps are free, each change is a question") +
+      warnings.map((w) => `\nwarning: ${w}`).join(""),
+  );
+}
+
 // ─────────────────────────────────────────── a ticket that an owner can read cold (F132)
 
 // The guide text that `ticket new` writes. A ticket that still holds one of these lines at the
@@ -665,4 +847,278 @@ function stalledSessions(root, tickets) {
     found.push({ session, host, since: new Date(lastLife).toISOString(), minutes: Math.floor(age / 60_000), tickets: ids });
   }
   return found;
+}
+
+// ─────────────────────────────────────────── the milestone check (F135, F136)
+
+// One command at the end of a milestone: the tests of the project rules, and each line of the
+// brief that the milestone serves with no done ticket or no proof. The user chose this smaller
+// form: no audit, no journey test, no restart check. A milestone does not fold while it fails.
+const CHECK_PART = "Milestone check";
+const DELETE_PART = "Code to delete";
+const NO_TESTS_PART = "No tests";
+const REVIEW_PART = "Review";
+const CHECK_LIMIT_MINUTES = 30;
+
+/** The command after "- Tests:" under "## Checks" of the project rules, or "". */
+function testCommand(root) {
+  const text = readRules(root);
+  const at = sectionRange(text, "Checks");
+  if (!at) return "";
+  const m = text.slice(at.start, at.end).match(/^- Tests:[ \t]*(.*)$/m);
+  const command = m ? m[1].trim().replace(/^`(.*)`$/, "$1").trim() : "";
+  return /^<.*>$/.test(command) ? "" : command;
+}
+
+/** The last recorded check of a milestone: { at, state, covered, head }, or null. */
+function lastMilestoneCheck(root, milestone) {
+  const lines = readSection(root, milestone, CHECK_PART);
+  const line = lines[lines.length - 1] || "";
+  const m = line.match(/^- (\S+) (passed|failed|timed out):/);
+  const cover = line.match(/; covered: (.*?); head (\S+)$/);
+  return m ? { at: m[1], state: m[2], covered: cover ? cover[1] : null, head: cover ? cover[2] : null } : null;
+}
+
+/** What a check covers: each ticket of the milestone with its status, and the commit of HEAD. */
+function checkCoverage(root, milestone) {
+  const covered = readTickets(root)
+    .filter((t) => (t.milestone || "").toUpperCase() === milestone.id.toUpperCase())
+    .map((t) => `${t.id} ${t.status}`)
+    .sort()
+    .join(", ") || "no ticket";
+  const head = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8", timeout: 5_000 });
+  return { covered, head: head.status === 0 ? head.stdout.trim() : "none" };
+}
+
+/** Why a passed check no longer covers the milestone, or "". A board commit does not count: only
+ *  a commit that changes the product outside .factory/. */
+function staleCheck(root, milestone, check) {
+  if (!check.covered) return "it was recorded by an older version, with no record of what it covered";
+  const now = checkCoverage(root, milestone);
+  const before = new Map(check.covered.split(", ").map((x) => x.split(" ")));
+  const changed = now.covered.split(", ").filter((x) => x !== "no ticket").flatMap((x) => {
+    const [id, status] = x.split(" ");
+    if (!before.has(id)) return [`${id} joined the milestone`];
+    return before.get(id) !== status ? [`${id} moved from ${before.get(id)} to ${status}`] : [];
+  });
+  if (check.head !== "none" && now.head !== check.head) {
+    const r = spawnSync("git", ["rev-list", "--count", `${check.head}..HEAD`, "--", ".", `:(exclude)${HOME}`], { cwd: root, encoding: "utf8", timeout: 10_000 });
+    const n = r.status === 0 ? Number(r.stdout.trim()) : NaN;
+    if (!Number.isFinite(n)) changed.push(`the commit ${check.head.slice(0, 7)} of the check is not in the history`);
+    else if (n > 0) changed.push(`${plural(n, "commit")} changed the product after the check`);
+  }
+  return changed.join(", ");
+}
+
+/** What the milestone check says to fold and goal done: null when the last check passed and still
+ *  covers the milestone. A milestone that the checks hold is refused; an older milestone gets one
+ *  warning line, so the projects with milestones in flight keep working. */
+function checkGate(root, milestone, what) {
+  const check = lastMilestoneCheck(root, milestone);
+  const stale = check?.state === "passed" ? staleCheck(root, milestone, check) : "";
+  if (check?.state === "passed" && !stale) return null;
+  const state = stale
+    ? `its last milestone check passed (${check.at}), but ${stale}: run it again`
+    : check ? `its last milestone check ${check.state} (${check.at})` : "its milestone check has not run";
+  return isNewItem(root, milestone)
+    ? { refuse: true, message: `${milestone.id} cannot ${what === "fold" ? "fold" : "close the goal"}: ${state}. Run ${FACTORY} milestone check ${milestone.id}, and fix what it lists.` }
+    : { refuse: false, message: `${milestone.id} is an old milestone, so ${what} goes on, but ${state}. Run it: ${FACTORY} milestone check ${milestone.id}.` };
+}
+
+/** Run a shell command in its own process group, so a time limit stops all of it. */
+function runLimited(root, command, limitMs) {
+  return new Promise((resolve) => {
+    const began = Date.now();
+    const [bin, args] = process.platform === "darwin" ? ["caffeinate", ["-i", "/bin/sh", "-c", command]] : ["/bin/sh", ["-c", command]];
+    const child = spawn(bin, args, { cwd: root, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    let tail = "";
+    const keep = (d) => {
+      tail = (tail + d.toString("utf8")).slice(-1500);
+    };
+    child.stdout.on("data", keep);
+    child.stderr.on("data", keep);
+    let timedOut = false;
+    const stop = (signal) => {
+      try {
+        process.kill(-child.pid, signal);
+      } catch {}
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop("SIGTERM");
+      setTimeout(() => stop("SIGKILL"), 5_000).unref();
+    }, limitMs);
+    child.on("error", () => {});
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ exitCode: code === null ? -1 : code, timedOut, durationMs: Date.now() - began, tail: tail.trimEnd() });
+    });
+  });
+}
+
+/** The lines of the brief that the milestone serves, each with no done ticket or no proof. */
+function briefGaps(root, milestone, tickets) {
+  const brief = readBrief(root);
+  if (!brief) return [];
+  const own = tickets.filter((t) => t.status !== "cancelled" && (t.milestone || "").toUpperCase() === milestone.id.toUpperCase());
+  const served = new Set(own.flatMap((t) => t.serves));
+  return brief.filter((l) => served.has(l.id)).flatMap((l) => {
+    const done = own.filter((t) => t.status === "done" && t.serves.includes(l.id));
+    if (!done.length) return [{ line: l.id, text: l.text, why: "no done ticket" }];
+    return done.some((t) => ticketHasProof(root, t)) ? [] : [{ line: l.id, text: l.text, why: "no proof" }];
+  });
+}
+
+/** factory milestone check <id> [--limit <minutes>] | --answer "<what code we deleted>" */
+async function cmdMilestoneCheck(root, positional, flags) {
+  const id = positional[0];
+  if (!id) fail("bad-args", `${FACTORY} milestone check <id> [--limit <minutes>]   # or --answer "<what code you deleted, or nothing and why>"`, { command: "factory help milestone" });
+  const milestone = readMilestones(root).find((m) => m.id.toUpperCase() === String(id).toUpperCase());
+  if (!milestone) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
+  const deleted = readSection(root, milestone, DELETE_PART);
+  if (flags.answer !== undefined) {
+    const answer = redact(root, oneLine(String(flags.answer), "the answer").replace(/\s+/g, " ").trim());
+    if (!answer) fail("bad-args", `say what code you deleted, or nothing and why: ${FACTORY} milestone check ${milestone.id} --answer "<text>"`);
+    withBoardLock(root, () => setSection(root, milestone, DELETE_PART, [...deleted, `- ${today()} ${answer}`]));
+    return out({ status: "ok", command: "milestone check", item: milestone.id, deleted: answer, path: milestone.path }, `${milestone.id}  recorded what code can go: ${answer}`);
+  }
+  const limit = flags.limit === undefined ? CHECK_LIMIT_MINUTES : Number(flags.limit);
+  if (!Number.isFinite(limit) || limit <= 0) fail("bad-args", "--limit takes the minutes of the time limit, for example --limit 45");
+
+  const command = testCommand(root);
+  // A project with no test command writes one, or records why it has none. An older milestone
+  // is not held for it: the brief lines decide.
+  if (flags["no-tests"] !== undefined) {
+    const why = redact(root, oneLine(String(flags["no-tests"]), "the reason").replace(/\s+/g, " ").trim());
+    if (command) fail("bad-args", `the project rules have a test command (${command}). The check runs it: drop --no-tests`);
+    if (!why) fail("bad-args", `say why the project has no tests: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
+    withBoardLock(root, () => setSection(root, milestone, NO_TESTS_PART, [`- ${today()} ${why}`]));
+  }
+  // F136: in the known mode the check holds the one review of the milestone. The agent records it.
+  if (flags.reviewed !== undefined) {
+    const said = redact(root, oneLine(String(flags.reviewed), "the review").replace(/\s+/g, " ").trim());
+    if (said.split(" ").filter(Boolean).length < 5) fail("bad-args", `say what you reviewed and what you found, in 5 words or more: ${FACTORY} milestone check ${milestone.id} --reviewed "<what you reviewed and what you found>"`);
+    withBoardLock(root, () => setSection(root, milestone, REVIEW_PART, [...readSection(root, milestone, REVIEW_PART), `- ${today()} ${said}`]));
+  }
+  const reviews = readSection(root, milestone, REVIEW_PART).map((l) => l.replace(/^- /, ""));
+  const fresh = isNewItem(root, milestone);
+  const noTests = (readSection(root, milestone, NO_TESTS_PART).pop() || "").replace(/^- (\d{4}-\d{2}-\d{2} )?/, "");
+  let tests = { command, state: noTests ? "skipped" : "none", exitCode: null, durationMs: 0, tail: "", ...(noTests ? { reason: noTests } : {}) };
+  if (command) {
+    // The full suite is a heavy check: it waits its turn with the heavy checks of this machine.
+    takeHeavyLock(root, command);
+    if (!JSON_MODE) process.stderr.write(`running the tests: ${command} (limit ${limit} min)\n`);
+    const r = await runLimited(root, command, limit * 60_000);
+    tests = { command, state: r.timedOut ? "timed out" : r.exitCode === 0 ? "passed" : "failed", exitCode: r.exitCode, durationMs: r.durationMs, tail: r.exitCode === 0 ? "" : r.tail };
+  }
+  const gaps = briefGaps(root, milestone, readTickets(root));
+  // The suite part holds the check when it failed, or when a milestone of this version has no
+  // test command and no recorded reason.
+  const suiteHolds = tests.state === "failed" || (tests.state === "none" && fresh);
+  const mode = goalMode(root);
+  const reviewMissing = mode === "known" && !reviews.length;
+  const result = tests.state === "timed out" ? "timed out" : suiteHolds || gaps.length || reviewMissing ? "failed" : "passed";
+  const coverage = checkCoverage(root, milestone);
+
+  const stamp = new Date().toISOString();
+  const testWords = command
+    ? `tests ${tests.state} (${command}, exit ${tests.exitCode}, ${Math.round(tests.durationMs / 1000)} s)`
+    : noTests ? `no tests: ${noTests}` : "no test command";
+  const gapWords = gaps.length ? `${plural(gaps.length, "brief line")} open: ${gaps.map((g) => `${g.line} ${g.why}`).join(", ")}` : "brief lines ok";
+  withBoardLock(root, () => {
+    const kept = readSection(root, milestone, CHECK_PART).slice(-4);
+    setSection(root, milestone, CHECK_PART, [...kept, `- ${stamp} ${result}: ${testWords}; ${gapWords}${reviewMissing ? "; the review is not recorded" : ""}; covered: ${coverage.covered}; head ${coverage.head}`]);
+  });
+
+  const lines = [`${milestone.id}  milestone check ${result}`];
+  if (noTests) lines.push(`  no tests, and the reason is recorded: ${noTests}`);
+  else if (!command) lines.push(`  No test command in the project rules. Write it under Checks, or run: ${FACTORY} milestone check ${milestone.id} --no-tests "<why>"`);
+  else lines.push(`  ${testWords}`);
+  if (tests.state === "timed out") lines.push(`  the tests passed the time limit of ${limit} min: they did not fail. Run again with a longer limit: ${FACTORY} milestone check ${milestone.id} --limit ${limit * 2}`);
+  if (tests.state === "failed") {
+    lines.push(`  the tests are red. Fix them. A red test can stay only when the test command of the project skips it and "## Known red checks" of ${PROJECT_RULES} names it. This command does not read that list.`);
+    if (tests.tail) lines.push(...tests.tail.split("\n").slice(-15).map((l) => `    ${l}`));
+  }
+  for (const g of gaps) lines.push(`  ${g.line} ${g.text} - ${g.why}`);
+  if (gaps.length) lines.push(`  each line of the brief needs a done ticket with proof: ${FACTORY} ticket checks <id> "<command>" or ${FACTORY} ticket evidence <id> <path>`);
+  const review = mode !== "known"
+    ? ""
+    : reviewMissing
+      ? `Known mode: this is the one review of ${milestone.id}, and the check does not pass until you record it. Review its work now against the "Done when" lists of its tickets: your own structured review or one second agent. High risk keeps its blind verification. Then: ${FACTORY} milestone check ${milestone.id} --reviewed "<what you reviewed and what you found>"`
+      : `Known mode: the review of ${milestone.id} is recorded: ${reviews[reviews.length - 1]}`;
+  if (review) lines.push(`  ${review}`);
+  const ask = deleted.length
+    ? ""
+    : `What code can we delete? Look at what ${milestone.id} made old: ${FACTORY} size --waste, and code that no ticket needs. Delete it, then record the answer: ${FACTORY} milestone check ${milestone.id} --answer "<what you deleted, or nothing and why>"`;
+  if (ask) lines.push(`  ${ask}`);
+  lines.push(result === "passed"
+    ? `  ${milestone.id} can fold: ${FACTORY} milestone fold ${milestone.id}`
+    : fresh ? `  ${milestone.id} cannot fold while the check fails.` : `  ${milestone.id} is an old milestone: fold goes on with a warning, but fix what the check lists.`);
+
+  out(
+    {
+      status: result === "passed" ? "ok" : "fail",
+      command: "milestone check",
+      item: milestone.id,
+      result,
+      tests,
+      brief: gaps,
+      mode,
+      covered: coverage.covered,
+      head: coverage.head,
+      ...(review ? { review, reviewed: reviews } : {}),
+      ...(ask ? { deleteQuestion: ask } : { deleted: deleted.map((l) => l.replace(/^- /, "")) }),
+      path: milestone.path,
+    },
+    lines.join("\n"),
+  );
+  if (result !== "passed") process.exit(1);
+}
+
+// ─────────────────────────────────────────── the budget of a scope (F136)
+
+/** Minutes of a budget such as 4h, 90m or 1.5d, or null. */
+function budgetMinutes(text) {
+  const m = String(text || "").trim().toLowerCase().match(/^(\d+(?:\.\d+)?)\s*(m|h|d)?$/);
+  return m ? Math.round(Number(m[1]) * { m: 1, h: 60, d: 1440 }[m[2] || "h"]) : null;
+}
+
+/** The first ticket in progress of a milestone with a budget starts its clock. */
+function startBudgetClock(root, milestoneId) {
+  if (!milestoneId) return;
+  const m = readMilestones(root).find((x) => x.id.toUpperCase() === String(milestoneId).toUpperCase());
+  if (m && budgetMinutes(m.budget) && !m.started) setField(root, m, "started", new Date(attentionNow()).toISOString());
+}
+
+/** A milestone that passed its budget: { milestone, budget, minutes }, or null. */
+function overBudget(milestone) {
+  const limit = budgetMinutes(milestone?.budget);
+  const since = Date.parse(milestone?.started || "");
+  if (!limit || !Number.isFinite(since)) return null;
+  const minutes = Math.floor((attentionNow() - since) / 60_000);
+  return minutes > limit ? { milestone: milestone.id, budget: milestone.budget, minutes } : null;
+}
+
+/** factory milestone budget <id> <time>|none */
+function cmdMilestoneBudget(root, positional) {
+  const [id, given] = positional;
+  const usage = `${FACTORY} milestone budget <id> <time, for example 4h or 90m>|none`;
+  if (!id || !given) fail("bad-args", usage, { command: "factory help milestone" });
+  const none = String(given).toLowerCase() === "none";
+  if (!none && !budgetMinutes(given)) fail("bad-args", usage, { command: "factory help milestone" });
+  withBoardLock(root, () => {
+    const m = readMilestones(root).find((x) => x.id.toUpperCase() === String(id).toUpperCase());
+    if (!m) fail("no-such-milestone", `no milestone with id ${id}`, { command: `${FACTORY} milestone list` });
+    setField(root, m, "budget", none ? "" : String(given).trim());
+    // A budget set after work started: its clock starts now, not at a start it never saw.
+    const begun = readTickets(root).some((t) => (t.milestone || "").toUpperCase() === m.id.toUpperCase() && ["in-progress", "in-review", "done"].includes(t.status));
+    if (!none && !m.started && begun) {
+      m.started = new Date(attentionNow()).toISOString();
+      setField(root, m, "started", m.started);
+    }
+    out(
+      { status: "ok", command: "milestone budget", item: m.id, budget: none ? "" : String(given).trim(), started: m.started || null, path: m.path },
+      none ? `${m.id} has no budget` : `${m.id} has a budget of ${String(given).trim()}. The clock starts at its first ticket in progress${m.started ? ` (it started ${m.started})` : ""}. When the work passes it, next says to record the rest and move to the next scope.`,
+    );
+  });
 }

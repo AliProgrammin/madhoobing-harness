@@ -51,7 +51,7 @@ test("check: a shipped template file changed with VERSION unchanged, after each 
 test("check: a change of CLI behavior with VERSION unchanged, mirrored by hand", () => {
   const dir = cleanCopy();
   markBundleDirty();
-  append(dir, "madhoob-harness/src/11-help-cli.mjs");
+  append(dir, "madhoob-harness/src/16-cli-dispatch.mjs");
   assert.equal(node(dir, "madhoob-harness/scripts/build-cli.mjs").code, 0);
   fs.copyFileSync(path.join(dir, CLI), path.join(dir, ".factory/cli.mjs"));
   fs.copyFileSync(path.join(dir, CLI), path.join(dir, BUNDLE, "bin/factory.mjs"));
@@ -61,14 +61,14 @@ test("check: a change of CLI behavior with VERSION unchanged, mirrored by hand",
 
 test("check: stale bin/factory.mjs vs src/ and oversize src/ module", () => {
   const dir = cleanCopy();
-  append(dir, "madhoob-harness/src/11-help-cli.mjs");
+  append(dir, "madhoob-harness/src/16-cli-dispatch.mjs");
   assert.equal(node(dir, "madhoob-harness/scripts/build-cli.mjs", "--check").code, 1);
   fails(dir, /bin\/factory\.mjs is stale vs madhoob-harness\/src\//);
-  append(dir, "madhoob-harness/src/11-help-cli.mjs", "\n// line\n".repeat(800));
+  append(dir, "madhoob-harness/src/16-cli-dispatch.mjs", "\n// line\n".repeat(800));
   const checkRes = node(dir, "madhoob-harness/scripts/build-cli.mjs", "--check");
   assert.equal(checkRes.code, 1);
-  assert.match(checkRes.out, /11-help-cli\.mjs has \d+ lines \(limit 1500\)/);
-  fails(dir, /11-help-cli\.mjs has \d+ lines \(limit 1500\)/);
+  assert.match(checkRes.out, /16-cli-dispatch\.mjs has \d+ lines \(limit 1500\)/);
+  fails(dir, /16-cli-dispatch\.mjs has \d+ lines \(limit 1500\)/);
 });
 
 test("--sync-bundle recreates the app bundle when missing", () => {

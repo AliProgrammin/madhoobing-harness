@@ -11,7 +11,7 @@ import { CLI, cleanEnv, gitRepo, json, project, tmp } from "./_factory-helpers.m
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL = path.resolve(HERE, "../templates/basic/.claude/skills/session-review/SKILL.md");
-const SOURCE = path.resolve(HERE, "../src/10b-session-review.mjs");
+const SOURCE = path.resolve(HERE, "../src/15-session-review.mjs");
 
 // ─── a small writer of Claude Code transcript lines
 

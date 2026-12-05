@@ -93,7 +93,7 @@ a running session loaded the old files.
 
 ```
 madhoob-harness/        the harness itself
-  src/                  the 12 modular CLI sources compiled into bin/factory.mjs
+  src/                  the 16 domain CLI modules compiled into bin/factory.mjs
   bin/factory.mjs       the built CLI, copied into every project it creates
   templates/basic/      AGENTS.md, .claude/skills/, the hooks, .gitignore
   templates/marketing/  an overlay on basic for marketing work
