@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/plans/session-review-2026-12-08.md",
+  "title": "Session review 2026-12-08: question cards and the Orlan mock lessons",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n4 of 4 questions answered.\n\n### Q1. New skill: Do I add the `wireframe-rounds` skill to the harness, as drafted above? (line 146)\nAnswer: Yes (your recommendation)\n\n### Q2. Agreement line: Do I change step 3 of the work cycle so that the frame is locked in wireframes first? (line 159)\nAnswer: Yes (your recommendation)\n\n### Q3. Memory line: Do I add the decision that a new screen starts as gray wireframes in rounds? (line 173)\nAnswer: Yes (your recommendation)\n\n### Q4. Retire D024: Do I retire the memory line \"Design and discussion are separate surfaces\"? (line 186)\nAnswer: Yes (your recommendation)\n\nI've reviewed this file and have 1 piece of feedback:\n\n## 1. (line 95) Feedback on: \"The skill I propose: wireframe-rounds\"\n> then after it we will show the real mocks yea?\n\n---\n",
+  "at": "2026-12-08T17:39:17.235Z"
+}

@@ -2,6 +2,17 @@
 
 The latest report is at the top. Each one says what you asked for and where it stands.
 
+## 2026-12-08 10:57 - goal done
+Session 77e2b5e0-ad42-4abb-9448-6cac6254cb72 finished its goal: Question cards with real context, real choices and a recommendation (harness v97); the 7 held questions asked again on the question page
+
+## 2026-12-08 10:57
+Finished: no. Goal: M15 Agents check repo claims and prove ready; M22 A smaller harness that keeps projects clean, and the last editor parts; M24 Your attention first: a home for what waits on you, and a memory that stays small; M26 Fewer questions: the harness learns the usual answers before the build, and each answer changes the board; M4 The software factory, phase 1
+Open it: this Mac /Applications/Harness.app
+Left: 19 open tickets, 7 wait on the user: The memory folder of a project can hold 2 or more entry files with one id, and a change goes into the first one; A card hides a normal word as [hidden] when the word matches a value in the credentials file; Set up Beyon Contracts on the cloud runner for production deployment; and 16 more. 11 tickets wait for a live proof by an agent, the oldest for 24 days.
+You asked for: question cards with real context, a real question, real answers and a recommendation, not just yes or no
+- Each card now leads with the question and gives context, what the agent tried, what occurs with no answer, real choices and a recommendation with its reason. Risky and yes-no cards never close by themselves. The 7 old questions are on the page again in the new form.
+- You answer the 7 cards at http://127.0.0.1:4393
+
 ## 2026-12-05 19:25 - goal done
 A session finished its goal: Optimized the harness (v96): release guardrails, single-process Stop hook, lean 8-skill pack, Architecture and release-readiness checks, OpenCode and Codex parity, 16 domain CLI modules, blind verification security fix, and 4-task paired benchmark.
 

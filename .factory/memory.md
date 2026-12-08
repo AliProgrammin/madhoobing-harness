@@ -17,7 +17,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D021 2026-08-06 - A question ends the turn
 - D022 2026-08-06 - A Stop hook says a thing once and then stays silent
 - D023 2026-08-06 - The agent orchestrates; the harness does not schedule it
-- D024 2026-08-05 - Design and discussion are separate surfaces
 - D026 2026-08-05 - Skills live in .claude/skills/
 - D028 2026-08-22 - Skill-drift reconciliation ships as a copyable prompt, not a runner
 - D029 2026-08-24 - A ticket can wait on a person, and that is the only prose-free stop
@@ -148,6 +147,7 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
 - D227 2026-12-05 - Design after 3 checks: a ticket in review has 2 states, a login is checked only on request, the memory sort moves exact copies only
 - D228 2026-12-05 - Harness optimization plan approved (2026-12-05)
 - D229 2026-12-08 - Question cards carry real context, real choices and a recommendation; risky cards never answer themselves
+- D230 2026-12-08 - A new screen starts as gray wireframes in rounds
 
 ## Entries
 
@@ -237,13 +237,6 @@ One line per live decision, newest last. Generated: `factory memory index` rebui
   verify wherever being wrong would be expensive to discover later, and the only fixed rule is that
   nothing is reported done until it has been verified. The CLI names the moment a milestone closes
   and suggests; it never commands.
-
-### D024 - 2026-08-05 - Design and discussion are separate surfaces
-
-**Design and discussion are separate surfaces.** Lavish (`plan-review`) is for plans,
-  comparisons and open decisions. A UI mock is never shown through it: `design-mock` builds a
-  standalone, self-contained page the user opens and meets as a product, because a design framed
-  inside a review tool gets judged as a document rather than as the thing it will become.
 
 ### D026 - 2026-08-05 - Skills live in .claude/skills/
 
@@ -897,6 +890,10 @@ User approved 5 of 6 proposals from .factory/plans/harness-optimization-2026-12-
 ### D229 - 2026-12-08 - Question cards carry real context, real choices and a recommendation; risky cards never answer themselves
 
 User asked on 2026-12-08 for cards with context, a real question, real answers and a recommendation, not only yes or no. Harness v97: the card headline is the question (35 words at most); --context needs 12 words or more; --recommend "<label> - <why>" is required; options are the usual form, --yes only for one action. After 3 days only a safe choice default is taken. Yes-no, money, no-undo and limit cards stay open until the user answers. The 7 questions that closed by themselves on 2026-12-07 were asked again in this form.
+
+### D230 - 2026-12-08 - A new screen starts as gray wireframes in rounds
+
+A new app or screen starts as gray wireframes in rounds: lock the frame, then one decision per round, then the full high-fidelity look only after the frame is locked. Mock makers get the user's pain points, the locked wireframes and a reference app, not a long feature spec. Evidence: the Orlan Mac app session of 2026-12-08 - 54 minutes of three full mocks were rejected as too much and too alike; 4 wireframe rounds locked the app in about 18 minutes. The skill is wireframe-rounds.
 
 # Try it yourself
 

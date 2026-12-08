@@ -2,6 +2,7 @@
 
 ## Latest changes
 
+- **Question cards with real context, real choices and a recommendation** (built - this repo, harness v97): A question card leads with the question, then gives context, what was tried, what occurs with no answer, real choices and the agent's recommendation with its reason; risky and yes-no cards stay open until the user answers (2026-12-08)
 - **Run the 4-task paired benchmark comparing plain agent and harness** (built - local repository): Paired 4-task benchmark runner built and executed on Codex comparing plain agent vs Harness v96, with results published in madhoob-harness/docs/benchmark-results.md (2026-12-05)
 - **Refactor CLI source modules into clean domain folders and remove dead legacy branches** (built - local repository): CLI sources reorganized from 20 patch-stacked files into 16 domain modules (01 to 16, max 1457 lines) (2026-12-05)
 - **Share command guards and compaction recovery with OpenCode and Codex adapters** (built - local repository): Shared guard-engine.mjs and recovery-engine.mjs wired into Claude Code, OpenCode, and Codex adapters (2026-12-05)
@@ -39,6 +40,7 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| Question cards with real context, real choices and a recommendation | built | this repo, harness v97 |
 | Run the 4-task paired benchmark comparing plain agent and harness | built | local repository |
 | Refactor CLI source modules into clean domain folders and remove dead legacy branches | built | local repository |
 | Share command guards and compaction recovery with OpenCode and Codex adapters | built | local repository |

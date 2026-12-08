@@ -103,6 +103,15 @@ Superseded by: D164
 
 Retired: 2026-11-13 - It is the same rule as D001; both are merged into the new entry that superseded D001.
 
+### D024 - 2026-08-05 - Design and discussion are separate surfaces
+
+**Design and discussion are separate surfaces.** Lavish (`plan-review`) is for plans,
+  comparisons and open decisions. A UI mock is never shown through it: `design-mock` builds a
+  standalone, self-contained page the user opens and meets as a product, because a design framed
+  inside a review tool gets judged as a document rather than as the thing it will become.
+
+Retired: 2026-12-08 - D210 and the grilling skill replace it: the review page is the one place, and each mock shows inside the plan
+
 ### D025 - 2026-08-05 - A UI gets a mock offered before it gets built
 
 **A UI gets a mock offered before it gets built.** Step 5 of `grill` asks the user
