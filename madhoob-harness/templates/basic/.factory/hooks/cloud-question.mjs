@@ -64,7 +64,7 @@ process.stdout.write(
       permissionDecisionReason:
         "Cloud mode: nobody is at the keyboard, so AskUserQuestion cannot be answered. " +
         "The question is already in .factory/state/outbox.jsonl. Record it on its ticket and go on " +
-        `with the rest of the goal: ./factory ticket wait ${ticket || "<id>"} "<the question>" --to requester --needs <reason> --yes "<what occurs on yes>"`,
+        `with the rest of the goal: ./factory ticket wait ${ticket || "<id>"} "<the question>" --to requester --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>"`,
     },
   }) + "\n",
 );

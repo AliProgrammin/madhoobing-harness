@@ -587,13 +587,13 @@ test("create and init write mode: local, and help names the file and the modes",
   assert.equal(help.data.layout.config, ".factory/config");
   assert.deepEqual(help.data.modes.values, ["local", "cloud"]);
   assert.match(run(["help"], { cwd: dir }).stdout, /\.factory\/config says mode: local or mode: cloud\. Missing means local/);
-  assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user> - default: <what you do>" \[--context "<what the work is>"\] \[--tried "<what you tried>"\] \[--to requester\|admin\]/);
+  assert.match(json(["help", "ticket"]).data.usage, /ticket wait <id> "<what you need from the user> - default: <what you do>" --context "<what the work is, why it matters>" \[--tried "<what you tried>"\] \[--to requester\|admin\]/);
 });
 
 test("in local mode wait, report and moves write nothing to the outbox", () => {
   const dir = project();
   json(["ticket", "new", "Login"], { cwd: dir });
-  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "an admin token"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "an admin token"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   json(["ticket", "move", "F001", "done"], { cwd: dir });
   json(["report", "--ticket", "F001", "login", "works"], { cwd: dir });
@@ -607,15 +607,15 @@ test("in cloud mode ticket wait sends the question, to the admin for access word
   json(["ticket", "new", "Login"], { cwd: dir });
   json(["ticket", "new", "Deploy"], { cwd: dir });
 
-  const r = json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "which colour for the button"], { cwd: dir });
+  const r = json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "which colour for the button"], { cwd: dir });
   assert.equal(r.data.to, "requester");
   assert.equal(r.data.outbox, ".factory/state/outbox.jsonl");
-  assert.match(run(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "which colour"], { cwd: dir }).stdout, /sent to the requester through \.factory\/state\/outbox\.jsonl/);
-  assert.equal(json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", "an API token for the staging environment"], { cwd: dir }).data.to, "admin");
-  assert.equal(json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", "a decision"], { cwd: dir, }).data.to, "requester");
-  assert.equal(json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", "a decision", "--to", "admin"], { cwd: dir }).data.to, "admin");
-  assert.equal(json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", "a decision", "--to", "boss"], { cwd: dir }).code, 2, "--to takes two names only");
-  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", "--clear"], { cwd: dir });
+  assert.match(run(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "which colour"], { cwd: dir }).stdout, /sent to the requester through \.factory\/state\/outbox\.jsonl/);
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F002", "an API token for the staging environment"], { cwd: dir }).data.to, "admin");
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F002", "a decision"], { cwd: dir, }).data.to, "requester");
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F002", "a decision", "--to", "admin"], { cwd: dir }).data.to, "admin");
+  assert.equal(json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F002", "a decision", "--to", "boss"], { cwd: dir }).code, 2, "--to takes two names only");
+  json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F002", "--clear"], { cwd: dir });
 
   const lines = outbox(dir);
   assert.deepEqual(lines.map((l) => [l.kind, l.to, l.ticket, l.text]), [

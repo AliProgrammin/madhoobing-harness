@@ -105,7 +105,7 @@ test("B072: each value of credentials.md, in each shape, and each key shape are 
   json(dir, ["ticket", "new", "B"]);
   json(dir, ["ticket", "move", "F001", "in-progress"], { FACTORY_SESSION: "s9" });
   assert.equal(json(dir, ["session", "limited", "--session", "s9", "--note", said]).code, 0);
-  json(dir, ["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", `the token - default: use ${secrets[0]}`, "--tried", `the API with ${secrets[1]}`]);
+  json(dir, ["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F002", `the token - default: use ${secrets[0]}`, "--tried", `the API with ${secrets[1]}`]);
   json(dir, ["report", "Sign in", `works with ${secrets[3]}`]);
   const tracked = ticketText(dir, "F001") + ticketText(dir, "F002") + read(dir, ".factory/progress.md");
   for (const v of secrets) assert.ok(!tracked.includes(v), `${v} is hidden`);

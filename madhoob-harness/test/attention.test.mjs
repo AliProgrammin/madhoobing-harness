@@ -124,16 +124,16 @@ test("F122: ask and ticket wait record the asked time, the answered time and the
     return r.data;
   };
   for (const title of ["One", "Two"]) cli(0, ["ticket", "new", title]);
-  cli(0, ["ask", "--needs", "direction", "--yes", "I do it", "Which color for the button?", "--tried", "the design file", "--default", "Blue"]);
-  cli(0, ["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "an API key - default: I use the sandbox", "--tried", "the CLI"]);
-  cli(5, ["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F002", "a domain name - default: I use localhost", "--tried", "the CLI"]);
-  cli(20, ["ask", "--needs", "direction", "--yes", "I do it", "--answer", "1", "blue."]);
-  cli(30, ["ask", "--needs", "direction", "--yes", "I do it", "Which plan do we build first?", "--tried", "the brief"]);
-  cli(40, ["ask", "--needs", "direction", "--yes", "I do it", "--answer", "2", "the small one"]);
+  cli(0, ["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "Which color for the button?", "--tried", "the design file", "--default", "Blue"]);
+  cli(0, ["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "an API key - default: I use the sandbox", "--tried", "the CLI"]);
+  cli(5, ["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F002", "a domain name - default: I use localhost", "--tried", "the CLI"]);
+  cli(20, ["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "--answer", "1", "blue."]);
+  cli(30, ["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "Which plan do we build first?", "--tried", "the brief"]);
+  cli(40, ["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "--answer", "2", "the small one"]);
   cli(45, ["ticket", "move", "F002", "in-progress"]);
-  cli(50, ["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "--clear", "I use the sandbox"]);
-  cli(55, ["ask", "--needs", "direction", "--yes", "I do it", "A question that leaves", "--tried", "a search"]);
-  cli(58, ["ask", "--needs", "direction", "--yes", "I do it", "--clear", "3"]);
+  cli(50, ["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "--clear", "I use the sandbox"]);
+  cli(55, ["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "A question that leaves", "--tried", "a search"]);
+  cli(58, ["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "--clear", "3"]);
 
   assert.deepEqual(events(dir).map((e) => [e.at, e.event, e.kind, e.id, e.usedDefault]), [
     [t(0), "asked", "ask", "Q1", undefined],

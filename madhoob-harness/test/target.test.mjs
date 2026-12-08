@@ -481,7 +481,7 @@ test("B057: the hook says milestone for a target wait and does not repeat the id
   // A ticket wait and a target wait: each named for what it is. F126: a wait with a reason is on
   // the question page, and the line says so after the targets.
   json(["ticket", "new", "Needs a key", "--milestone", "M1"], { cwd: dir });
-  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the staging key"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "the staging key"], { cwd: dir });
   const mixed = (await engine(dir))({ ...INPUT, cwd: dir });
   assert.equal(mixed.status, "Waiting on your answers to 2 milestones: M1, M2. ./factory status lists them. Also 1 question on the question page. No other action is needed.");
 });

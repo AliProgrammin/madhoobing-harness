@@ -147,7 +147,7 @@ function applyTryAnswer(root, card, a) {
  *  in a list that the owner sees, and holds only while it is true. */
 const proofExits = (id) => [
   `wait on a login: ${FACTORY} ticket wait ${id} --login "<name in ## Access>"`,
-  `ask the owner: ${FACTORY} ticket wait ${id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>"`,
+  `ask the owner: ${FACTORY} ticket wait ${id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>"`,
   `wait on another ticket: ${FACTORY} ticket block ${id} <other id>`,
   `put it in Later with a reason: ${FACTORY} ticket later ${id} "<why>"`,
 ];

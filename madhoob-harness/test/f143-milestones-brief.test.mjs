@@ -81,7 +81,7 @@ test("F143 fix 2: a milestone counts as in work only with agent work in it, and 
   for (let i = 1; i <= 3; i++) {
     json(["done", json(["ticket", "new", `Done work ${i}`, "--milestone", `M${i}`], { cwd: a }).data.item], { cwd: a });
     const w = json(["ticket", "new", `Waiting work ${i}`, "--milestone", `M${i}`], { cwd: a }).data.item;
-    if (i === 1) json(["ticket", "wait", w, "Which colour? - default: blue", "--needs", "look", "--yes", "I use red"], { cwd: a });
+    if (i === 1) json(["ticket", "wait", w, "Which colour? - default: blue", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I use red"], { cwd: a });
     if (i === 2) json(["ticket", "later", w, "not now"], { cwd: a });
     if (i === 3) json(["ticket", "move", w, "in-review", "--waits", "user", "--why", "only the owner can see the colour"], { cwd: a });
   }
@@ -104,7 +104,7 @@ test("F143 fix 2: a milestone counts as in work only with agent work in it, and 
   for (let i = 1; i <= 3; i++) {
     json(["done", `F00${2 * i - 1}`], { cwd: c });
     json(["start", `F00${2 * i}`], { cwd: c });
-    json(["ticket", "wait", `F00${2 * i}`, `Q${i}? - default: x`, "--needs", "look", "--yes", "I do it"], { cwd: c });
+    json(["ticket", "wait", `F00${2 * i}`, `Q${i}? - default: x`, "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it"], { cwd: c });
   }
   const nc = json(["next", "--peek"], { cwd: c }).data;
   assert.equal(nc.action, "implement");

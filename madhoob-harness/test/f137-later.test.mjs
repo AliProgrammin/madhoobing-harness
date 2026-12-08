@@ -37,7 +37,7 @@ test("F137: status --json has later with the reason and the date of each item, a
   json(["ticket", "new", "Pilot network"], { cwd: dir });
   json(["ticket", "later", "F001", "not for this goal"], { cwd: dir, env: { FACTORY_NOW: "2026-10-01T09:00:00.000Z" } });
   json(["people", "set", "Beyon IT", "the network", "--state", "not-yet"], { cwd: dir });
-  json(["ticket", "wait", "F002", "May I open the port? - default: closed", "--needs", "people", "--yes", "I open it", "--blocker", "Beyon IT"], { cwd: dir });
+  json(["ticket", "wait", "F002", "May I open the port? - default: closed", "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I open it", "--blocker", "Beyon IT"], { cwd: dir });
   const later = json(["status"], { cwd: dir }).data.later;
   assert.deepEqual(later[0], { item: "F001", title: "Dark mode", why: "not for this goal", since: "2026-10-01T09:00:00.000Z", kind: "later", question: null, blocker: null });
   assert.equal(later[1].item, "F002");
@@ -76,7 +76,7 @@ test("F137 fix 9: a parked ticket with a Later mark shows one time, as parked, w
   const dir = project();
   json(["ticket", "new", "Pay"], { cwd: dir });
   json(["people", "set", "Finance", "card provider", "--state", "not-yet"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider? - default: none", "--needs", "people", "--yes", "Stripe", "--blocker", "Finance"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which provider? - default: none", "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "Stripe", "--blocker", "Finance"], { cwd: dir });
   json(["ticket", "later", "F001", "after the launch"], { cwd: dir });
   const later = json(["status"], { cwd: dir }).data.later;
   assert.deepEqual(later.map((l) => [l.item, l.kind, l.why]), [["F001", "parked", "after the launch"]]);

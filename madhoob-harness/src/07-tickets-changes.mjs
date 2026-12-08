@@ -347,7 +347,7 @@ function cmdEvidence(root, kind, positional) {
  *  read. Announcing it in prose and ending the turn is what this replaces. */
 function cmdTicketWait(root, positional, flags) {
   const [id, what] = positional;
-  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] [--context "<what the work is>"] [--tried "<what you tried>"] [--blocker "<name>"] [--to requester|admin]   # or --clear`);
+  if (!id) fail("bad-args", `${FACTORY} ticket wait <id> "<what you need from the user, and the default you take without an answer>" --needs <reason> (--yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" | --option "<label> - <what it means and costs>"...) --recommend "<label> - <why you recommend it>" --context "<what the work is, why it matters, and what changes for the user>" [--tried "<what you tried>"] [--blocker "<name>"] [--to requester|admin]   # or --clear`);
   // F142: a ticket that needs a login waits on the login, with no question of its own.
   if (flags.login !== undefined) {
     if (flags.clear || what || flags.needs) fail("bad-args", `--login takes no question, no --needs and no --clear: ${FACTORY} ticket wait ${id} --login "<name of a login in ## Access>"`);
@@ -368,7 +368,7 @@ function cmdTicketWait(root, positional, flags) {
   const extra = flags.default !== undefined && !splitDefault(given).default ? oneLine(String(flags.default), "the default").replace(/\s+/g, " ").trim() : "";
   const asked = extra ? `${given} - default: ${extra}` : given;
   // F126: the gate. A wait with no reason from the list is not recorded.
-  const gate = flags.clear ? { needs: "", options: [], yes: "", recommend: "", why: "" } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`);
+  const gate = flags.clear ? { needs: "", options: [], yes: "", recommend: "", why: "" } : needsGate(flags, splitDefault(asked).default, `${FACTORY} ticket wait ${id} ${JSON.stringify(asked)}`, splitDefault(asked).question);
   // F129: a blocker that the project rules mark "no" refuses; "not yet" parks with no card.
   const blocker = flags.clear ? { name: "", state: "" } : blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
@@ -390,7 +390,7 @@ function cmdTicketWait(root, positional, flags) {
     // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
     if (flags.clear && flags.undo !== undefined) fail("bad-args", "--undo marks a question; --clear ends one. Use one of them.");
     const undo = value
-      ? redact(root, undoMark(flags.undo, { question: value, dflt: splitDefault(value).default, hint: `${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>" --undo "<how to reverse it>"` }))
+      ? redact(root, undoMark(flags.undo, { question: value, dflt: splitDefault(value).default, hint: `${FACTORY} ticket wait ${ticket.id} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" --undo "<how to reverse it>"` }))
       : "";
     setField(root, ticket, "waiting-on", value);
     if (undo || ticket.undo) setField(root, ticket, "undo", undo);
@@ -445,11 +445,7 @@ function cmdTicketWait(root, positional, flags) {
     }
     // A wait names the default the agent takes without an answer. Said, never refused (B044).
     if (value && !/\bdefault:/i.test(value)) {
-      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs} ${gate.yes ? `--yes ${JSON.stringify(gate.yes)}` : gate.options.map((o) => `--option ${JSON.stringify(o)}`).join(" ")}. A reversible choice is no wait: take the default and continue.`);
-    }
-    // A check-in says what the work is. Said, never refused (C046).
-    if (value && !context) {
-      warnings.push(NO_CONTEXT_WARNING);
+      warnings.push(`this wait names no default. Add it: ${FACTORY} ticket wait ${ticket.id} ${JSON.stringify(`${value} - default: <what you do>`)} --needs ${gate.needs} ${gate.yes ? `--yes ${JSON.stringify(gate.yes)}` : gate.options.map((o) => `--option ${JSON.stringify(o)}`).join(" ")} --recommend ${JSON.stringify(gate.recommend)} --context ${JSON.stringify(context)}. A reversible choice is no wait: take the default and continue.`);
     }
     // A step for the user names what the agent tried first. Said, never refused.
     if (value && !tried) {

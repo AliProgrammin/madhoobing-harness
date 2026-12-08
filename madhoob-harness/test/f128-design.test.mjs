@@ -27,32 +27,36 @@ function apply(dir, rows, { comments = [], extra = {} } = {}) {
 }
 const card = (dir, item) => state(dir).cards.find((c) => c.item === item);
 const head = (dir, item) => `### Q${card(dir, item).n}. ${card(dir, item).header}: ${card(dir, item).question} (line 5)`;
-const yesWait = (dir, id, q, needs = "no-undo", extra = []) => json(["ticket", "wait", id, q, "--needs", needs, "--yes", "I do it", "--context", "c", "--tried", "t", ...extra], { cwd: dir });
+const yesWait = (dir, id, q, needs = "no-undo", extra = []) => json(["ticket", "wait", id, q, "--needs", needs, "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "--context", "c - The test needs a context of twelve words or more, so this line gives it.", "--tried", "t", ...extra], { cwd: dir });
 
 test("design (1): each card headline starts with a reference of 4 characters a-z0-9; a long headline cut at 400 characters keeps it", () => {
   const dir = project();
   json(["ticket", "new", "Pilot network"], { cwd: dir });
   const long = `May I remove the rule that opens port 2375 on pilot, ${"and the other old rules of the network that nobody uses ".repeat(8)}? - default: the rules stay`;
-  yesWait(dir, "F001", long);
+  // F152: a new question has 35 words at most. Only an old card can be this long.
+  assert.equal(yesWait(dir, "F001", long).data.error.code, "question-too-long");
+  const todo = path.join(dir, ".factory/tickets/todo");
+  const file = path.join(todo, fs.readdirSync(todo).find((f) => f.startsWith("F001")));
+  fs.writeFileSync(file, fs.readFileSync(file, "utf8").replace(/^waiting-on:.*$/m, `waiting-on: ${long}\nneeds: no-undo\nwaiting-since: ${new Date().toISOString()}`).replace(/^yes:.*$/m, "yes: I do it"));
   json(["questions"], { cwd: dir });
   const c = card(dir, "F001");
   assert.match(c.ref, /^[a-z0-9]{4}$/);
   assert.equal(c.header, `[${c.ref}] Pilot network`);
-  assert.ok(read(dir, ".factory/plans/questions.md").includes(`\n[${c.ref}] Pilot network: May I remove the rule`));
+  assert.ok(read(dir, ".factory/plans/questions.md").includes(`\n[${c.ref}] May I remove the rule`));
   const headline = `${c.header}: ${c.question}`;
   assert.ok(headline.length > 400);
   // The review tool cuts a prompt at 400 characters: the start, with the reference, stays.
-  const r = apply(dir, [[`### Q1. ${headline.slice(0, 400)} (line 5)`, "Yes"]]).data;
-  assert.deepEqual(r.applied.map((a) => [a.item, a.effect]), [["F001", "yes"]]);
+  const r = apply(dir, [[`### Q1. ${headline.slice(0, 400)} (line 5)`, "No"]]).data;
+  assert.deepEqual(r.applied.map((a) => [a.item, a.effect]), [["F001", "no"]]);
 });
 
 test("design (2): only the reference counts; no reference, an unknown one, or one of a cleared question asked again is dropped", () => {
   const dir = project();
-  json(["ask", "May I send the mail to the customers? - default: no mail", "--needs", "no-undo", "--yes", "the mail goes out", "--context", "c"], { cwd: dir });
+  json(["ask", "May I send the mail to the customers? - default: no mail", "--needs", "no-undo", "--recommend", "yes - the test recommends this choice", "--yes", "the mail goes out", "--context", "c - The test needs a context of twelve words or more, so this line gives it."], { cwd: dir });
   json(["questions"], { cwd: dir });
   const old = state(dir).cards[0];
   json(["ask", "--clear", "1"], { cwd: dir });
-  json(["ask", "May I send the mail to the customers? - default: no mail", "--needs", "no-undo", "--yes", "the mail goes out", "--context", "c"], { cwd: dir, env: { FACTORY_NOW: new Date(Date.now() + 60_000).toISOString() } });
+  json(["ask", "May I send the mail to the customers? - default: no mail", "--needs", "no-undo", "--recommend", "yes - the test recommends this choice", "--yes", "the mail goes out", "--context", "c - The test needs a context of twelve words or more, so this line gives it."], { cwd: dir, env: { FACTORY_NOW: new Date(Date.now() + 60_000).toISOString() } });
   json(["questions"], { cwd: dir });
   const now = state(dir).cards[0];
   assert.notEqual(now.ref, old.ref);
@@ -133,7 +137,7 @@ test("design (4, 5): the open page is a session file that no other command write
   if (port === null) return t.skip("each port from 4390 to 4399 is busy");
   const dir = project();
   for (const tt of ["Drop table", "Rotate key", "New one"]) json(["ticket", "new", tt], { cwd: dir });
-  yesWait(dir, "F001", "May I delete the old orders table? - default: the table stays", "no-undo", ["--context", "The old table holds 2019 data"]);
+  yesWait(dir, "F001", "May I delete the old orders table? - default: the table stays", "no-undo", ["--context", "The old table holds 2019 data, and no report or service reads it now."]);
   yesWait(dir, "F002", "May I rotate the live key? - default: the old key stays");
   const run = openPage(dir, port);
   t.after(() => run.child.kill("SIGTERM"));
@@ -150,8 +154,9 @@ test("design (4, 5): the open page is a session file that no other command write
   assert.notEqual(read(dir, ".factory/plans/questions.md"), before);
   // The user sends the page that they saw: card answers and a comment on the text of card 1.
   const lines = before.split("\n");
-  const at = lines.findIndex((l) => l === "The old table holds 2019 data") + 1;
-  const heads = state(dir).pages.find((p) => p.id && before.includes(p.cards[0]?.header || "~"));
+  const at = lines.findIndex((l) => l.includes("The old table holds 2019 data")) + 1;
+  // F152: the page headline is the reference and the question, not the topic.
+  const heads = state(dir).pages.find((p) => p.id && p.cards[0] && before.includes(`[${p.cards[0].ref}] `));
   assert.ok(heads);
   const h = (item) => {
     const c = heads.cards.find((x) => x.item === item);
@@ -214,7 +219,7 @@ test("design (6): free text and a note on a group card reach each member as the 
 
 test("design (7): own words on a money question with no ticket: next one time, ask --list and changes say that they approve nothing", () => {
   const dir = project();
-  json(["ask", "May I buy the Pro plan for 50 dollars? - default: no purchase", "--needs", "money", "--yes", "I buy the plan", "--context", "c"], { cwd: dir });
+  json(["ask", "May I buy the Pro plan for 50 dollars? - default: no purchase", "--needs", "money", "--recommend", "yes - the test recommends this choice", "--yes", "I buy the plan", "--context", "c - The test needs a context of twelve words or more, so this line gives it."], { cwd: dir });
   json(["questions"], { cwd: dir });
   const c = state(dir).cards[0];
   const r = apply(dir, [[`### Q1. ${c.header}: ${c.question} (line 5)`, "Other: yes but only after 18:00"]]).data;
@@ -239,7 +244,8 @@ function forms(source) {
   }
   return found;
 }
-const accepted = (form) => /--needs/.test(form) && (/--yes/.test(form) || (form.match(/--option/g) || []).length >= 2 || /--option "[^"]*"\.\.\./.test(form));
+// F152: a form also names --context and --recommend. "--option .." stands for 2 to 4 options.
+const accepted = (form) => /--needs/.test(form) && /--context/.test(form) && /--recommend/.test(form) && (/--yes/.test(form) || (form.match(/--option/g) || []).length >= 2 || /--option (?:"[^"]*"\.\.\.|\.\.)/.test(form));
 
 test("design (8): each ticket wait and ask form of the skills, the agreement, the help, the hooks and the hints is a form that the CLI accepts", () => {
   const files = [
@@ -268,7 +274,7 @@ test("design (8): each ticket wait and ask form of the skills, the agreement, th
   assert.deepEqual(bad, []);
   // The agreement form runs as it is written.
   json(["ticket", "new", "Export page"], { cwd: dir });
-  const r = json(["ticket", "wait", "F001", "Do we add the export page? - default: no export page", "--needs", "direction", "--yes", "I build the export page", "--tried", "read the brief"], { cwd: dir });
+  const r = json(["ticket", "wait", "F001", "Do we add the export page? - default: no export page", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I build the export page", "--tried", "read the brief"], { cwd: dir });
   assert.equal(r.code, 0);
 });
 
@@ -344,18 +350,18 @@ test("design (11): a stop of factory questions --open stops the review tool and 
 
 test("B084: a second ask with the same text replaces the context, and a card written again keeps its first asking session", () => {
   const dir = project();
-  json(["ask", "Which color for the logo?", "--needs", "look", "--context", "old words", "--option", "Red - warm", "--option", "Blue - calm"], { cwd: dir });
-  json(["ask", "Which color for the logo?", "--needs", "look", "--context", "new words", "--option", "Red - warm", "--option", "Green - fresh"], { cwd: dir });
+  json(["ask", "Which color for the logo?", "--needs", "look", "--recommend", "Red - the test recommends this choice", "--context", "old words - The test needs a context of twelve words or more, so this line gives it.", "--option", "Red - warm", "--option", "Blue - calm"], { cwd: dir });
+  json(["ask", "Which color for the logo?", "--needs", "look", "--recommend", "Red - the test recommends this choice", "--context", "new words - The test needs a context of twelve words or more, so this line gives it.", "--option", "Red - warm", "--option", "Green - fresh"], { cwd: dir });
   json(["questions"], { cwd: dir });
   const page = fs.readFileSync(path.join(dir, ".factory/plans/questions.md"), "utf8");
-  assert.match(page, /new words/);
-  assert.doesNotMatch(page, /old words/);
+  assert.match(page, /new words - The test needs a context of twelve words or more, so this line gives it./);
+  assert.doesNotMatch(page, /old words - The test needs a context of twelve words or more, so this line gives it./);
 
   json(["ticket", "new", "Pick a host", "--type", "feature"], { cwd: dir });
   const first = { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "session-one" } };
   const second = { cwd: dir, env: { CLAUDE_CODE_SESSION_ID: "session-two" } };
-  json(["ticket", "wait", "F001", "Which host? - default: none", "--needs", "direction", "--option", "A - small", "--option", "B - large"], first);
-  json(["ticket", "wait", "F001", "Which host? - default: none", "--needs", "direction", "--option", "A - small", "--option", "C - medium"], second);
+  json(["ticket", "wait", "F001", "Which host? - default: none", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "A - the test recommends this choice", "--option", "A - small", "--option", "B - large"], first);
+  json(["ticket", "wait", "F001", "Which host? - default: none", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "A - the test recommends this choice", "--option", "A - small", "--option", "C - medium"], second);
   const file = fs.readdirSync(path.join(dir, ".factory/tickets/todo")).find((f) => f.startsWith("F001-"));
   assert.match(fs.readFileSync(path.join(dir, ".factory/tickets/todo", file), "utf8"), /^asked-by: session-one$/m);
 });

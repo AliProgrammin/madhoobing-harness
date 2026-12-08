@@ -25,7 +25,7 @@ const head = (dir, item) => {
   return `### Q${c.n}. ${c.header}: ${c.question} (line 5)`;
 };
 const yesWait = (dir, id, q = "May I remove the port rule on pilot? - default: the rule stays", extra = []) =>
-  json(["ticket", "wait", id, q, "--needs", "no-undo", "--yes", "I remove the rule", "--context", "c", "--tried", "t", ...extra], { cwd: dir });
+  json(["ticket", "wait", id, q, "--needs", "no-undo", "--recommend", "yes - the test recommends this choice", "--yes", "I remove the rule", "--context", "c - The test needs a context of twelve words or more, so this line gives it.", "--tried", "t", ...extra], { cwd: dir });
 
 test("round 1 (1): a note under an answer reaches the ticket, its Answers part and changes, also for a parked and a cancelled ticket", () => {
   const dir = project();
@@ -51,7 +51,7 @@ test("round 1 (1): a note under an answer reaches the ticket, its Answers part a
 test("design change: a group card has its own reference from its members; when a member changes, the group answer is dropped", () => {
   const dir = project();
   for (const t of ["Domain", "Mail"]) json(["ticket", "new", t], { cwd: dir });
-  const W = (id, q, b) => json(["ticket", "wait", id, `${q} - default: I wait`, "--needs", "people", "--yes", "they do it", "--blocker", b], { cwd: dir });
+  const W = (id, q, b) => json(["ticket", "wait", id, `${q} - default: I wait`, "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they do it", "--blocker", b], { cwd: dir });
   W("F001", "Can IT add the DNS record?", "IT");
   W("F002", "Can IT open the mail port?", "IT");
   json(["questions"], { cwd: dir });
@@ -88,7 +88,7 @@ test("round 1 (4): an answer that matches no button is the user's own words: nev
   const dir = project();
   for (const t of ["Alpha", "Beta", "Gamma", "Delta"]) json(["ticket", "new", t], { cwd: dir });
   for (const id of ["F001", "F002", "F003"]) yesWait(dir, id, `May I drop table ${id}? - default: the table stays`);
-  json(["ticket", "wait", "F004", "Which host? - default: none", "--needs", "direction", "--option", "Fly - small", "--option", "AWS - large"], { cwd: dir });
+  json(["ticket", "wait", "F004", "Which host? - default: none", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "Fly - the test recommends this choice", "--option", "Fly - small", "--option", "AWS - large"], { cwd: dir });
   json(["questions"], { cwd: dir });
   const r = answer(dir, [[head(dir, "F001"), "no way"], [head(dir, "F002"), "Not yet for all"], [head(dir, "F003"), "Other: Yes, but only on staging"], [head(dir, "F004"), "Hetzner"]]).data;
   assert.deepEqual(r.applied.map((a) => [a.item, a.effect]), [["F001", "words"], ["F002", "words"], ["F003", "words"], ["F004", "words"]]);
@@ -106,7 +106,7 @@ test("round 1 (5): button labels are refused as options; an old card with no cho
   const dir = project();
   json(["ticket", "new", "Domain"], { cwd: dir });
   for (const label of ["Take the default", "i answer in the box", "NOT YET"]) {
-    const r = json(["ticket", "wait", "F001", "Which domain? - default: keep", "--needs", "look", "--option", `${label} - x`, "--option", "New - y"], { cwd: dir });
+    const r = json(["ticket", "wait", "F001", "Which domain? - default: keep", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "New - the test recommends this choice", "--option", `${label} - x`, "--option", "New - y"], { cwd: dir });
     assert.equal(r.code, 2, label);
     assert.match(r.data.error.message, /an option cannot have the label/);
   }
@@ -161,14 +161,14 @@ test("round 1 (6): the CLI counts the question blocks of a plan as the review to
 test("round 1 gaps: a money card says that no answer means no; a blocker set to not yet parks its cards and to no marks them; names match with no case or punctuation; bad person lines warn; --why needs 3 words; retire names a parked question", () => {
   const dir = project();
   json(["ticket", "new", "Hosting"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which paid plan? - default: Pro", "--needs", "money", "--option", "Pro - 50 dollars", "--option", "Team - 200 dollars"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which paid plan? - default: Pro", "--needs", "money", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "Pro - the test recommends this choice", "--option", "Pro - 50 dollars", "--option", "Team - 200 dollars"], { cwd: dir });
   json(["questions"], { cwd: dir });
-  assert.match(read(dir, ".factory/plans/questions.md"), /With no answer: after 3 days the answer is no: the agent does not do it\. The ticket then stays held for you\./);
+  assert.match(read(dir, ".factory/plans/questions.md"), /\*\*If you do not answer:\*\* nothing occurs\. The agent does not do it, does other work, and this card stays here until you answer\./);
   // Follow: not yet parks the open cards of the blocker, no marks them.
   json(["ticket", "new", "DNS"], { cwd: dir });
   json(["ticket", "new", "Mail"], { cwd: dir });
-  json(["ticket", "wait", "F002", "Can IT add DNS? - default: I wait", "--needs", "people", "--yes", "they add it", "--blocker", "Beyon IT"], { cwd: dir });
-  json(["ticket", "wait", "F003", "Can Legal check the text? - default: I wait", "--needs", "people", "--yes", "they check it", "--blocker", "Legal"], { cwd: dir });
+  json(["ticket", "wait", "F002", "Can IT add DNS? - default: I wait", "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they add it", "--blocker", "Beyon IT"], { cwd: dir });
+  json(["ticket", "wait", "F003", "Can Legal check the text? - default: I wait", "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they check it", "--blocker", "Legal"], { cwd: dir });
   const set = text(dir, ["people", "set", "beyon-it.", "domains", "--state", "not-yet"]);
   assert.match(set, /F002 is parked: beyon-it\. is not yet available/);
   assert.match(ticketText(dir, "F002"), /^parked: /m);
@@ -181,11 +181,11 @@ test("round 1 gaps: a money card says that no answer means no; a blocker set to 
   fs.writeFileSync(rules, fs.readFileSync(rules, "utf8").replace(/^(- beyon-it\..*)$/m, "$1\n- Vivid: legal - not yet"));
   assert.match(json(["people"], { cwd: dir }).data.warnings[0], /the line "- Vivid: legal - not yet" in ## People is not in the form/);
   // --why needs 3 words.
-  assert.equal(json(["ask", "Is it so? - default: no", "--needs", "other", "--why", ".", "--yes", "it is"], { cwd: dir }).data.error.code, "needs-why");
-  assert.equal(json(["ask", "Is it so? - default: no", "--needs", "other", "--why", "a red-team rule", "--yes", "it is"], { cwd: dir }).code, 0);
+  assert.equal(json(["ask", "Is it so? - default: no", "--needs", "other", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--why", ".", "--yes", "it is"], { cwd: dir }).data.error.code, "needs-why");
+  assert.equal(json(["ask", "Is it so? - default: no", "--needs", "other", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--why", "a red-team rule", "--yes", "it is"], { cwd: dir }).code, 0);
   // retire names a parked question.
   const d = json(["memory", "add", "Mail goes from Postmark", "Postmark sends all mail."], { cwd: dir }).data.id;
-  json(["ask", `Do we keep ${d}? - default: keep`, "--needs", "direction", "--option", "Keep - no work", "--option", "Change - work", "--blocker", "Beyon IT"], { cwd: dir });
+  json(["ask", `Do we keep ${d}? - default: keep`, "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "Keep - the test recommends this choice", "--option", "Keep - no work", "--option", "Change - work", "--blocker", "Beyon IT"], { cwd: dir });
   const r = json(["memory", "retire", d, "we left Postmark"], { cwd: dir }).data;
   assert.deepEqual(r.naming.map((x) => [x.status, x.title]), [["parked", `Do we keep ${d}? - default: keep`]]);
 });
@@ -213,7 +213,7 @@ test("round 1 (comments): a comment on the text of a card reaches its ticket and
   yesWait(dir, "F002", "Can a person open a test join link? - default: I wait");
   yesWait(dir, "F003", "Can you link your two work addresses? - default: I wait");
   for (const [id, q] of [["F004", "Can IT add the DNS record?"], ["F005", "Can IT open the mail port?"]]) {
-    json(["ticket", "wait", id, `${q} - default: I wait`, "--needs", "people", "--yes", "they do it", "--blocker", "IT"], { cwd: dir });
+    json(["ticket", "wait", id, `${q} - default: I wait`, "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they do it", "--blocker", "IT"], { cwd: dir });
   }
   json(["questions"], { cwd: dir });
   const [a1, b1] = span(dir, "F001");

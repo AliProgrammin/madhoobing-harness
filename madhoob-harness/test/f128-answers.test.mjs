@@ -21,7 +21,7 @@ function answer(dir, rows) {
 }
 
 const yesWait = (dir, id, question = "May I remove the port rule on pilot? - default: the rule stays") =>
-  json(["ticket", "wait", id, question, "--needs", "no-undo", "--yes", "I remove the rule and test the route", "--context", "the pilot network", "--tried", "the read-only check"], { cwd: dir });
+  json(["ticket", "wait", id, question, "--needs", "no-undo", "--recommend", "yes - the test recommends this choice", "--yes", "I remove the rule and test the route", "--context", "the pilot network - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the read-only check"], { cwd: dir });
 
 test("F128: --yes makes a card with Yes, No and Not yet, each with what occurs, and no Take the default", () => {
   const dir = project();
@@ -32,10 +32,10 @@ test("F128: --yes makes a card with Yes, No and Not yet, each with what occurs, 
   assert.match(ticketText(dir, "F001"), /^yes: I remove the rule and test the route$/m);
   json(["questions"], { cwd: dir });
   const page = read(dir, ".factory/plans/questions.md");
-  assert.match(page, /With no answer: after 3 days the answer is no - the rule stays\. The ticket then stays held for you\.\n\n- \[ \] Yes - I remove the rule and test the route\n- \[ \] No - the rule stays\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/);
-  assert.doesNotMatch(page, /Take the default|I answer in the box|Recommended/);
+  assert.match(page, /\*\*If you do not answer:\*\* nothing occurs\. The agent does not do it \(the rule stays\), does other work, and this card stays here until you answer\.\n\n\*\*Why I recommend "Yes":\*\* the test recommends this choice\n\n- \[ \] Yes - I remove the rule and test the route\n- \[ \] No - the rule stays\n- \[ \] Not yet - this ticket is parked until you open it\n\nRecommended: Yes\n\n:::/);
+  assert.doesNotMatch(page, /Take the default|I answer in the box/);
   // A question with no ticket has Not yet too.
-  json(["ask", "May I send the launch mail? - default: no mail goes out", "--needs", "no-undo", "--yes", "the mail goes to 40 people"], { cwd: dir });
+  json(["ask", "May I send the launch mail? - default: no mail goes out", "--needs", "no-undo", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "the mail goes to 40 people"], { cwd: dir });
   json(["questions"], { cwd: dir });
   assert.match(read(dir, ".factory/plans/questions.md"), /- \[ \] Not yet - this question is parked until you open it/);
 });
@@ -44,37 +44,42 @@ test("F128: each new question needs --yes or 2 to 4 options, for each reason; th
   const dir = project();
   json(["ticket", "new", "Links"], { cwd: dir });
   for (const needs of ["money", "access", "no-undo", "people", "direction", "look", "limit"]) {
-    const r = json(["ticket", "wait", "F001", "Which domain do app links use? - default: I keep the sslip.io links", "--needs", needs], { cwd: dir });
+    const r = json(["ticket", "wait", "F001", "Which domain do app links use? - default: I keep the sslip.io links", "--needs", needs, "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice"], { cwd: dir });
     assert.equal(r.code, 2, needs);
     assert.equal(r.data.error.code, "needs-choices");
     assert.match(r.data.error.message, /Write the real choices that the user can pick/);
     assert.match(r.data.error.message, /Which domain do app links use\?/);
   }
-  assert.equal(json(["ask", "Which domain?", "--needs", "look", "--option", "A - one"], { cwd: dir }).data.error.message, "give 2 to 4 options, not 1. For one action, use --yes \"<what occurs on yes>\"");
-  assert.equal(json(["ask", "Which domain?", "--needs", "look", "--yes", "x", "--option", "A - a", "--option", "B - b"], { cwd: dir }).code, 2);
-  assert.equal(json(["ask", "Which domain?", "--needs", "look", "--yes"], { cwd: dir }).code, 2);
+  assert.equal(json(["ask", "Which domain?", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "A - the test recommends this choice", "--option", "A - one"], { cwd: dir }).data.error.message, "give 2 to 4 options, not 1. For one action, use --yes \"<what occurs on yes>\"");
+  assert.equal(json(["ask", "Which domain?", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "A - the test recommends this choice", "--yes", "x", "--option", "A - a", "--option", "B - b"], { cwd: dir }).code, 2);
+  assert.equal(json(["ask", "Which domain?", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes"], { cwd: dir }).code, 2);
   assert.equal(fs.existsSync(path.join(dir, ".factory/state/questions.json")), false);
   assert.match(ticketText(dir, "F001"), /^waiting-on:$/m);
 });
 
-test("F128: no recommended mark unless the agent names one, and never on Not yet", () => {
+test("F128 F152: each card needs the agent's recommendation with its why; the mark is the agent's pick, never Not yet", () => {
   const dir = project();
   json(["ticket", "new", "Links"], { cwd: dir });
   json(["ticket", "new", "Pilot"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--option", "Keep the sslip.io links - no work, the links stay long", "--option", "app.example.com - a DNS record, 1 hour of work"], { cwd: dir });
-  json(["questions"], { cwd: dir });
-  assert.doesNotMatch(read(dir, ".factory/plans/questions.md"), /Recommended/, "the default option is not marked by itself");
-  json(["ticket", "wait", "F001", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--option", "Keep the sslip.io links - no work, the links stay long", "--option", "app.example.com - a DNS record, 1 hour of work", "--recommend", "app.example.com"], { cwd: dir });
+  // F152: no recommendation, or one with no why, is refused.
+  for (const rec of [[], ["--recommend", "app.example.com"], ["--recommend", "app.example.com - cheap"]]) {
+    const r = json(["ticket", "wait", "F001", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--option", "Keep the sslip.io links - no work, the links stay long", "--option", "app.example.com - a DNS record, 1 hour of work", ...rec], { cwd: dir });
+    assert.equal(r.code, 2, rec.join(" "));
+    assert.equal(r.data.error.code, "needs-recommendation");
+  }
+  json(["ticket", "wait", "F001", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--option", "Keep the sslip.io links - no work, the links stay long", "--option", "app.example.com - a DNS record, 1 hour of work", "--recommend", "app.example.com - the test recommends this choice"], { cwd: dir });
   yesWait(dir, "F002");
   json(["questions"], { cwd: dir });
-  assert.match(read(dir, ".factory/plans/questions.md"), /Recommended: app\.example\.com - a DNS record, 1 hour of work/);
-  assert.equal((read(dir, ".factory/plans/questions.md").match(/Recommended/g) || []).length, 1);
-  const r = json(["ticket", "wait", "F002", "May I remove the port rule on pilot? - default: the rule stays", "--needs", "no-undo", "--yes", "I remove it", "--recommend", "yes"], { cwd: dir });
+  const page = read(dir, ".factory/plans/questions.md");
+  assert.match(page, /\*\*Why I recommend "app\.example\.com":\*\* the test recommends this choice/);
+  assert.match(page, /\nRecommended: app\.example\.com\n/);
+  assert.equal((page.match(/^Recommended: /gm) || []).length, 2, "one mark on each card");
+  const r = json(["ticket", "wait", "F002", "May I remove the port rule on pilot? - default: the rule stays", "--needs", "no-undo", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--yes", "I remove it", "--recommend", "yes - the test recommends this choice"], { cwd: dir });
   assert.equal(r.code, 0);
   json(["questions"], { cwd: dir });
-  assert.match(read(dir, ".factory/plans/questions.md"), /Recommended: Yes - I remove it/);
-  for (const bad of ["Not yet", "maybe"]) assert.equal(json(["ticket", "wait", "F002", "May I?", "--needs", "no-undo", "--yes", "I do it", "--recommend", bad], { cwd: dir }).code, 2, bad);
-  assert.equal(json(["ticket", "wait", "F001", "Which?", "--needs", "look", "--option", "A - a", "--option", "B - b", "--recommend", "C"], { cwd: dir }).code, 2);
+  assert.match(read(dir, ".factory/plans/questions.md"), /- \[ \] Yes - I remove it\n[\s\S]*?\nRecommended: Yes\n/);
+  for (const bad of ["Not yet", "maybe"]) assert.equal(json(["ticket", "wait", "F002", "May I?", "--needs", "no-undo", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--yes", "I do it", "--recommend", bad], { cwd: dir }).code, 2, bad);
+  assert.equal(json(["ticket", "wait", "F001", "Which?", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--option", "A - a", "--option", "B - b", "--recommend", "C - the test recommends this choice"], { cwd: dir }).code, 2);
 });
 
 test("F128: Yes closes the wait with the yes text", () => {
@@ -195,7 +200,7 @@ test("F128: Not yet parks the ticket: no card, next skips it, status lists it, g
 
 test("F128: Not yet on a question with no ticket parks it; ask --unpark brings it back", () => {
   const dir = project();
-  json(["ask", "May I send the launch mail? - default: no mail goes out", "--needs", "no-undo", "--yes", "the mail goes to 40 people"], { cwd: dir });
+  json(["ask", "May I send the launch mail? - default: no mail goes out", "--needs", "no-undo", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "the mail goes to 40 people"], { cwd: dir });
   json(["questions"], { cwd: dir });
   const r = answer(dir, [["### Q1. No undo: May I send the launch mail? (line 5)", "Not yet"]]);
   assert.equal(r.data.applied[0].parked, true);
@@ -206,29 +211,31 @@ test("F128: Not yet on a question with no ticket parks it; ask --unpark brings i
   assert.equal(json(["questions"], { cwd: dir }).data.open, 1);
 });
 
-test("F128: with no answer for 3 days a yes-no card takes its No, and the ticket is held for the user, not cancelled", () => {
+test("F128 F152: with no answer for 3 days a yes-no card stays open for the user; nothing is decided and nothing is cancelled", () => {
   const dir = project();
   const ago = new Date(Date.now() - 4 * DAY * 60_000).toISOString();
   json(["ticket", "new", "Pilot network"], { cwd: dir });
-  json(["ticket", "wait", "F001", "May I give the app the admin role? - default: the app keeps its role", "--needs", "access", "--yes", "the app gets the admin role"], { cwd: dir, env: { FACTORY_NOW: ago } });
-  const d = json(["status"], { cwd: dir }).data.decided[0];
-  assert.deepEqual([d.ticket, d.default, d.outcome], ["F001", "the app keeps its role", "no"]);
-  assert.match(ticketText(dir, "F001"), /^owner: user$/m);
+  json(["ticket", "wait", "F001", "May I give the app the admin role? - default: the app keeps its role", "--needs", "access", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "the app gets the admin role"], { cwd: dir, env: { FACTORY_NOW: ago } });
+  const s = json(["status"], { cwd: dir }).data;
+  assert.deepEqual(s.decided, []);
+  assert.ok(s.waiting.some((w) => w.item === "F001"));
+  assert.match(ticketText(dir, "F001"), /^waiting-on: May I give the app the admin role\? - default: the app keeps its role$/m);
+  assert.doesNotMatch(ticketText(dir, "F001"), /^owner: user$/m);
   assert.ok(fs.readdirSync(path.join(dir, ".factory/tickets/todo")).some((f) => f.startsWith("F001")), "not cancelled");
 });
 
 test("F128: --needs other needs --why; the card says it is outside the 7 reasons, and status counts it", () => {
   const dir = project();
   json(["ticket", "new", "Red team"], { cwd: dir });
-  const no = json(["ticket", "wait", "F001", "Do you start the red-team review?", "--needs", "other", "--yes", "I wait for its report"], { cwd: dir });
+  const no = json(["ticket", "wait", "F001", "Do you start the red-team review?", "--needs", "other", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I wait for its report"], { cwd: dir });
   assert.equal(no.data.error.code, "needs-why");
-  const ok = json(["ticket", "wait", "F001", "Do you start the red-team review?", "--needs", "other", "--why", "a rule says only the user starts it", "--yes", "I wait for its report"], { cwd: dir });
+  const ok = json(["ticket", "wait", "F001", "Do you start the red-team review?", "--needs", "other", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--why", "a rule says only the user starts it", "--yes", "I wait for its report"], { cwd: dir });
   assert.equal(ok.code, 0);
   assert.match(ticketText(dir, "F001"), /^why: a rule says only the user starts it$/m);
   json(["questions"], { cwd: dir });
-  assert.match(read(dir, ".factory/plans/questions.md"), /\n\nOutside the 7 reasons: a rule says only the user starts it\n\n/);
+  assert.match(read(dir, ".factory/plans/questions.md"), /\n\n\*\*Why this needs you:\*\* a reason outside the usual ones - a rule says only the user starts it\n\n/);
   assert.equal(json(["status"], { cwd: dir }).data.questions.other, 1);
-  assert.equal(json(["ask", "Which?", "--needs", "look", "--why", "x", "--yes", "y"], { cwd: dir }).code, 2, "--why goes only with other");
+  assert.equal(json(["ask", "Which?", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--why", "x", "--yes", "y"], { cwd: dir }).code, 2, "--why goes only with other");
 });
 
 test("F128: an old card with no choices shows No and Not yet and tells the user to type in Other; the same question again gives it real choices and keeps its time", () => {
@@ -240,7 +247,7 @@ test("F128: an old card with no choices shows No and Not yet and tells the user 
   const q = json(["questions"], { cwd: dir, env: { FACTORY_NOW: "2026-11-02T10:00:00.000Z" } });
   assert.equal(q.code, 0);
   const page = read(dir, ".factory/plans/questions.md");
-  assert.match(page, /:::question\n\[[a-z0-9]{4}\] Links: Which domain do app links use\?\n\nThis card is old and has no choices from the agent\. Type your answer in Other\.\n\n/);
+  assert.match(page, /:::question\n\[[a-z0-9]{4}\] Which domain do app links use\?\n\nThis card is old and has no choices from the agent\. Type your answer in Other\.\n\n\*\*About:\*\* Links\n\n/);
   assert.match(page, /- \[ \] No - Keep the sslip\.io links\n- \[ \] Not yet - this ticket is parked until you open it\n\n:::/);
   assert.doesNotMatch(page, /Take the default|I answer in the box|Recommended/);
   // No on an old card is the answer no.
@@ -250,7 +257,7 @@ test("F128: an old card with no choices shows No and Not yet and tells the user 
   json(["ticket", "new", "Links again"], { cwd: dir });
   const file2 = path.join(dir, ".factory/tickets/todo", fs.readdirSync(path.join(dir, ".factory/tickets/todo")).find((f) => f.startsWith("F002")));
   fs.writeFileSync(file2, fs.readFileSync(file2, "utf8").replace(/^waiting-on:.*$/m, `waiting-on: Which domain do app links use? - default: Keep the sslip.io links\nneeds: no-undo\nwaiting-since: ${since}`));
-  const w = json(["ticket", "wait", "F002", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--option", "Keep the sslip.io links - no work", "--option", "app.example.com - a DNS record", "--recommend", "app.example.com"], { cwd: dir, env: { FACTORY_NOW: "2026-11-02T10:00:00.000Z" } });
+  const w = json(["ticket", "wait", "F002", "Which domain do app links use? - default: Keep the sslip.io links", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--option", "Keep the sslip.io links - no work", "--option", "app.example.com - a DNS record", "--recommend", "app.example.com - the test recommends this choice"], { cwd: dir, env: { FACTORY_NOW: "2026-11-02T10:00:00.000Z" } });
   assert.equal(w.code, 0);
   assert.ok(ticketText(dir, "F002").includes(`\nwaiting-since: ${since}\n`));
 });

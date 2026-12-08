@@ -22,90 +22,88 @@ function ticketFile(dir, id) {
   throw new Error(`no ticket ${id}`);
 }
 
-const NO_CONTEXT = /this question has no context\. The user reads it cold: say what the work is\. Add --context "<what the work is>"\./;
+const NO_CONTEXT = /--context needs 12 words or more\. The user reads only the card/;
 const NO_DEFAULT = /this question names no default\. Say what occurs with no answer: add --default "<what you do>", or --blocks-goal when the goal waits\./;
 
 // ─────────────────────────────────────────── factory ask
 
-test("C046: ask with no --context warns and still records the question", () => {
+test("C046 F152: ask with no --context, or a short one, is refused and records nothing", () => {
   const dir = project();
-  const r = json(["ask", "--needs", "direction", "--yes", "I do it", "Which region?", "--tried", "the config names none", "--default", "eu-west"], dir);
-  assert.equal(r.code, 0, "a warning, not a refusal");
-  assert.match(r.data.warning, NO_CONTEXT);
-  assert.equal(r.data.question.context, undefined);
-  assert.equal(json(["ask", "--needs", "direction", "--yes", "I do it", "--list"], dir).data.questions.length, 1, "the question is recorded");
-  assert.match(human(["ask", "--needs", "direction", "--yes", "I do it", "Which colour?", "--tried", "the design file", "--default", "blue"], dir), /\n  warning: this question has no context\./);
+  for (const extra of [[], ["--context", "the shop"]]) {
+    const r = json(["ask", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "Which region?", "--tried", "the config names none", "--default", "eu-west", ...extra], dir);
+    assert.equal(r.code, 2);
+    assert.equal(r.data.error.code, "needs-context");
+    assert.match(r.data.error.message, NO_CONTEXT);
+  }
+  assert.equal(json(["ask", "--list"], dir).data.questions.length, 0, "nothing is recorded");
 });
 
 test("C046: ask with no default and no --blocks-goal warns and still records the question", () => {
   const dir = project();
-  const r = json(["ask", "--needs", "direction", "--yes", "I do it", "Which region?", "--context", "the deploy of the shop", "--tried", "the config names none"], dir);
+  const r = json(["ask", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "Which region?", "--context", "the deploy of the shop - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the config names none"], dir);
   assert.equal(r.code, 0);
   assert.match(r.data.warning, NO_DEFAULT);
   assert.doesNotMatch(r.data.warning, /has no context/);
-  assert.equal(json(["ask", "--needs", "direction", "--yes", "I do it", "--list"], dir).data.questions.length, 1);
+  assert.equal(json(["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "--list"], dir).data.questions.length, 1);
   // A default in the text, a --default, and a goal that waits each say what occurs with no answer.
   for (const args of [
     ["Which colour? - default: blue"],
     ["Which font?", "--default", "the system font"],
     ["Approve the plan?", "--blocks-goal"],
   ]) {
-    const ok = json(["ask", "--needs", "direction", "--yes", "I do it", ...args, "--context", "the first page of the shop", "--tried", "the design file names none"], dir);
+    const ok = json(["ask", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", ...args, "--context", "the first page of the shop - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the design file names none"], dir);
     assert.equal(ok.data.warning, undefined, args.join(" "));
   }
 });
 
-test("C046: a question with nothing gets the three warnings, each on its own line", () => {
+test("C046: a question with no default and nothing tried gets the two warnings, each on its own line", () => {
   const dir = project();
-  const out = human(["ask", "--needs", "direction", "--yes", "I do it", "Which region?"], dir);
+  const out = human(["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "Which region?"], dir);
   assert.match(out, /^Q1 waits on the user: Which region\?/, "the question is the headline");
-  assert.equal(out.match(/\n  warning: /g)?.length, 3);
-  assert.match(out, NO_CONTEXT);
+  assert.equal(out.match(/\n  warning: /g)?.length, 2);
   assert.match(out, NO_DEFAULT);
   assert.match(out, /names nothing you tried/);
 });
 
 test("C046: ask --context stays with the question, and ask --list, status and next show it after the question", () => {
   const dir = project();
-  const r = json(["ask", "--needs", "direction", "--yes", "I do it", "Approve the plan?", "--context", "the plan for the sign-in page", "--tried", "the plan page", "--blocks-goal"], dir, as("s1"));
-  assert.equal(r.data.question.context, "the plan for the sign-in page");
+  const r = json(["ask", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "Approve the plan?", "--context", "the plan for the sign-in page - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the plan page", "--blocks-goal"], dir, as("s1"));
+  assert.equal(r.data.question.context, "the plan for the sign-in page - The test needs a context of twelve words or more, so this line gives it.");
   assert.equal(r.data.warning, undefined);
-  assert.match(human(["ask", "--needs", "direction", "--yes", "I do it", "--list"], dir), /^Q1 Approve the plan\? \(the goal waits on it\).*\n  context: the plan for the sign-in page$/m);
+  assert.match(human(["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "--list"], dir), /^Q1 Approve the plan\? \(the goal waits on it\).*\n  context: the plan for the sign-in page - The test needs a context of twelve words or more, so this line gives it.$/m);
 
   const status = json(["status"], dir);
-  assert.equal(status.data.waiting[0].context, "the plan for the sign-in page");
-  assert.match(human(["status"], dir), /Q1 +Approve the plan\?\n +context: the plan for the sign-in page\n +tried: the plan page/);
+  assert.equal(status.data.waiting[0].context, "the plan for the sign-in page - The test needs a context of twelve words or more, so this line gives it.");
+  assert.match(human(["status"], dir), /Q1 +Approve the plan\?\n +context: the plan for the sign-in page - The test needs a context of twelve words or more, so this line gives it.\n +tried: the plan page/);
 
   const next = json(["next", "--peek"], dir, as("s1"));
   assert.equal(next.data.action, "stop");
-  assert.equal(next.data.waiting[0].context, "the plan for the sign-in page");
-  assert.match(next.data.reason, /Q1 waits on you: Approve the plan\? \(context: the plan for the sign-in page\)/);
+  assert.equal(next.data.waiting[0].context, "the plan for the sign-in page - The test needs a context of twelve words or more, so this line gives it.");
+  assert.match(next.data.reason, /Q1 waits on you: Approve the plan\? \(context: the plan for the sign-in page - The test needs a context of twelve words or more, so this line gives it.\)/);
 });
 
 test("C046: the context is one line", () => {
   const dir = project();
-  const r = rawRun(["ask", "--needs", "direction", "--yes", "I do it", "Which region?", "--context", "line one\nline two", "--json"], { cwd: dir });
+  const r = rawRun(["ask", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "Which region?", "--context", "line one\nline two - The test needs a context of twelve words or more, so this line gives it.", "--json"], { cwd: dir });
   assert.notEqual(r.code, 0);
-  assert.equal(json(["ask", "--needs", "direction", "--yes", "I do it", "--list"], dir).data.questions.length, 0);
+  assert.equal(json(["ask", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "--list"], dir).data.questions.length, 0);
 });
 
 // ─────────────────────────────────────────── factory ticket wait
 
-test("C046: ticket wait with no --context warns and still records the wait", () => {
+test("C046 F152: ticket wait with no --context is refused and records no wait", () => {
   const dir = project();
   json(["ticket", "new", "Sign in"], dir);
-  const r = json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the admin login - default: a test account", "--tried", "the API returned 403"], dir);
-  assert.equal(r.code, 0, "a warning, not a refusal");
-  assert.match(r.data.warning, NO_CONTEXT);
-  assert.equal(r.data.waitingOn, "the admin login - default: a test account");
-  assert.match(read(ticketFile(dir, "F001")), /^waiting-on: the admin login - default: a test account$/m);
-  assert.match(human(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the admin login - default: a test account", "--tried", "the API returned 403"], dir), /\n  warning: this question has no context\./);
+  const r = json(["ticket", "wait", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "the admin login - default: a test account", "--tried", "the API returned 403"], dir);
+  assert.equal(r.code, 2);
+  assert.equal(r.data.error.code, "needs-context");
+  assert.match(read(ticketFile(dir, "F001")), /^waiting-on:$/m);
 });
 
 test("C046: ticket wait with no default warns and still records the wait", () => {
   const dir = project();
   json(["ticket", "new", "Sign in"], dir);
-  const r = json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the admin login", "--context", "the sign-in test of the admin page", "--tried", "the API returned 403"], dir);
+  const r = json(["ticket", "wait", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "the admin login", "--context", "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the API returned 403"], dir);
   assert.equal(r.code, 0);
   assert.match(r.data.warning, /this wait names no default/);
   assert.doesNotMatch(r.data.warning, /has no context/);
@@ -115,21 +113,21 @@ test("C046: ticket wait with no default warns and still records the wait", () =>
 test("C046: ticket wait --context is on the ticket, shows after the question, and leaves with the wait", () => {
   const dir = project();
   json(["ticket", "new", "Sign in"], dir);
-  const args = ["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the admin login", "--context", "the sign-in test of the admin page", "--tried", "the API returned 403"];
-  const full = json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the admin login - default: a test account", "--context", "the sign-in test of the admin page", "--tried", "the API returned 403"], dir);
+  const args = ["ticket", "wait", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "the admin login", "--context", "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the API returned 403"];
+  const full = json(["ticket", "wait", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "the admin login - default: a test account", "--context", "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the API returned 403"], dir);
   assert.equal(full.data.warning, undefined, "context, default and tried: nothing to warn about");
-  assert.equal(full.data.context, "the sign-in test of the admin page");
-  assert.match(read(ticketFile(dir, "F001")), /^context: the sign-in test of the admin page$/m);
+  assert.equal(full.data.context, "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.");
+  assert.match(read(ticketFile(dir, "F001")), /^context: the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.$/m);
 
-  assert.match(human(args, dir), /^F001 waits on the user: the admin login\n  context: the sign-in test of the admin page\n  tried: the API returned 403/);
-  assert.deepEqual(json(["status"], dir).data.waiting, [{ item: "F001", on: "the admin login", context: "the sign-in test of the admin page", tried: "the API returned 403", needs: "direction" }]);
-  assert.match(human(["status"], dir), /F001 +the admin login\n +context: the sign-in test of the admin page\n +tried: the API returned 403/);
+  assert.match(human(args, dir), /^F001 waits on the user: the admin login\n  context: the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.\n  tried: the API returned 403/);
+  assert.deepEqual(json(["status"], dir).data.waiting, [{ item: "F001", on: "the admin login", context: "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.", tried: "the API returned 403", needs: "direction" }]);
+  assert.match(human(["status"], dir), /F001 +the admin login\n +context: the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.\n +tried: the API returned 403/);
   const next = json(["next", "--peek"], dir);
-  assert.equal(next.data.waiting[0].context, "the sign-in test of the admin page");
-  assert.match(next.data.reason, /F001 waits on you: the admin login \(context: the sign-in test of the admin page\) \(tried: the API returned 403\)/);
+  assert.equal(next.data.waiting[0].context, "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.");
+  assert.match(next.data.reason, /F001 waits on you: the admin login \(context: the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.\) \(tried: the API returned 403\)/);
 
   // --clear and a move both remove the context with the wait.
-  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "--clear"], dir);
+  json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "--clear"], dir);
   assert.match(read(ticketFile(dir, "F001")), /^context:$/m);
   json(args, dir);
   json(["ticket", "move", "F001", "in-progress"], dir);
@@ -141,11 +139,11 @@ test("C046: ticket wait --context is on the ticket, shows after the question, an
 test("C046: the report puts the question first, then the context, and says so to the agent", () => {
   const dir = project();
   json(["ticket", "new", "Sign in"], dir);
-  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "the admin login", "--context", "the sign-in test of the admin page", "--tried", "the API returned 403"], dir);
+  json(["ticket", "wait", "--needs", "direction", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "the admin login", "--context", "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the API returned 403"], dir);
   const r = json(["report", "the login", "it works on staging"], dir);
-  assert.deepEqual(r.data.needsUser, [{ item: "F001", on: "the admin login", context: "the sign-in test of the admin page", tried: "the API returned 403" }]);
+  assert.deepEqual(r.data.needsUser, [{ item: "F001", on: "the admin login", context: "the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.", tried: "the API returned 403" }]);
   const out = human(["report", "the login", "it works on staging"], dir);
-  assert.match(out, /needs the user:\n +the admin login\n +context: the sign-in test of the admin page\n +tried: the API returned 403/);
+  assert.match(out, /needs the user:\n +the admin login\n +context: the sign-in test of the admin page - The test needs a context of twelve words or more, so this line gives it.\n +tried: the API returned 403/);
   assert.match(out, /Say each of these in your reply\. Put the question first\. Then say what the work is, what you tried, and what occurs with no answer\./);
 });
 
@@ -197,8 +195,8 @@ test("C046: a grilling round asks only what needs the user", () => {
 test("C046: the help names --context for ask and for ticket wait", () => {
   const ask = json(["help", "ask"], process.cwd()).data;
   assert.match(ask.usage, /factory ask "<question>" --context "<what the work is>" --tried/);
-  assert.match(ask.detail, /ask warns, and still records the question, when there is no --context, and when the question has no default and no --blocks-goal/);
+  assert.match(ask.detail, /ask refuses a question with no --context of 12 words or more \(F152\), and warns, and still records the question, when the question has no default and no --blocks-goal/);
   const ticket = json(["help", "ticket"], process.cwd()).data;
-  assert.match(ticket.usage, /factory ticket wait <id> ".*" \[--context "<what the work is>"\] \[--tried/);
-  assert.match(ticket.detail, /when there is no --context and when there is no --tried, and it always records the wait/);
+  assert.match(ticket.usage, /factory ticket wait <id> ".*" --context "<what the work is, why it matters>" \[--tried/);
+  assert.match(ticket.detail, /It refuses a wait with no --context of 12 words or more \(F152\)/);
 });

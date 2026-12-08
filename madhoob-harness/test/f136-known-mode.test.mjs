@@ -109,7 +109,7 @@ test("F136: a question for the user works as in the steps mode", () => {
   json(["goal", "mode", "known"], { cwd: dir });
   json(["ticket", "new", "Billing page"], { cwd: dir });
   json(["ticket", "new", "Home layout"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money", "--yes", "I pay for it"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which provider? - default: I wait", "--needs", "money", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I pay for it"], { cwd: dir });
   assert.equal(json(["next", "--peek"], { cwd: dir }).data.item, "F002");
   json(["ticket", "move", "F002", "cancelled"], { cwd: dir });
   const stop = json(["next", "--peek"], { cwd: dir }).data;

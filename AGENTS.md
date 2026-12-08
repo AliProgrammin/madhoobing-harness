@@ -40,20 +40,20 @@ On "stop", run `./factory pause` and stop. Never run it to end a push.
 - The user's attention is scarce. Ask only for what truly needs the user.
 - A check-in names the work, the question, and what occurs with no answer.
 - Before handoff, record questions, do other work, ask in one batch, and stop.
-- After handoff, the user is gone. Do not stop to ask.
+- After handoff, the user is gone. Never stop to ask.
 - "Decide yourself" or "I go to sleep" from the user holds for the rest of the session.
 - Order, priority and reversible choices are not questions. Take a default, record it with
   `./factory memory add`, and continue.
 - Bending a stated limit, budget or rule is a question, never a default.
 - Start the clear part of a request at once. Only the unclear part waits for an answer.
 - A mock is local and easy to undo. Build it at once, without approval.
-- State assumptions and options. For over 30 minutes of work, restate first: "I understand: ...".
-- Before a step goes to the user, try your own tools: CLI, API, headless browser. Never ask the
-  user to connect a browser extension. Search before you ask the user for a fact.
+- Give assumptions and options. For work over 30 minutes, restate: "I understand: ...".
+- Before a step goes to the user, try your own tools: CLI, API, headless browser. Never ask the user
+  to connect a browser extension. Search before you ask the user for a fact.
 - Put no code in a Bash heredoc (`<<EOF`). Run a script file.
 - Record a wait only for a ticket whose "Done when" cannot pass without the answer:
-  `./factory ticket wait <id> "<question> - default: <what you do>" --needs <reason> --yes "<what>" --tried "<what you tried>"`.
-  No ticket: `./factory ask`. In `mode: cloud`, each question is a `ticket wait`.
+  `./factory ticket wait <id> "<question> - default: <what you do>" --needs <reason> --context .. --option .. --recommend .. --tried "<what you tried>"`.
+  No ticket: `ask`. In `mode: cloud`, each question is a `ticket wait`.
 
 ## Replies
 - Use Simplified Technical English.
@@ -74,7 +74,7 @@ Start commit subjects with the ticket id. Do not edit generated files.
 Spawn one agent per independent ticket with separate files. Do small work inline.
 The orchestrator picks the model and the effort for each subagent.
 
-Wait and collect each child agent and background job before your final reply. Use no sleep loops.
+Wait and collect each child agent and background job before your final reply. Use no sleep loop.
 Give each background job a timeout. Stop, fix and rerun a hung job.
 
 When a subagent stalls, dies or is stopped, send it one message to resume. Then respawn it once

@@ -1,119 +1,4 @@
-// ─────────────────────────────────────────── questions: the gate and the question page (F126)
-
-// An agent asks the user only for one of these reasons. Each other doubt is the agent's to
-// decide: it takes a default, records it with memory add, and continues. The gate is in the
-// CLI, so it holds for each host.
-const NEEDS_REASONS = [
-  ["money", "a paid run, a larger budget or a new paid service"],
-  ["access", "a token, an account or a login that only the user can get"],
-  ["no-undo", "a deletion of data, a change of a live app, or a message to people outside"],
-  ["people", "a step that needs another person, for example IT or security"],
-  ["direction", "the product direction: what to build, and for whom"],
-  ["look", "a choice between designs"],
-  ["limit", "a stated limit or rule that you want to bend"],
-];
-const NEEDS_NAMES = NEEDS_REASONS.map(([name]) => name);
-// F128: a question outside the 7 reasons. It needs --why, and the card says so.
-const NEEDS_OTHER = "other";
-
-// For these reasons the default is what occurs with no answer, so it must be the safe path.
-const SAFE_DEFAULT_REASONS = ["money", "no-undo", "limit"];
-// A risky word is safe only when the word itself is negated: "do not deploy", "no deploy",
-// "never push", "I delete nothing". A "no", "wait" or "keep" in an earlier part of the text does
-// not count: "If no reply, deploy" and "keep the backup and wipe the table" are refused.
-const NEGATED_BEFORE = /(?:\b(?:not|never|no)|n't)\s+$/i;
-const NEGATED_AFTER = /^\s+(?:nothing|none|no one|nobody)\b/i;
-
-const decideYourself = () => `If none fits, do not ask. Decide yourself, record the decision with ${FACTORY} memory add, and continue.`;
-
-/** The first risky word of a default that is not negated itself, or null. The word list cannot
- *  be complete: the real guard is that a question for these reasons means no with no answer. */
-function unsafeDefault(dflt) {
-  const text = String(dflt || "");
-  for (const [topic, pattern] of NO_UNDO_WORDS) {
-    for (const m of text.matchAll(new RegExp(pattern.source, pattern.flags.replace("g", "") + "g"))) {
-      const negated = NEGATED_BEFORE.test(text.slice(0, m.index)) || NEGATED_AFTER.test(text.slice(m.index + m[0].length));
-      if (!negated) return { word: m[0], topic };
-    }
-  }
-  return null;
-}
-
-const flat = (value, what) => oneLine(String(value ?? ""), what).replace(/\s+/g, " ").trim();
-
-/** The gate of ask and ticket wait: a reason from NEEDS_REASONS (or other with --why), 0 to 4
- *  options or --yes, and for money, no-undo and limit a default that is the safe path and a card
- *  with buttons. It refuses, or returns { needs, options, yes, recommend, why }. */
-function needsGate(flags, dflt, command) {
-  const needs = String(flags.needs || "").trim().toLowerCase();
-  if (!NEEDS_NAMES.includes(needs) && needs !== NEEDS_OTHER) {
-    const list = NEEDS_REASONS.map(([name, means]) => `  ${name.padEnd(10)} ${means}`).join("\n");
-    fail(
-      "needs-reason",
-      `${needs ? `"${flags.needs}" is not a reason` : "this question names no reason"}. Ask the user only for one of these 7 reasons, with --needs <reason>:\n${list}\n${decideYourself()}`,
-      { command: `${command} --needs <reason>`, reasons: NEEDS_REASONS.map(([name, means]) => ({ name, means })) },
-    );
-  }
-  const why = flat(flags.why, "the why text");
-  if (needs === NEEDS_OTHER && !why) {
-    fail("needs-why", `--needs other needs --why "<why none of the 7 reasons fits>". If you cannot say why, do not ask. ${decideYourself()}`, { command: `${command} --needs other --why "<why none of the 7 fits>"` });
-  }
-  if (why && needs !== NEEDS_OTHER) fail("bad-args", "--why goes only with --needs other");
-  if (needs === NEEDS_OTHER && why.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length < 3) {
-    fail("needs-why", `--why needs 3 words or more: say why none of the 7 reasons fits. "${why}" does not say it.`, { command: `${command} --needs other --why "<why none of the 7 fits>"` });
-  }
-  const options = (Array.isArray(flags.option) ? flags.option : []).map((o) => flat(o, "an option")).filter(Boolean);
-  if (options.length > 4) fail("bad-args", `give 0 to 4 options, not ${options.length}`);
-  for (const o of options) {
-    if (o.includes("|")) fail("bad-args", `an option cannot contain "|": ${o}`);
-    if (!optionLabel(o)) fail("bad-args", `an option starts with its label: --option "<label> - <detail>"`);
-    if (buttonLabel(o)) {
-      fail(
-        "bad-args",
-        `an option cannot have the label "${optionLabel(o)}". The CLI adds "${NOT_YET}" to each card itself, and "${TAKE_DEFAULT}" and "${ANSWER_IN_BOX}" are no real choice. Write a choice that says what occurs: --option "<label> - <what it means and what it costs>"`,
-      );
-    }
-  }
-  if (flags.yes === true) fail("bad-args", `--yes needs the text of what occurs on yes: --yes "<what occurs>"`);
-  const yes = flags.yes ? flat(flags.yes, "the yes text") : "";
-  if (yes && options.length) fail("bad-args", "give --yes for a yes-no card, or --option for a choice card, not both");
-  if (SAFE_DEFAULT_REASONS.includes(needs) && dflt) {
-    const hit = unsafeDefault(dflt);
-    if (hit) {
-      fail(
-        "unsafe-default",
-        `the default is refused: "${hit.word}" names ${hit.topic}. A question for the reason ${needs} takes its default when the user does not answer, so the default must be the safe path. ` +
-          `Name a default that spends nothing, deletes nothing, sends nothing and bends no rule, for example "I wait and do not start it".`,
-      );
-    }
-  }
-  // F128: each card has real choices, as a grilling question has. The user sees on each button
-  // what occurs. The review page has its own field for free text.
-  if (!yes && !options.length) {
-    fail(
-      "needs-choices",
-      `this question has no choices. Write the real choices that the user can pick, each with what occurs: ` +
-        `--yes "<what occurs on yes>" for a yes-no card (Yes, No, Not yet), or 2 to 4 --option "<label> - <what it means and what it costs>". ` +
-        `Example: for "Which domain do app links use?" give one option for each candidate domain, with what occurs with it. Add --recommend "<label>" for the choice that you recommend.`,
-      { command: `${command} --needs ${needs} --option "<label> - <what it means and what it costs>" --option "<label> - <what it means and what it costs>" --recommend "<label>"` },
-    );
-  }
-  if (options.length === 1) fail("bad-args", `give 2 to 4 options, not 1. For one action, use --yes "<what occurs on yes>"`);
-  const asked = flags.recommend !== undefined ? flat(flags.recommend, "the recommended choice") : "";
-  let recommend = "";
-  if (asked) {
-    if (sameText(asked, NOT_YET) || sameText(optionLabel(asked), NOT_YET)) fail("bad-args", `--recommend cannot name "${NOT_YET}": recommend a real choice`);
-    if (yes) {
-      if (!["yes", "no"].includes(asked.toLowerCase())) fail("bad-args", `--recommend on a yes-no card is yes or no, not "${asked}"`);
-      recommend = asked.toLowerCase();
-    } else if (options.length) {
-      const hit = options.find((o) => sameText(optionLabel(o), asked) || sameText(o, asked));
-      if (!hit) fail("bad-args", `--recommend names no option: "${asked}". Give the label of one --option.`);
-      recommend = optionLabel(hit);
-    }
-  }
-  return { needs, options, yes, recommend, why };
-}
+// ─────────────────────────────────────────── questions: the question page (F126)
 
 // ─────────────────────────────────────────── the fields of a wait
 
@@ -212,10 +97,9 @@ const outcomeOf = (needs, yes = "") => (yes || SAFE_DEFAULT_REASONS.includes(nee
 /** What the agent reads when it records a question with a reason and a default. */
 function noAnswerLine(root, needs, dflt, yes = "") {
   const minutes = questionDefaultAfterMinutes(root);
-  if (!minutes) return "with no answer the question waits for the user. Do other work now.";
-  return outcomeOf(needs, yes) === "no"
-    ? `With no answer for ${spanWords(minutes)} the answer is no: you do not do it. Do other work now.`
-    : `With no answer for ${spanWords(minutes)} the default stands: ${dflt}. Do other work now.`;
+  // F152: a card whose no-answer result is no stays open until the user answers.
+  if (!minutes || outcomeOf(needs, yes) === "no") return "With no answer you do not do it, and the card stays open for the user. Do other work now.";
+  return `With no answer for ${spanWords(minutes)} the default stands: ${dflt}. Do other work now.`;
 }
 
 /** What the agent reads when the long limit took the default of a question with a reason. */
@@ -258,6 +142,16 @@ const sameText = (a, b) => String(a || "").replace(/\s+/g, " ").trim().toLowerCa
 
 /** The topic of a card in plain words: the ticket title with no ticket id, or the first 6 words
  *  of the question. A colon ends the topic on the page, so the topic has none. */
+// F152: why a card needs the user, in plain words, for each reason.
+const WHY_YOU = {
+  money: "it spends money, and only you approve a cost.",
+  access: "it needs an account, a token or a login that only you can give.",
+  "no-undo": "it deletes data, changes a live app, or sends a message to other people, and that cannot be undone.",
+  people: "it needs another person or team, and you know who to ask.",
+  direction: "it decides what the product does or who it is for.",
+  look: "it is a choice of design or look, and your taste decides.",
+  limit: "it bends a limit or a rule that you set.",
+};
 const REASON_TOPIC = { money: "Money", access: "Access", "no-undo": "No undo", people: "Other people", direction: "Product direction", look: "The look", limit: "A limit", other: "Outside the 7 reasons" };
 function cardHeader(title, question, needs) {
   const plain = noColon(String(title || "").replace(/\b[FBC]\d{3,}\b/g, " ")).replace(/^[\s-]+|[\s-]+$/g, "");
@@ -483,29 +377,32 @@ const OLD_CARD_LINE = "This card is old and has no choices from the agent. Type 
  *  the CLI recommends nothing by itself, and never Not yet. */
 function cardOptions(card) {
   const kind = cardKind(card);
+  // F152: card.recommend is "<label> - <why>" (or a bare label on a card from before).
+  const label = optionLabel(card.recommend || "").toLowerCase();
+  const because = recommendWhy(card.recommend);
   if (kind === "yes") {
     const options = [`${YES} - ${card.yes}`, `${NO} - ${noText(card)}`, notYetOption(card)];
-    return { options, recommended: card.recommend === "yes" ? options[0] : card.recommend === "no" ? options[1] : "" };
+    return { options, recommended: label === "yes" ? options[0] : label === "no" ? options[1] : "", because };
   }
   if (kind === "choice") {
     const real = realOptions(card);
     const options = [...real, ...(card.ticket ? [notYetOption(card)] : [])];
-    const named = card.recommend ? real.find((o) => sameText(optionLabel(o), card.recommend)) : null;
-    return { options, recommended: named || "" };
+    const named = label ? real.find((o) => sameText(optionLabel(o), label)) : null;
+    return { options, recommended: named || "", because: named ? because : "" };
   }
-  return { options: [`${NO} - ${noText(card)}`, notYetOption(card)], recommended: "" };
+  return { options: [`${NO} - ${noText(card)}`, notYetOption(card)], recommended: "", because: "" };
 }
 
 /** What occurs with no answer, as the card says it. A yes-no card and a card for money, no-undo
  *  or limit take No after the time limit, and the ticket stays held for the user. */
 function noAnswerText(root, card) {
   const minutes = questionDefaultAfterMinutes(root);
-  if (!minutes || !(card.yes || card.default)) return "this waits until you answer.";
-  const held = card.ticket ? " The ticket then stays held for you." : "";
-  // A choice card names no No: its default can be one of the paid or risky options.
-  return outcomeOf(card.needs, card.yes) === "no"
-    ? `after ${spanWords(minutes)} the answer is no${cardKind(card) === "choice" ? ": the agent does not do it" : ` - ${noText(card)}`}.${held}`
-    : `after ${spanWords(minutes)} the default stands - ${card.default}.${held}`;
+  // F152: a card whose no-answer result is no stays here: nothing occurs, and nothing closes it.
+  if (outcomeOf(card.needs, card.yes) === "no") {
+    return `nothing occurs. The agent does not do it${cardKind(card) === "choice" ? "" : ` (${noText(card)})`}, does other work, and this card stays here until you answer.`;
+  }
+  if (!minutes || !card.default) return "this card stays here until you answer. The agent does other work.";
+  return `the agent waits ${spanWords(minutes)}, then takes this default - ${card.default}. You can change it after that.`;
 }
 
 /** The choices of a group card. */
@@ -592,17 +489,23 @@ function renderQuestionPage(root, order, plan = null) {
       spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
       continue;
     }
-    const { options, recommended } = cardOptions(card);
-    lines.push(":::question", `${headline(card)}: ${card.question}`, "");
+    // F152: the headline is the question itself. The body gives the topic, why the user is needed,
+    // the context, what the agent tried, what occurs with no answer, the choices, and the agent's
+    // recommendation with its reason.
+    const { options, recommended, because } = cardOptions(card);
+    lines.push(":::question", `[${card.ref}] ${card.question}`, "");
     if (cardKind(card) === "old") lines.push(OLD_CARD_LINE, "");
     const person = card.blocker ? people.find((p) => blockerKey(p.name) === blockerKey(card.blocker)) : null;
     if (person?.state === "no") lines.push(`${person.name} is recorded as no.`, "");
-    if (card.why) lines.push(`Outside the 7 reasons: ${card.why}`, "");
-    if (card.context) lines.push(card.context, "");
-    if (card.tried) lines.push(`Tried: ${card.tried}`, "");
-    lines.push(`With no answer: ${noAnswerText(root, card)}`, "");
+    lines.push(`**About:** ${card.header}`, "");
+    lines.push(`**Why this needs you:** ${card.why ? `a reason outside the usual ones - ${card.why}` : WHY_YOU[card.needs] || "the agent cannot decide it alone."}`, "");
+    if (card.context) lines.push(`**What is going on:** ${card.context}`, "");
+    if (card.tried) lines.push(`**What I tried:** ${card.tried}`, "");
+    lines.push(`**If you do not answer:** ${noAnswerText(root, card)}`, "");
+    if (because) lines.push(`**Why I recommend "${optionLabel(recommended)}":** ${because}`, "");
     lines.push(...options.map((o) => `- [ ] ${o}`), "");
-    if (recommended) lines.push(`Recommended: ${recommended}`);
+    // The review tool reads this line: it tags the choice and adds an "Accept recommended" button.
+    if (recommended) lines.push(`Recommended: ${optionLabel(recommended)}`, "");
     lines.push(":::", "");
     spans.set(card.item, [openers.get(card.item) + 1, lines.length - 1]);
   }

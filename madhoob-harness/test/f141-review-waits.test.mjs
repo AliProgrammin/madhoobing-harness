@@ -57,7 +57,7 @@ test("F141: the output of next for a proof ticket names the 4 exits, one line ea
   json(["ticket", "new", "Export"], { cwd: dir });
   json(["ticket", "move", "F001", "in-review"], { cwd: dir });
   const said = spawnSync(process.execPath, [CLI, "next", "--peek"], { cwd: dir, encoding: "utf8", env: cleanEnv() }).stdout;
-  assert.match(said, /\n {2}When you cannot prove it now, use one of 4 exits:\n {2}- wait on a login: \.\/factory ticket wait F001 --login "<name in ## Access>"\n {2}- ask the owner: \.\/factory ticket wait F001 "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>"\n {2}- wait on another ticket: \.\/factory ticket block F001 <other id>\n {2}- put it in Later with a reason: \.\/factory ticket later F001 "<why>"\n/);
+  assert.match(said, /\n {2}When you cannot prove it now, use one of 4 exits:\n {2}- wait on a login: \.\/factory ticket wait F001 --login "<name in ## Access>"\n {2}- ask the owner: \.\/factory ticket wait F001 "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>"\n {2}- wait on another ticket: \.\/factory ticket block F001 <other id>\n {2}- put it in Later with a reason: \.\/factory ticket later F001 "<why>"\n/);
   const pushed = hook(dir);
   assert.equal(pushed?.decision, "block");
 });
@@ -81,7 +81,7 @@ test("F141: each of the 4 exits releases the stop only while it is true", () => 
   const b = project();
   json(["ticket", "new", "Export"], { cwd: b });
   json(["ticket", "move", "F001", "in-review"], { cwd: b });
-  json(["ticket", "wait", "F001", "Is the layout right? - default: I keep it", "--needs", "look", "--yes", "I keep it"], { cwd: b });
+  json(["ticket", "wait", "F001", "Is the layout right? - default: I keep it", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I keep it"], { cwd: b });
   assert.equal(free(b).action, "stop");
   json(["ticket", "wait", "F001", "--clear", "yes"], { cwd: b });
   assert.equal(free(b).item, "F001");
@@ -91,7 +91,7 @@ test("F141: each of the 4 exits releases the stop only while it is true", () => 
   json(["ticket", "new", "Data"], { cwd: c });
   json(["ticket", "move", "F001", "in-review"], { cwd: c });
   json(["ticket", "block", "F001", "F002"], { cwd: c });
-  json(["ticket", "wait", "F002", "Which data? - default: none", "--needs", "direction", "--yes", "I use the sample"], { cwd: c });
+  json(["ticket", "wait", "F002", "Which data? - default: none", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I use the sample"], { cwd: c });
   assert.equal(free(c).action, "stop");
   json(["ticket", "move", "F002", "done"], { cwd: c });
   assert.equal(free(c).item, "F001");
@@ -274,7 +274,7 @@ test("F141 fix 12: where counts only the proof tickets that are free now, and a 
   const p = path.join(dir, json(["ticket", "show", "F003"], { cwd: dir }).data.path);
   fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/^---\n/, "---\nparked: 2026-12-05T10:00:00.000Z\n"));
   json(["ticket", "block", "F004", "F006"], { cwd: dir });
-  json(["ticket", "wait", "F005", "Which plan name? - default: Pro", "--needs", "direction", "--yes", "I keep Pro"], { cwd: dir });
+  json(["ticket", "wait", "F005", "Which plan name? - default: Pro", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I keep Pro"], { cwd: dir });
   json(["ticket", "block", "F007", "F006"], { cwd: dir });
   json(["ticket", "move", "F007", "blocked"], { cwd: dir });
   const s = json(["status"], { cwd: dir }).data;

@@ -638,7 +638,6 @@ const questionLine = (q) => `Q${q.n} ${q.text}` + (q.default ? ` - default: ${q.
 
 // A check-in says what the work is, what is asked, and what occurs with no answer (C046).
 // The test for "has context" is the --context flag: the user reads the question cold.
-const NO_CONTEXT_WARNING = `this question has no context. The user reads it cold: say what the work is. Add --context "<what the work is>".`;
 const NO_DEFAULT_WARNING = `this question names no default. Say what occurs with no answer: add --default "<what you do>", or --blocks-goal when the goal waits. A choice that you can undo is no question: take the default and continue.`;
 
 // ─────────────────────────────────────────── decided without you (F120)
@@ -672,12 +671,14 @@ function applyDefaultAfter(root) {
     return Number.isFinite(t) && t + limit * 60_000 <= now ? t + limit * 60_000 : null;
   };
   // The rule of one wait: --undo takes the short limit; a reason takes the long one.
-  const rule = (undo, needs, since) => {
+  const rule = (undo, needs, since, yes = "") => {
     if (undo && minutes) {
       const at = dueAt(since, minutes);
       return at === null ? null : { at, minutes };
     }
-    if (needs && longMinutes) {
+    // F152: a card whose no-answer result is no (a yes-no card, money, no-undo, limit) never
+    // closes by itself. Nothing occurs on it with no answer, so it stays on the page for the user.
+    if (needs && longMinutes && outcomeOf(needs, yes) === "default") {
       const at = dueAt(since, longMinutes);
       return at === null ? null : { at, minutes: longMinutes, reason: noAnswerReason(longMinutes) };
     }
@@ -687,8 +688,8 @@ function applyDefaultAfter(root) {
   const qDefault = (q) => questionDefault(q) || (q.yes ? NO_FALLBACK : "");
   const tDefault = (t) => splitDefault(t.waitingOn).default || (t.yes ? NO_FALLBACK : "");
   const due = () => ({
-    questions: readQuestions(root).questions.filter((q) => isOpen(q) && qDefault(q) && rule(q.undo, q.needs, q.at)),
-    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && tDefault(t) && rule(t.undo, t.needs, t.waitingSince)),
+    questions: readQuestions(root).questions.filter((q) => isOpen(q) && qDefault(q) && rule(q.undo, q.needs, q.at, q.yes)),
+    tickets: readTickets(root).filter((t) => OPEN_STATUSES.includes(t.status) && t.waitingOn && tDefault(t) && rule(t.undo, t.needs, t.waitingSince, t.yes)),
   });
   const first = due();
   if (!first.questions.length && !first.tickets.length) return [];
@@ -698,7 +699,7 @@ function applyDefaultAfter(root) {
     const made = [];
     const recordedAt = new Date(now).toISOString();
     for (const q of data.questions) {
-      const r = isOpen(q) && qDefault(q) ? rule(q.undo, q.needs, q.at) : null;
+      const r = isOpen(q) && qDefault(q) ? rule(q.undo, q.needs, q.at, q.yes) : null;
       if (!r) continue;
       const at = new Date(r.at).toISOString();
       q.answer = qDefault(q);
@@ -710,7 +711,7 @@ function applyDefaultAfter(root) {
       recordAttention(root, { at, event: "answered", kind: "ask", id: `Q${q.n}`, asked: q.at, text: q.text, default: q.answer, answer: q.answer, usedDefault: true, byTimeLimit: true, minutes: r.minutes });
     }
     for (const t of tickets) {
-      const r = rule(t.undo, t.needs, t.waitingSince);
+      const r = rule(t.undo, t.needs, t.waitingSince, t.yes);
       const at = new Date(r.at).toISOString();
       const { question } = splitDefault(t.waitingOn);
       const dflt = tDefault(t);
@@ -928,15 +929,15 @@ function cmdAsk(root, positional, flags) {
   }
   const text = oneLine(positional.join(" "), "the question").replace(/\s+/g, " ").trim();
   if (!text) {
-    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> (--yes "<what occurs on yes>" | --option "<label> - <what it means and costs>"...) [--recommend <label|yes|no>] --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocker "<name>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>], --unpark <n>, --recheck <n> "<what you checked>"`);
+    fail("bad-args", `${FACTORY} ask "<question>" --needs <reason> (--yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" | --option "<label> - <what it means and costs>"...) --recommend "<label> - <why you recommend it>" --context "<what the work is>" --tried "<what you tried>" [--default "<what you do>"] [--blocker "<name>"] [--blocks-goal]   # or --list, --answer <n> "<text>", --clear [<n>], --unpark <n>, --recheck <n> "<what you checked>"`);
   }
   const tried = oneLine(String(flags.tried || ""), "the tried text").replace(/\s+/g, " ").trim();
   const dflt = oneLine(String(flags.default || ""), "the default").replace(/\s+/g, " ").trim();
   // F126: the gate. A question with no reason from the list is not recorded.
-  const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask ${JSON.stringify(text)}`);
+  const gate = needsGate(flags, dflt || splitDefault(text).default, `${FACTORY} ask ${JSON.stringify(text)}`, splitDefault(text).question);
   const context = redact(root, oneLine(String(flags.context || ""), "the context").replace(/\s+/g, " ").trim());
   // F120: --undo says that the agent can reverse the default. The CLI takes it after the time limit.
-  const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --needs <reason> --yes "<what occurs on yes>" --default "<what you do>" --undo "<how to reverse it>"` }));
+  const undo = redact(root, undoMark(flags.undo, { question: text, dflt: dflt || splitDefault(text).default, hint: `${FACTORY} ask "<question>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" --default "<what you do>" --undo "<how to reverse it>"` }));
   // F129: the person or team that the question needs. A known "no" refuses; a known "not yet" parks.
   const blocker = blockerGate(root, flags.blocker);
   withBoardLock(root, () => {
@@ -1002,9 +1003,8 @@ function cmdAsk(root, positional, flags) {
       body.freeWork = free;
       human += `\n  ${free}`;
     }
-    // Said, never refused: no context, no default, nothing tried (C046).
+    // Said, never refused: no default, nothing tried (C046). F152: the gate refuses no context.
     const warnings = [];
-    if (!context) warnings.push(NO_CONTEXT_WARNING);
     if (!hasDefault && !q.blocksGoal) warnings.push(NO_DEFAULT_WARNING);
     if (!tried) warnings.push(`this question names nothing you tried. Try your own tools first: search, the CLI, the API, a headless browser. Then ask again with --tried "<what you tried>".`);
     if (warnings.length) {
@@ -1076,7 +1076,7 @@ function cmdGoalDone(root, positional, flags = {}) {
     fail(
       "goal-open",
       `goal done is refused: ${parts.join(" ")} ` +
-        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>" --needs <reason> --yes "<what occurs on yes>". ` +
+        `Finish it, or record what only the user can give with ${FACTORY} ticket wait <id> "<what you need>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>". ` +
         `An answer that names what to build first sets the order, not a stop. Only when the user's own words end the goal here: ${FACTORY} goal done "<what you finished>" --limit "<the user's words>".`,
       { command: `${FACTORY} next` },
     );

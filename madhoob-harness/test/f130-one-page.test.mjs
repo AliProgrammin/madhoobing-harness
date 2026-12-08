@@ -59,7 +59,7 @@ function waitingPlan(dir, { pid = process.pid, title = "The checkout plan" } = {
 /** One ticket that waits with a yes-no card. */
 function card(dir) {
   json(["ticket", "new", "Pilot network"], { cwd: dir });
-  const w = json(["ticket", "wait", "F001", "May I remove the port rule on pilot? - default: the rule stays", "--needs", "no-undo", "--yes", "I remove the rule and test the route"], { cwd: dir });
+  const w = json(["ticket", "wait", "F001", "May I remove the port rule on pilot? - default: the rule stays", "--needs", "no-undo", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I remove the rule and test the route"], { cwd: dir });
   assert.equal(w.code, 0);
 }
 
@@ -79,7 +79,7 @@ test("F130: a waiting plan is first on the question page, as it is, then the car
   assert.ok(page.includes(PLAN_TEXT.trimEnd()), "the plan text is on the page as it is");
   const build = page.indexOf("# Questions from the build");
   assert.ok(build > page.indexOf("Domain: Which domain"), "the cards come after the plan");
-  assert.match(page.slice(build), /1 question waits for you\.\n\n:::question\n\[[a-z0-9]{4}\] Pilot network: May I remove the port rule on pilot\?/);
+  assert.match(page.slice(build), /1 question waits for you\.\n\n:::question\n\[[a-z0-9]{4}\] May I remove the port rule on pilot\?\n\n\*\*About:\*\* Pilot network\n/);
   // The lines of the plan part are recorded, and they hold the plan file line by line.
   const part = state(dir).planPart;
   assert.equal(part.file, PLAN);
@@ -264,7 +264,7 @@ test("F130: with no answer and no note for the plan, no plan review file is writ
 test("F130: a plan answer never applies to a card, even when its topic and question match a card", () => {
   const dir = project();
   json(["ticket", "new", "Provider"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Which provider do we use? - default: Stripe", "--needs", "money", "--option", "Stripe - test mode first", "--option", "Paddle - a second account"], { cwd: dir });
+  json(["ticket", "wait", "F001", "Which provider do we use? - default: Stripe", "--needs", "money", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "Stripe - the test recommends this choice", "--option", "Stripe - test mode first", "--option", "Paddle - a second account"], { cwd: dir });
   waitingPlan(dir);
   json(["questions"], { cwd: dir });
   const page = read(dir, ".factory/plans/questions.md");

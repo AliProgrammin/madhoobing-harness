@@ -428,7 +428,7 @@ test("B066: when only outside work is left, next names the ask and the path afte
   assert.match(human, new RegExp(`\\./factory ticket wait ${id} "<question> - default: <what you do>"`));
   assert.match(human, new RegExp(`\\./factory brief add "<the user's words>", then \\./factory ticket serves ${id} <the new line>`));
   // The ask: the ticket waits, and next stops on the wait.
-  assert.equal(run(["ticket", "wait", "--needs", "direction", "--yes", "I do it", id, "Add CI to the product? - default: no CI", "--tried", "read the brief"], dir).code, 0);
+  assert.equal(run(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", id, "Add CI to the product? - default: no CI", "--tried", "read the brief"], dir).code, 0);
   const stop = json(["next"], dir).data;
   assert.equal(stop.action, "stop");
   assert.equal(stop.waiting[0].item, id);
@@ -437,7 +437,7 @@ test("B066: when only outside work is left, next names the ask and the path afte
   assert.equal(added.id, "R2");
   assert.match(fs.readFileSync(path.join(dir, ".factory/brief.md"), "utf8"), /^R2\. Run the tests on each push$/m);
   assert.match(run(["ticket", "serves", id, "r2"], dir).stdout, /serves \[R2\]\n {2}It still waits on the user/);
-  run(["ticket", "wait", "--needs", "direction", "--yes", "I do it", id, "--clear"], dir);
+  run(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", id, "--clear"], dir);
   const now = json(["next"], dir).data;
   assert.equal(now.action, "implement");
   assert.equal(now.item, id);
@@ -490,7 +490,7 @@ test("B066: the stop hook names the ask, not a build, for work outside the brief
   const again = hook(dir, { stop_hook_active: true });
   assert.doesNotMatch(again.reason, /Build it|unblocked work/);
   assert.match(again.reason, new RegExp(`${id} - "?Add CI"? is outside the brief and needs the user's yes\\. Ask: \\./factory ticket wait ${id} `));
-  run(["ticket", "wait", "--needs", "direction", "--yes", "I do it", id, "Add CI? - default: no", "--tried", "read the brief"], dir);
+  run(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", id, "Add CI? - default: no", "--tried", "read the brief"], dir);
   const waiting = hook(dir, { stop_hook_active: true });
   assert.notEqual(waiting?.decision, "block", "all work waits, so the session can stop");
 });
@@ -529,7 +529,7 @@ test("B066: a project with no brief gets byte-identical stop hook output to vers
     return said;
   };
   // F126 adds --needs <reason> to the commands that the push names, and F128 adds --yes.
-  const norm = (arr) => arr.map((s) => s.replace("./factory start F001", "./factory ticket move F001 in-progress").split(" --needs <reason>").join("").split(' --yes \\"<what occurs on yes>\\"').join(""));
+  const norm = (arr) => arr.map((s) => s.replace("./factory start F001", "./factory ticket move F001 in-progress").split(" --needs <reason>").join("").split(' --yes \\"<what occurs on yes>\\"').join("").split(' --context \\"<what the work is, why it matters>\\" --recommend \\"<yes or no> - <why>\\"').join(""));
   assert.deepEqual(norm(steps(now)), steps(old));
 });
 

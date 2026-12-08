@@ -66,7 +66,7 @@ to the owner: `./factory ticket review <id> user --why "<what only you can try, 
 cannot>"`. When you cannot prove it now, use one of 4 exits that the owner sees:
 
 - wait on a login: `./factory ticket wait <id> --login "<name>"`
-- ask the owner: `./factory ticket wait <id> "<question>" --needs <reason> --yes "<what occurs>"`
+- ask the owner: `./factory ticket wait <id> "<question>" --needs <reason> --yes "<what occurs>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>"`
 - wait on another ticket: `./factory ticket block <id> <other id>`
 - put it in Later with a reason: `./factory ticket later <id> "<why>"`
 
@@ -249,23 +249,27 @@ user can try in the feature map entry of the ticket in `.factory/verify.md`. The
 prints "Ready to try", and `status` lists it.
 
 Only a ticket that cannot pass without the answer gets `./factory ticket wait <id> "<question> -
-default: <what you do>" --needs <reason> --yes "<what occurs>" --tried "<what you tried>"`, or 2 to 4
-`--option` in place of `--yes`. `--tried`
+default: <what you do>" --needs <reason> --option "<label> - <what occurs>" --option "<label> - <what occurs>" --recommend "<label> - <why>"
+--context "<what the work is>" --tried "<what you tried>"`. `--tried`
 records the attempt in the `tried:` field of the ticket, and `status` and `next` show it with the
 question. Write each card as a grilling question: a headline, the context, 2 to 4 real choices
 each with its consequence, and the one that you recommend. The CLI refuses a question with no
 choices:
 
-- `--yes "<what occurs on yes>"` makes a yes-no card: "Yes - <yes text>", "No - <the default>" and
-  "Not yet".
 - `--option "<label> - <what it means and what it costs>"`, 2 to 4 times, makes a choice card.
-- `--recommend "<label>"` (or `--recommend yes|no`) marks the choice that you recommend. The CLI
-  marks nothing by itself, and never "Not yet".
+  Give the real alternatives. This is the usual card.
+- `--yes "<what occurs on yes>"` makes a yes-no card: "Yes - <yes text>", "No - <the default>" and
+  "Not yet". Use it only when one action is the only real choice.
+- `--recommend "<label> - <why>"` (or `yes - <why>`) is required. Say what you pick and why, in 4
+  words or more. The review page tags that choice and offers "Accept recommended".
+- `--context` is required, 12 words or more: what the work is, why it matters, and what changes
+  for the user. The question itself is 35 words at most. Use no ticket id.
 
 Each card with a ticket also gets "Not yet". The page has its own field for free text. The default
 is the safe path: what occurs when the user does not answer. For `money`, `no-undo` and `limit`,
-the CLI refuses a default that spends, deletes, sends, deploys or bends a rule. With no answer for
-3 days, a yes-no card and a question for these 3 reasons take their No: you do not do it. The same
+the CLI refuses a default that spends, deletes, sends, deploys or bends a rule. With no answer,
+a yes-no card and a question for these 3 reasons stay open: you do not do it, and the card waits
+for the user. Only a choice card for another reason takes its default after 3 days. The same
 question again, with new choices, replaces the choices and keeps the time of the wait.
 
 Each answer changes the board:
@@ -306,7 +310,7 @@ sends the page, the CLI writes each answer on its ticket and closes its wait. An
 through `./factory changes`: "Answer for <item>: <answer>". Read it and continue the work.
 
 Some questions belong to no ticket: a plan that waits for approval, or a product choice. Record each
-one with `./factory ask "<question>" --needs <reason> --yes "<what occurs>" --tried "<what you tried>"
+one with `./factory ask "<question>" --needs <reason> --yes "<what occurs>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" --tried "<what you tried>"
 [--default "<what you do>"]`. Add `--blocks-goal` for a question that the goal itself waits on. A question without
 `--blocks-goal` blocks no work, as a ticket wait does. While free work is on the board, `next` hands
 it out, and the stop hook pushes it as it pushes any other work. A question never lets you stop
@@ -368,7 +372,7 @@ for a clone without them, or `factory update` for an existing harness project.
 
 ## Unattended output and guards
 
-- `./factory ticket wait <id> "<what>" --needs <reason> --yes "<what occurs on yes>" [--to requester|admin]` appends
+- `./factory ticket wait <id> "<what>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" [--to requester|admin]` appends
   `{ kind: "question", to, ticket, text, at }`. Without `--to`, a question about access,
   credentials, permissions, tokens, environments or deploys goes to the admin, the rest to the
   requester.
@@ -438,7 +442,7 @@ with the tickets that serve it. Each ticket names its lines with `serves: [R1, R
 tickets that serve no line. They wait for the user's yes, asked in one batch. The user decides.
 The list refuses nothing. `outside` always means not yet agreed. `next` gives the tickets that
 serve the brief first. When only outside work is left, `next` returns `ask`: record the question
-with `./factory ticket wait <id> "<question>" --needs direction --yes "<what you build>"`. The user's yes makes the brief grow. `./factory brief add
+with `./factory ticket wait <id> "<question>" --needs direction --yes "<what you build>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>"`. The user's yes makes the brief grow. `./factory brief add
 "<the user's words>"` prints the new line. `./factory ticket serves <id> <line>` points the ticket
 at it. `./factory ticket wait <id> --clear` ends the wait.
 

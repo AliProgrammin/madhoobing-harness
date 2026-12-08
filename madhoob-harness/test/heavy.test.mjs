@@ -235,7 +235,7 @@ test("F068: status --json sums the lock wait and check time, names the slowest a
   assert.equal(p.json(["target", "run", "M1"]).code, 0);
   assert.equal(p.json(["target", "run", "M1"]).code, 0);
   p.json(["ticket", "new", "Needs the user", "--milestone", "M1"]);
-  assert.equal(p.json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "Which colour? - default: blue"]).code, 0);
+  assert.equal(p.json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "Which colour? - default: blue"]).code, 0);
   assert.equal(p.json(["session", "limited", "--session", "s1"]).code, 0);
 
   const r = p.json(["status"]);

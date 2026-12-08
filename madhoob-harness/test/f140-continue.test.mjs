@@ -72,7 +72,7 @@ test("F140: a sent question page ends the same way, with kind questions", async 
   if ((await freePort()) === null) return t.skip("each port from 4390 to 4399 is busy on this machine");
   const dir = project();
   json(["ticket", "new", "Billing page"], { cwd: dir });
-  json(["ticket", "wait", "F001", "May I buy the plan? - default: no plan", "--needs", "money", "--yes", "I buy it", "--context", "billing", "--tried", "the free tier"], { cwd: dir });
+  json(["ticket", "wait", "F001", "May I buy the plan? - default: no plan", "--needs", "money", "--recommend", "yes - the test recommends this choice", "--yes", "I buy it", "--context", "billing - The test needs a context of twelve words or more, so this line gives it.", "--tried", "the free tier"], { cwd: dir });
   const r = await sendPage(t, dir, ["questions", "--open", "--title", "Questions"], { decision: "annotated", choices: {}, comments: [], feedback: "# File Feedback\n\nNo answers.\n" });
   assert.equal(r.code, 0, r.stderr);
   assert.equal(r.stdout.trim().split("\n").at(-1), SENT);

@@ -504,7 +504,7 @@ test("F047: a stop allowed on a ticket wait says what it waits on and that no ac
   assert.match(codexStop(dir, "cx-2")?.reason || "", /^These questions are old/);
   assert.equal(codexStop(dir, "cx-2")?.systemMessage, r.systemMessage);
   // A board with nothing waiting stays silent.
-  json(["ticket", "wait", "--needs", "direction", "--yes", "I do it", "F001", "--clear"], { cwd: dir });
+  json(["ticket", "wait", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "I do it", "F001", "--clear"], { cwd: dir });
   json(["ticket", "move", "F001", "done"], { cwd: dir });
   assert.equal(hook(dir), null);
 });

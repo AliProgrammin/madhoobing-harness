@@ -815,7 +815,7 @@ function decideBoard(input) {
     if (outside) {
       return {
         kind: "push",
-        reason: `${next.item}${next.title ? ` - ${quote(next.title)}` : ""} is outside the brief and needs the user's yes. Ask: ./factory ticket wait ${next.item} "<question> - default: <what you do>" --needs direction --yes "<what you build>". The ticket then waits, and you can stop.`,
+        reason: `${next.item}${next.title ? ` - ${quote(next.title)}` : ""} is outside the brief and needs the user's yes. Ask: ./factory ticket wait ${next.item} "<question> - default: <what you do>" --needs direction --yes "<what you build>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>". The ticket then waits, and you can stop.`,
       };
     }
     return {
@@ -833,7 +833,7 @@ function decideBoard(input) {
         ? "Stop only when the goal is verified, an unapproved plan or review gate needs the user, or nothing left in the goal can be built. Collect each running child or render first."
         : "Stop only when the goal is verified, a plan awaits approval, or nothing left in the goal can be built. Collect each running child or render first.",
       "Order, priority and reversible choices are not blockers: pick a default, record it with ./factory memory add, and continue.",
-      `Wait only on a ticket that cannot pass without the user's answer, with your default: ./factory ticket wait ${next.item} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>". A question with no ticket, such as a plan approval: ./factory ask "<question>" --needs <reason> --yes "<what occurs on yes>" --tried "<what you tried>" --blocks-goal. Then do the other work.`,
+      `Wait only on a ticket that cannot pass without the user's answer, with your default: ./factory ticket wait ${next.item} "<question> - default: <what you do>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>". A question with no ticket, such as a plan approval: ./factory ask "<question>" --needs <reason> --yes "<what occurs on yes>" --context "<what the work is, why it matters>" --recommend "<yes or no> - <why>" --tried "<what you tried>" --blocks-goal. Then do the other work.`,
       `If the goal is finished and ${next.item} belongs to another goal: ./factory goal done "<what you finished>". ./factory pause is the user's stop, not an answer to this push.`,
     ].join("\n"),
   };

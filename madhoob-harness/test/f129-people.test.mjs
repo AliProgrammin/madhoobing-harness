@@ -18,7 +18,7 @@ const today = new Date().toISOString().slice(0, 10);
 const DAY = 1440 * 60_000;
 
 const wait = (dir, id, question, blocker, env = {}) =>
-  json(["ticket", "wait", id, `${question} - default: I wait`, "--needs", "people", "--yes", "they do it", "--blocker", blocker], { cwd: dir, env });
+  json(["ticket", "wait", id, `${question} - default: I wait`, "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they do it", "--blocker", blocker], { cwd: dir, env });
 
 test("F129: the project rules template has People and Permissions, and people lists and sets a person", () => {
   const rules = read(BASIC, ".factory/project.md");
@@ -55,7 +55,7 @@ test("F129: a blocker in state not yet parks the ticket at once with no card; no
   json(["ticket", "new", "Legal page"], { cwd: dir });
   json(["people", "set", "Beyon IT", "the domains", "--state", "not-yet"], { cwd: dir });
   json(["people", "set", "Vivid", "the legal texts", "--state", "no"], { cwd: dir });
-  const human = text(dir, ["ticket", "wait", "F001", "Can IT add the DNS record? - default: I wait", "--needs", "people", "--yes", "they add it", "--blocker", "beyon it"]);
+  const human = text(dir, ["ticket", "wait", "F001", "Can IT add the DNS record? - default: I wait", "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they add it", "--blocker", "beyon it"]);
   assert.equal(human.status, 0);
   assert.equal(human.stdout.trim(), `F001 is parked with no card: the project rules say "Beyon IT: not yet" (${today}). ./factory ticket unpark F001 brings it back.`);
   const t = ticketText(dir, "F001");
@@ -72,7 +72,7 @@ test("F129: a blocker in state not yet parks the ticket at once with no card; no
   assert.equal(card.data.blocker, "the AWS org admin");
   assert.match(ticketText(dir, "F002"), /^blocker: the AWS org admin$/m);
   // ask --blocker parks too.
-  const asked = json(["ask", "Can IT open the firewall? - default: I wait", "--needs", "people", "--yes", "they open it", "--blocker", "Beyon IT"], { cwd: dir });
+  const asked = json(["ask", "Can IT open the firewall? - default: I wait", "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they open it", "--blocker", "Beyon IT"], { cwd: dir });
   assert.equal(asked.data.parked, true);
   assert.equal(json(["status"], { cwd: dir }).data.parked.length, 2);
 });
@@ -88,7 +88,7 @@ test("F129: cards that share a blocker get one group card first; a group answer 
   wait(dir, "F001", "Can IT add the DNS record?", "Beyon IT");
   wait(dir, "F002", "Can IT add the MX record?", "Beyon IT");
   wait(dir, "F003", "Can IT open the port?", "beyon it");
-  json(["ticket", "wait", "F004", "Which sign-in? - default: email", "--needs", "direction", "--option", "Email - a link by mail", "--option", "Google - one click"], { cwd: dir });
+  json(["ticket", "wait", "F004", "Which sign-in? - default: email", "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "Email - the test recommends this choice", "--option", "Email - a link by mail", "--option", "Google - one click"], { cwd: dir });
   const q = json(["questions"], { cwd: dir }).data;
   assert.equal(q.open, 4, "a group card is not a question");
   assert.deepEqual(q.groups, [{ n: 1, blocker: "Beyon IT", items: ["F001", "F002", "F003"] }]);
@@ -96,7 +96,7 @@ test("F129: cards that share a blocker get one group card first; a group answer 
   assert.match(page, /^4 questions wait for you\.$/m);
   assert.match(
     page,
-    /:::question\n\[[a-z0-9]{4}\] Beyon IT: 3 tickets wait\n\nThe tickets: Custom domain; Mail domain; Firewall\.\n\n- \[ \] Not yet for all - parks 3 tickets and records Beyon IT as not yet\n- \[ \] No for all - each card gets the answer no, and Beyon IT is recorded as no\n- \[ \] I answer them one by one below\n\n:::\n\n:::question\n\[[a-z0-9]{4}\] Custom domain: Can IT add the DNS record\?/,
+    /:::question\n\[[a-z0-9]{4}\] Beyon IT: 3 tickets wait\n\nThe tickets: Custom domain; Mail domain; Firewall\.\n\n- \[ \] Not yet for all - parks 3 tickets and records Beyon IT as not yet\n- \[ \] No for all - each card gets the answer no, and Beyon IT is recorded as no\n- \[ \] I answer them one by one below\n\n:::\n\n:::question\n\[[a-z0-9]{4}\] Can IT add the DNS record\?\n\n\*\*About:\*\* Custom domain\n/,
   );
   // F003 has its own answer: it wins over the group answer.
   const feedback = [GROUP(3), "Answer: Not yet for all", "", "### Q4. Firewall: Can IT open the port? (line 30)", "Answer: Yes", ""].join("\n");
@@ -131,8 +131,8 @@ test("F129: before the page is ready, the stop gives one push to check each card
   // With the 3 day rule on, a card with a default is decided before it is 7 days old.
   fs.appendFileSync(path.join(dir, ".factory/config"), "\nquestion-default-after: off\n");
   json(["ticket", "new", "Custom domain"], { cwd: dir });
-  json(["ticket", "wait", "F001", "Can IT add the DNS record? - default: I wait", "--needs", "people", "--yes", "they add it"], { cwd: dir, env: { FACTORY_NOW: old } });
-  json(["ask", "Which logo? - default: the old logo", "--needs", "look", "--option", "Old - no work", "--option", "New - a day of work"], { cwd: dir, env: { FACTORY_NOW: old } });
+  json(["ticket", "wait", "F001", "Can IT add the DNS record? - default: I wait", "--needs", "people", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "yes - the test recommends this choice", "--yes", "they add it"], { cwd: dir, env: { FACTORY_NOW: old } });
+  json(["ask", "Which logo? - default: the old logo", "--needs", "look", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "Old - the test recommends this choice", "--option", "Old - no work", "--option", "New - a day of work"], { cwd: dir, env: { FACTORY_NOW: old } });
   const q = json(["questions"], { cwd: dir }).data;
   assert.deepEqual(q.stale.map((s) => [s.item, s.keep, s.close]).sort(), [
     ["F001", './factory ticket recheck F001 "<what you checked>"', "./factory ticket wait F001 --clear"],
@@ -163,7 +163,7 @@ test("F129: memory supersede and retire print each open ticket and question that
   const d2 = json(["memory", "add", "Ship from main", "Release from main."], { cwd: dir }).data.id;
   json(["ticket", "new", `Move the CI job (see ${d})`], { cwd: dir });
   json(["ticket", "new", "Footer"], { cwd: dir });
-  json(["ask", `Do we keep ${d2} for the hotfix? - default: yes`, "--needs", "direction", "--option", "Keep - main only", "--option", "Branch - a hotfix branch"], { cwd: dir });
+  json(["ask", `Do we keep ${d2} for the hotfix? - default: yes`, "--needs", "direction", "--context", "The test needs a context of twelve words or more, so this line gives it.", "--recommend", "Keep - the test recommends this choice", "--option", "Keep - main only", "--option", "Branch - a hotfix branch"], { cwd: dir });
   const s = json(["memory", "supersede", d, "Tests run in CI", "All tests run in CI."], { cwd: dir }).data;
   assert.deepEqual(s.naming.map((x) => x.item), ["F001"]);
   assert.match(s.namingHint, new RegExp(`name ${d}\\. Check each one against the change: cancel it or update it\\. Nothing changed by itself\\.`));
