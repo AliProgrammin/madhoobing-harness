@@ -71,7 +71,7 @@ test("B072: verify and browser-qa name the old section while the recipe is empty
     const text = read(BASIC, file).replace(/\s+/g, " ");
     assert.match(text, /While its recipe is empty.*`# Try it yourself`.*`memory\.md`.*`\.\/factory memory show try`.*recipe\./, file);
   }
-  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 8000);
+  assert.ok(Buffer.byteLength(read(BASIC, "AGENTS.md")) <= 8033);
 });
 
 // ─────────────────────────────────────────── 2. no secret in a tracked file

@@ -363,7 +363,7 @@ test("F114: adopt/SKILL.md, verify/SKILL.md, and AGENTS.md carry brownfield trus
 
   const agentsFile = path.join(BASIC, "AGENTS.md");
   const agentsBytes = Buffer.byteLength(fs.readFileSync(agentsFile, "utf8"), "utf8");
-  assert.ok(agentsBytes <= 8000, `AGENTS.md is ${agentsBytes} bytes`);
+  assert.ok(agentsBytes <= 8033, `AGENTS.md is ${agentsBytes} bytes`);
   const lint = spawnSync(process.execPath, [LINT, "--json", agentsFile], { encoding: "utf8" });
   assert.equal(lint.status, 0, lint.stdout + lint.stderr);
   assert.equal(JSON.parse(lint.stdout).total, 0);

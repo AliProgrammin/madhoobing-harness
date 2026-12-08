@@ -88,7 +88,7 @@ For unclear behavior, costly choices, external state, or security, run the cycle
 
 1. Grill with `.claude/skills/grilling/`. Record needs: `./factory brief set`.
 2. For new projects or features, run `product-discovery` and `spec` in `.claude/skills/`.
-3. For UI or mocks, use `.claude/skills/impeccable/`.
+3. For UI, lock the frame with `wireframe-rounds`, then make the look with `impeccable`.
 4. Review in Interrogator: `./factory review`. One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks. Show the `## Access` list of `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
 5. Build and check per risk.
 
@@ -168,6 +168,7 @@ Its command and its standard are in the skill, not in this file:
 
 - `simple-english` - writing every word a person reads in Simplified Technical English
 - `harness-cli` - how to drive the CLI, the ticket format, and the work loop
+- `wireframe-rounds` - gray wireframes in rounds, one decision each, before the real mocks
 - `verify` - a subagent that never saw your work checking it against what was asked
 - `lint-practices` - the lint of the project on the files that you changed, before you say done
 - `browser-qa` - driving the app in a headless browser, and handing a page to the user

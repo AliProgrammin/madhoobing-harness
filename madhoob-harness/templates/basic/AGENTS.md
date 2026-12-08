@@ -88,7 +88,7 @@ For unclear behavior, costly choices, external state, or security, run the cycle
 
 1. Grill with `.claude/skills/grilling/`. Record needs: `./factory brief set`.
 2. For new projects or features, run `product-discovery` and `spec` in `.claude/skills/`.
-3. For UI or mocks, use `.claude/skills/impeccable/`.
+3. For UI, lock the frame with `wireframe-rounds`, then make the look with `impeccable`.
 4. Review in Interrogator: `./factory review`. One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks. Show the `## Access` list of `.factory/project.md`. On go, print: `Grilling done. Moving to implementing.`
 5. Build and check per risk.
 

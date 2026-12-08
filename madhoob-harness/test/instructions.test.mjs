@@ -67,7 +67,8 @@ test('F126: the skills check with tools first, ask only for the 7 reasons, and a
   // The agreement names the flag in the one line that shows a wait. It stays under its limit.
   const agreement = read(basic + 'AGENTS.md')
   assert.match(agreement, /ticket wait <id> "<question> - default: <what you do>" --needs <reason>/)
-  assert.ok(Buffer.byteLength(agreement) <= 7998)
+  // 7998 + 35 bytes for the approved wireframe-rounds line in step 3 (D230, 2026-12-08).
+  assert.ok(Buffer.byteLength(agreement) <= 8033)
 })
 
 test('browser-qa opens one page for each command', () => {

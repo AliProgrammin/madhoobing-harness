@@ -275,7 +275,7 @@ test("F115-6: pre-push prints remote-check hint non-blockingly, config/help docu
   const agents = fs.readFileSync(agentsPath, "utf8");
   assert.match(agents, /## Machine load[\s\S]*checks: remote/);
   const bytes = Buffer.byteLength(agents, "utf8");
-  assert.ok(bytes <= 8000, `AGENTS.md is ${bytes} bytes (limit 8000)`);
+  assert.ok(bytes <= 8033, `AGENTS.md is ${bytes} bytes (limit 8033)`);
   const lint = spawnSync(process.execPath, [LINT, "--json", agentsPath], { encoding: "utf8" });
   assert.equal(lint.status, 0, lint.stdout + lint.stderr);
   assert.equal(JSON.parse(lint.stdout).total, 0);

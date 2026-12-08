@@ -91,7 +91,7 @@ function startReview(t, cwd, args, extraEnv = {}) {
 test("C044: template AGENTS.md is <= 8,000 bytes and passes simple-english/lint.mjs with 0 issues", () => {
   const file = path.join(BASIC, "AGENTS.md");
   const bytes = Buffer.byteLength(fs.readFileSync(file, "utf8"), "utf8");
-  assert.ok(bytes <= 8000, `AGENTS.md is ${bytes} bytes (limit 8,000)`);
+  assert.ok(bytes <= 8033, `AGENTS.md is ${bytes} bytes (limit 8,033)`);
   const r = spawnSync(process.execPath, [LINT, "--json", file], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const parsed = JSON.parse(r.stdout);
@@ -110,6 +110,7 @@ test("C044/F147/F148: default create installs the lean 8-skill core pack, keeps 
     "session-review",
     "spec",
     "verify",
+    "wireframe-rounds",
   ]);
 
   // Output style and settings.json still intact

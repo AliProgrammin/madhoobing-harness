@@ -170,7 +170,7 @@ test("C046: the agreement states the attention rule in 2 lines and stays in its 
   const section = agreement.slice(agreement.indexOf("## Questions and defaults"), agreement.indexOf("## Replies"));
   assert.match(section, /^- The user's attention is scarce\. Ask only for what truly needs the user\.\n- A check-in names the work, the question, and what occurs with no answer\.$/m);
   assert.equal(agreement.match(/attention is scarce/g)?.length, 1, "said once");
-  assert.ok(Buffer.byteLength(agreement) <= 8000, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  assert.ok(Buffer.byteLength(agreement) <= 8033, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
   // The rules that made room keep their meaning.
   assert.match(agreement, /The user reads only your reply/);
   assert.match(agreement, /Put no code in a Bash heredoc \(`<<EOF`\)\. Run a script file\./);

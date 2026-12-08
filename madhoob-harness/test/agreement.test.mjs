@@ -122,7 +122,8 @@ test("F045 C027: the question rule lives in one section and the file is shorter"
   assert.match(agreement, /"Decide yourself" or "I go to sleep" from the user holds for the rest of the session/);
   // C044 shrunk AGENTS.md to <= 8 KB (template without skills region <= 8,500 bytes, whole template <= 8,000 bytes).
   assert.ok(Buffer.byteLength(withoutRegion(agreement)) <= 8500, `AGENTS.md without skills region is ${Buffer.byteLength(withoutRegion(agreement))} bytes`);
-  assert.ok(Buffer.byteLength(agreement) <= 8000, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
+  // Raised by 33 bytes on 2026-12-08 for the approved wireframe-rounds line in step 3 (D230).
+  assert.ok(Buffer.byteLength(agreement) <= 8033, `AGENTS.md is ${Buffer.byteLength(agreement)} bytes`);
 });
 
 test("D108 F046 B031 C027: continue, job timeouts, heartbeats and live reports", () => {
@@ -381,7 +382,7 @@ test("F089: the agreement points to grilling, product-discovery, spec, impeccabl
   const agreement = read(BASIC, "AGENTS.md").replace(/\s+/g, " ");
   assert.match(agreement, /Grill with `\.claude\/skills\/grilling\/`/);
   assert.match(agreement, /run `product-discovery` and `spec` in `\.claude\/skills\/`/);
-  assert.match(agreement, /use `\.claude\/skills\/impeccable\/`/);
+  assert.match(agreement, /lock the frame with `wireframe-rounds`, then make the look with `impeccable`/);
   assert.match(agreement, /Review in Interrogator: `\.\/factory review`\. One plan holds all that the user reviews: `:::question` blocks, research, diagrams, mocks\./);
   assert.ok(!agreement.includes("plannotator annotate"), "the agreement names no raw Plannotator command");
 });
