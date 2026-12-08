@@ -40,6 +40,11 @@ When a user-facing ticket is done, add or correct its entry.
 - Use it: a card for one action has Yes, No and Not yet, each with what occurs. A card with choices has the choices and Not yet. Yes continues the ticket. No cancels a ticket with no work, and `next` tells the agent to finish a started ticket without the step. Not yet parks the ticket: `./factory status` lists it, and `./factory ticket unpark <id>` brings the card back.
 - Traps: an agent that asks with no `--yes` and no `--option` is refused. A card from an older version shows its default and Not yet only, with no mark.
 
+### Each question card has context, real choices and a recommendation (F152)
+- Get to it: `./factory questions --open` in a project with harness version 97.
+- Use it: the headline of a card is the question. Under it: About, Why this needs you, What is going on, What I tried, If you do not answer, and Why I recommend. The recommended choice has a tag and an Accept recommended button.
+- Traps: ask and ticket wait refuse a question with no `--context` of 12 words or more, with no `--recommend "<label> - <why>"`, or with more than 35 words. A yes-no, money, no-undo or limit card never answers itself: it stays open until the user answers.
+
 ### A person who is "not yet" causes no question (F129)
 - Get to it: `## People` in `.factory/project.md`, and `./factory people`.
 - Use it: `./factory people set "Beyon IT" "the domains" --state not-yet`. A wait that names Beyon IT with `--blocker` parks at once, with no card. Cards with the same blocker share one group card on the question page: Not yet for all, No for all, or one by one.
