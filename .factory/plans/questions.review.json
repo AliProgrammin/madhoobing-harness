@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "plan": ".factory/state/questions-open/94412.md",
+  "title": "Questions for you - Madhoobing-harness",
+  "decision": "annotated",
+  "feedback": "# File Feedback\n\n## Answers to your questions\n\n7 of 7 questions answered.\n\n### Q1. [426i] How do I clean up the 34 unused harness copies on this Mac? (line 6)\nAnswer: Push, pack, then delete (your recommendation)\n\n### Q2. [a10e] Do I apply the 30 memory clean-up proposals in 4 projects? (line 30)\nAnswer: Apply all 30 (your recommendation)\n\n### Q3. [4b33] Will you start one red-team review run on atlas-platform, or do I close the roll-out without it? (line 54)\nAnswer: Close without it\n\n### Q4. [6egr] How do we prove the banner that shows when an agent waits for you? (line 78)\nAnswer: You test it\n\n### Q5. [7mz2] Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal? (line 102)\nAnswer: Not yet\n\n### Q6. [6wy1] Do I narrow the rule that hides credential words on question cards? (line 126)\nAnswer: Narrow it (your recommendation)\n\n### Q7. [7u21] May I set up Beyon Contracts on the production cloud runner, with a new access rule and a deploy key? (line 149)\nAnswer: Not now\n\n---\n",
+  "at": "2026-12-09T08:12:34.690Z"
+}

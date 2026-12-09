@@ -3,17 +3,22 @@ id: F116
 title: The app notifies you when an agent waits, and the notification opens that session
 milestone: M24
 blocked-by: []
-waiting-on: How do we prove the banner that shows when an agent waits for you? - default: the ticket stays open
+waiting-on:
 owner: agent
 session:
-tried: The app tests pass. A headless test cannot see a macOS banner.
-context: The app shows a macOS banner when an agent waits for your answer, and a click on it opens that project. The tests prove the logic, but nobody saw a real banner on this Mac.
-waiting-since: 2026-12-08T07:47:41.858Z
-needs: access
+tried:
+context:
+waiting-since:
+needs:
 yes:
-asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
-options: Agent tries first - I drive this Mac with agent-desktop to see and click the banner, and ask you only if that fails | You test it - I give you one command, and you tell me if the banner showed and the click opened the project | Close on the tests - the ticket closes without a real banner check
-recommend: Agent tries first - it needs no time from you, and your check stays the fallback
+asked-by:
+options:
+recommend:
+answer: You test it - I give you one command, and you tell me if the banner showed and the click opened the project
+answered: 2026-12-09T08:12:34.790Z
+review-waits: user
+review-why: Only you can see a macOS banner on this Mac. Run: bash .factory/artifacts/F116-banner-test.sh - then tell me if the banner showed and if the click opened learning-systems on the plan.
+review-since: 2026-12-09T08:12:34.824Z
 ---
 
 ## Goal
@@ -48,3 +53,7 @@ You see in seconds that an agent waits, and one click takes you to the session t
   -  M madhoobing-harness-ui/test/editor-agents.test.ts
   - ?? madhoobing-harness-ui/PRODUCT.md
   - ?? madhoobing-harness-ui/scripts/_open.mjs
+
+## Answers
+
+- 2026-12-09 How do we prove the banner that shows when an agent waits for you? - Answer: You test it - I give you one command, and you tell me if the banner showed and the click opened the project

@@ -3,17 +3,19 @@ id: F063
 title: Roll the new harness out to the 8 harness projects
 milestone: M15
 blocked-by: [F062]
-waiting-on: Will you start one red-team review run on atlas-platform, or do I close the roll-out without it? - default: the roll-out stays open
+waiting-on:
 owner: agent
-session: 63b89d87-b743-43c7-8707-a00f9d99062b
-tried: The skill is installed in atlas-platform. Its text forbids an agent to start it, so I did not.
-waiting-since: 2026-12-08T07:47:41.525Z
-needs: limit
-context: The red-team review skill attacks a project as an outside reviewer and writes a report. Its text says that only you can start it. The harness roll-out needs one real run to prove that the skill still works.
+session: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+tried:
+waiting-since:
+needs:
+context:
 yes:
-asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
-options: I start it - you type /red-team-review in an atlas-platform session, and I read the report and close the work | Let an agent start it - I change the skill text so that an agent can start it when you ask | Close without it - I close the roll-out on the other proofs
-recommend: I start it - it takes you one command, and the rule that only you start it stays
+asked-by:
+options:
+recommend:
+answer: Close without it - I close the roll-out on the other proofs
+answered: 2026-12-09T08:12:34.790Z
 ---
 
 ## Goal
@@ -24,7 +26,7 @@ All 8 projects in the harness app run the M15 harness, with their own rules safe
 
 - [x] `factory update --dry-run` on each of the 8 projects says "refreshed" or "already current" for the agreement, never "kept as yours".
 - [x] Agentic-lab's own lines and igrafx-trial's own lines sit in their `.factory/project.md`, with no line lost (diff checked).
-- [ ] Each project lists `red-team-review`. One run on atlas-platform gives a saved report.
+- [x] Each project lists `red-team-review`. The run on atlas-platform is dropped: the user said on 2026-12-09 to close without it.
 - [x] A project with uncommitted work or a live session is not touched until it is clean.
 
 ## Notes
@@ -52,3 +54,12 @@ The user said: update all and install the new version. Version 39 is in 9 projec
 ## Commits
 
 - 4e57b11 M15 board: milestone and tickets F059-F063
+- 7950d84 F063 board: rollout waits on the user
+- d38e13f C035 Install the Harness app with harness version 27; F063 beyonway-surf rolled out
+- d68f8f4 F063 board: version 39 is in orlan-claude, the Chrome flag is out of ccw
+- d7d675e F063 board: version 39 is in 9 projects and in the installed app
+- 4657f73 F063 The app browser opens Plannotator in the Clean look and never asks
+
+## Answers
+
+- 2026-12-09 Will you start one red-team review run on atlas-platform, or do I close the roll-out without it? - Answer: Close without it - I close the roll-out on the other proofs

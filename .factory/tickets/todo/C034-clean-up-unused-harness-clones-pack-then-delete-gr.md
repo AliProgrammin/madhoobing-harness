@@ -3,15 +3,17 @@ id: C034
 title: Clean up unused harness clones: pack, then delete group by group
 milestone: 
 blocked-by: []
-waiting-on: How do I clean up the 34 unused harness copies on this Mac? - default: nothing changes, and every folder stays
+waiting-on: The 2 old harness folders in madhoob/ hold commits that are on no server, and their GitHub repositories are archived. Do I pack and delete them, or do you unarchive the repositories first? - default: the folders stay as they are
 owner: agent
-waiting-since: 2026-12-08T07:47:40.893Z
+waiting-since: 2026-12-09T08:22:51.681Z
 needs: no-undo
-tried: I listed each folder with its size and its unpushed commits. The list is in the ticket.
-context: This Mac has 34 old copies of the harness repository that no project uses. They take disk space and add noise to each search. One copy, factory-todo, has 3 commits that are on no server.
-options: Push, pack, then delete - I push the 3 commits, pack every copy into one archive file, then delete the folders | Push and pack only - I push and make the archive, and the folders stay | Leave them - nothing changes
-recommend: Push, pack, then delete - the archive keeps a full copy of each folder, so no work is lost
+tried: git push to the existing remotes gave HTTP 403: the repositories are archived
+context: 24 of 34 old copies are packed into one checked archive of 11 GB and deleted. madhoob/harness (8 unpushed commits) and madhoob/studio-harness (1) stay, and 3 folders in Projects/Archive/ too, factory-todo among them.
+options: Pack and delete - I add the 5 folders to a second archive file, check it, then delete them | Unarchive and push - you unarchive the 3 GitHub repositories, I push, then pack and delete | Leave them - the 5 folders stay
+recommend: Pack and delete - the archive keeps each commit, and the repositories stay archived
 asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+answer: Push, pack, then delete - I push the 3 commits, pack every copy into one archive file, then delete the folders
+answered: 2026-12-09T08:12:34.790Z
 ---
 
 ## Goal
@@ -29,3 +31,6 @@ The 34 unused harness clones from the Agent Setup Audit v6 (section 4) are saved
 
 Source: `~/beyon-graphify/artifacts/2026-11-01--agent-setup-audit--obj0/agent-setup-audit.html`, section 4. A folder with commits that are not pushed or files that are not committed is saved first. factory-todo has 3 commits that are not pushed: check first.
 
+## Answers
+
+- 2026-12-09 How do I clean up the 34 unused harness copies on this Mac? - Answer: Push, pack, then delete - I push the 3 commits, pack every copy into one archive file, then delete the folders

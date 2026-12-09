@@ -2,6 +2,13 @@
 
 ## Latest changes
 
+- Answer for C015: Not now - no cloud change, and the production deploy stays broken (question: May I set up Beyon Contracts on the production cloud runner, with a new access rule and a deploy key?) (2026-12-09)
+- Answer for B083: Narrow it - only values on key: value lines count, never words from prose (question: Do I narrow the rule that hides credential words on question cards?) (2026-12-09)
+- Answer for F017: Not yet - parked (question: Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal?) (2026-12-09)
+- Answer for F116: You test it - I give you one command, and you tell me if the banner showed and the click opened the project (question: How do we prove the banner that shows when an agent waits for you?) (2026-12-09)
+- Answer for F063: Close without it - I close the roll-out on the other proofs (question: Will you start one red-team review run on atlas-platform, or do I close the roll-out without it?) (2026-12-09)
+- Answer for C047: Apply all 30 - I apply them and list each change in my report (question: Do I apply the 30 memory clean-up proposals in 4 projects?) (2026-12-09)
+- Answer for C034: Push, pack, then delete - I push the 3 commits, pack every copy into one archive file, then delete the folders (question: How do I clean up the 34 unused harness copies on this Mac?) (2026-12-09)
 - **Question cards with real context, real choices and a recommendation** (built - this repo, harness v97): A question card leads with the question, then gives context, what was tried, what occurs with no answer, real choices and the agent's recommendation with its reason; risky and yes-no cards stay open until the user answers (2026-12-08)
 - **Run the 4-task paired benchmark comparing plain agent and harness** (built - local repository): Paired 4-task benchmark runner built and executed on Codex comparing plain agent vs Harness v96, with results published in madhoob-harness/docs/benchmark-results.md (2026-12-05)
 - **Refactor CLI source modules into clean domain folders and remove dead legacy branches** (built - local repository): CLI sources reorganized from 20 patch-stacked files into 16 domain modules (01 to 16, max 1457 lines) (2026-12-05)

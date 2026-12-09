@@ -2257,13 +2257,14 @@ function warningLines(warnings) {
 
 // ─────────────────────────────────────────── commands
 
-const VERSION = "98";
+const VERSION = "99";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  99: "Question cards hide only values from credentials.md, never words from its prose (B083)",
   98: "The wireframe-rounds skill: a new screen starts as gray wireframes in rounds, one decision each, and the real mocks come after the frame is locked. Step 3 of the work cycle names it.",
   97: "Question cards: the headline is the question; each card has a context of 12 words or more, real choices and a recommendation with its reason; yes-no, money, no-undo and limit cards never answer themselves after 3 days",
   96: "Single-process Stop hook, lean 8-skill pack, Architecture and release-readiness checks, OpenCode and Codex parity, release guardrails, and 16 domain CLI modules",
@@ -8823,23 +8824,74 @@ function limitedFile(root, session) {
 
 /** Free text of an agent goes into a tracked file: a hand-off note, a wait, a tried line, a
  *  report. Each value of credentials.md and each key-shaped string is hidden first (B072). */
-function credentialValues(root) {
-  const file = path.join(root, PATHS.credentials);
-  if (!fs.existsSync(file)) return [];
+/** A word that names a secret: the words after it in the same clause are values. */
+const SECRET_WORD = /^(?:pass\w*|\w*password|passwd|pswd|pw|pwd|pin|token|tokens|\w*key|keys|secret|secrets|seed|code|codes|bearer|auth|authorization|cred|creds|credentials?|login|phrase|mnemonic|recovery|pat|otp|mfa|2fa|totp)$/i;
+
+/** A plain word: letters only, shorter than 12. A plain word is hidden only near a secret word (B083). */
+function plainWord(v) {
+  return /^[A-Za-z][a-z]*$/.test(v) && v.length < 12;
+}
+
+function credentialValuesOf(text) {
   const values = [];
+  const clean = (v) => v.replace(/^["'`(*]+|["'`.,;:)*]+$/g, "");
+  const secret = (w) => w.split(/[-_]+/).some((part) => SECRET_WORD.test(part)) || SECRET_WORD.test(w.replace(/^-+/, ""));
+  const words = (t) => t.split(/[\s/,|=:@"'`*]+/).map(clean).filter(Boolean);
+  // A table row: its cells. The header is the row above |---|, and its secret words name
+  // the columns that hold values. A table with no header holds values in each column.
+  const cells = (l) => (/^\s*\|/.test(l || "") ? l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()) : null);
+  const ruler = (r) => !!r && r.every((c) => /^:?-+:?$/.test(c));
+  const lines = String(text).split(/\r?\n/);
   let fenced = false;
-  for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+  let columns = null;
+  for (const [i, line] of lines.entries()) {
     if (/^\s*(```|~~~)/.test(line)) {
       fenced = !fenced;
       continue;
     }
+    const row = fenced ? null : cells(line);
+    if (!row) columns = null;
+    if (ruler(row)) continue;
+    const isHeader = !!row && ruler(cells(lines[i + 1]));
+    if (isHeader) columns = row.map((c) => words(c).some(secret));
     // Code, fenced or inline, is split at = : and @ too: a password sits inside a url there.
     const code = fenced ? [line.replace(/^[^=:]*[=:]/, "")] : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
     const parts = fenced ? [] : /^\s*\|/.test(line) ? line.split("|").slice(2) : [...line.matchAll(/[=:]\s*(.+)$/g)].map((m) => m[1]);
     const tokens = [...parts.flatMap((p) => p.split(/[\s/,|]+/)), ...code.flatMap((c) => c.split(/[\s/,|=:@]+/))];
-    values.push(...tokens.map((v) => v.replace(/^["'`]+|["'`.]+$/g, "")).filter((v) => v.length >= 6));
+    // Prose is not a secret (B083): a plain word counts only after a secret word in its clause,
+    // as in "Password: swordfish (rotate monthly)". A word with a digit, a capital inside, a
+    // symbol, or 12 letters or more always counts.
+    // A line of parts with " / " between them, a value column of a table, and the password
+    // of a url count whole.
+    const near = new Set();
+    const list = !row && /\s\/\s/.test(line);
+    for (const clause of line.split(/\.\s|;|\s[-–—]\s/)) {
+      const ws = words(clause);
+      const at = ws.findIndex(secret);
+      if (at >= 0) for (const w of ws.slice(at + 1)) near.add(w);
+    }
+    if (row && !isHeader) row.forEach((c, k) => { if (k > 0 && (!columns || columns[k])) words(c).forEach((w) => near.add(w)); });
+    for (const m of line.matchAll(/:\/\/[^:\s/@]+:([^@\s]+)@/g)) near.add(clean(m[1]));
+    // A short value counts whole, whatever its label: at most 3 words after the first or the
+    // last : or =, in a table cell or a fenced line, and an inline code span of one word.
+    const short = (v) => v.split(/[\s/]+/).filter(Boolean).length <= 3;
+    const values3 = fenced
+      ? [line.replace(/^[^=:]*[=:]/, "")]
+      : row
+        ? (isHeader ? [] : row.slice(1))
+        : [line.match(/^[^=:]*[=:]\s*(.*)$/)?.[1], line.match(/[=:]\s*([^=:]*)$/)?.[1], ...[...line.matchAll(/`([^`\s]+)`/g)].map((m) => m[1])];
+    for (const v of values3) if (v && short(v)) words(v).forEach((w) => near.add(w));
+    values.push(...tokens.map(clean).filter((v) => v.length >= 6 && /[A-Za-z0-9]/.test(v) && (list || !plainWord(v) || near.has(v))));
+    // A value of more words, as a passphrase, is hidden whole too.
+    values.push(...[...parts, ...code].map((v) => clean(v.trim())).filter((v) => /\s/.test(v) && v.length >= 6));
   }
   return [...new Set(values)].sort((a, b) => b.length - a.length);
+}
+
+function credentialValues(root) {
+  const file = path.join(root, PATHS.credentials);
+  if (!fs.existsSync(file)) return [];
+  return credentialValuesOf(fs.readFileSync(file, "utf8"));
 }
 
 function redact(root, text) {

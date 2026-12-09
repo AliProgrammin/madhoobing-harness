@@ -3,16 +3,18 @@ id: C047
 title: Run the session review on the 4 projects above the memory target
 milestone: M24
 blocked-by: []
-waiting-on: Do I apply the 30 memory clean-up proposals in 4 projects? - default: no memory line changes
+waiting-on:
 owner: agent
 session:
-tried: The 4 proposal pages exist: .factory/plans/memory-cleanup-2026-12-03.md in docker-manged-agent, Agentic-lab, orlan-claude and this repository.
-context: The memory files of 4 large projects are above their size target, so agents can miss an old decision. I wrote 30 proposals: retire a line, merge two lines, or move a line to a skill. A merge keeps each fact.
-waiting-since: 2026-12-08T07:47:41.215Z
-needs: direction
-options: Apply all 30 - I apply them and list each change in my report | Show me first - I open the 4 proposal pages for your review | Leave the memory - no line changes
-recommend: Apply all 30 - each change is a git commit, so you can undo any single line later
-asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+tried:
+context:
+waiting-since:
+needs:
+options:
+recommend:
+asked-by:
+answer: Apply all 30 - I apply them and list each change in my report
+answered: 2026-12-09T08:12:34.790Z
 ---
 
 ## Goal
@@ -41,3 +43,7 @@ Each project has a memory index in the target of 120 lines.
   -  M madhoobing-harness-ui/test/editor-agents.test.ts
   - ?? madhoobing-harness-ui/PRODUCT.md
   - ?? madhoobing-harness-ui/scripts/_open.mjs
+
+## Answers
+
+- 2026-12-09 Do I apply the 30 memory clean-up proposals in 4 projects? - Answer: Apply all 30 - I apply them and list each change in my report

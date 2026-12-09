@@ -3,16 +3,26 @@ id: F017
 title: Orbit's ten remaining gaps, built by the factory itself
 milestone: M4
 blocked-by: [F016]
-waiting-on: Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal? - default: the 9 changes stay in review
+waiting-on:
 owner: agent
-waiting-since: 2026-12-08T07:47:42.186Z
-needs: no-undo
-tried: Each branch passed its review. The same deploy method (an ARM image built on this Mac) worked one time before.
-context: Orbit is the service that turns factory work items into builds. 9 changes passed review, each on its own branch, but none is live. The bridge checks for work once a minute, and the instant signal (a webhook) is ready.
+waiting-since:
+needs:
+tried:
+context:
 yes:
-asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
-options: Deploy only - I merge and deploy the 9 changes, and the bridge keeps its 1-minute check | Both - I deploy the 9 changes, then switch the bridge to the webhook | Neither - the 9 branches stay in review
-recommend: Deploy only - you get the 9 fixes now, and the bridge switch is a second risk that is easier to check alone
+asked-by:
+options:
+recommend:
+parked-waiting-on: Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal? - default: the 9 changes stay in review
+parked-tried: Each branch passed its review. The same deploy method (an ARM image built on this Mac) worked one time before.
+parked-context: Orbit is the service that turns factory work items into builds. 9 changes passed review, each on its own branch, but none is live. The bridge checks for work once a minute, and the instant signal (a webhook) is ready.
+parked-waiting-since: 2026-12-08T07:47:42.186Z
+parked-needs: no-undo
+parked-options: Deploy only - I merge and deploy the 9 changes, and the bridge keeps its 1-minute check | Both - I deploy the 9 changes, then switch the bridge to the webhook | Neither - the 9 branches stay in review
+parked-asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
+parked-recommend: Deploy only - you get the 9 fixes now, and the bridge switch is a second risk that is easier to check alone
+parked: 2026-12-09T08:12:34.790Z
+parked-by: user
 ---
 
 ## Goal
@@ -71,3 +81,7 @@ cost per ticket, all from the audit lines the bridge posts.
 ## Checks
 
 - 2026-09-03 green: nine Orbit branches, each run alone through typecheck, actions:check, unit and integration; all green; all pushed; all in review in Orbit
+
+## Answers
+
+- 2026-12-09 Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal? - Answer: Not yet

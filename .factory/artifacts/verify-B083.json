@@ -1,0 +1,26 @@
+{
+  "scope": "repository",
+  "result": "fail",
+  "revision": "91f5d2f2695efea47c9b644ff21a20aae48f8ead",
+  "worktree": "ee9ecd70aebb6f0c1a88a9981e19f6374972d5256f918b3a1a7c05592928a988",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-09T08:25:58.864Z",
+  "durationMs": 130268,
+  "heavy": true,
+  "lockWaitMs": 53157,
+  "checks": [
+    {
+      "command": "cd madhoob-harness && nice npm run test:guards",
+      "exitCode": 0,
+      "durationMs": 12478,
+      "tail": "\n> madhoob-harness@0.1.0 test:guards\n> node --import ./test/setup.mjs --test test/guard-matrix.test.mjs\n\nTAP version 13\n# Subtest: 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\nok 1 - 128-case board-state matrix: stop hook never hangs and respects free work vs waits vs pause\n  ---\n  duration_ms: 8233.815417\n  type: 'test'\n  ...\n# Subtest: 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\nok 2 - 20 seeded random boards: next and stop hook stay fast, consistent, and deadlock-free\n  ---\n  duration_ms: 3872.407209\n  type: 'test'\n  ...\n# Subtest: release.mjs --check-guards reports guard changes clearly\nok 3 - release.mjs --check-guards reports guard changes clearly\n  ---\n  duration_ms: 118.173542\n  type: 'test'\n  ...\n# Subtest: build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\nok 4 - build-install-app.mjs is fail-closed: failed check never touches target, all-green installs\n  ---\n  duration_ms: 9.124042\n  type: 'test'\n  ...\n1..4\n# tests 4\n# suites 0\n# pass 4\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 12314.830625"
+    },
+    {
+      "command": "nice npm test",
+      "exitCode": 1,
+      "durationMs": 117788,
+      "tail": "te denies local test, lint, typecheck, build and Docker commands and names remote-check\n  ---\n  duration_ms: 2386.2555\n  type: 'test'\n  ...\n# Subtest: F115-3: checks: remote allows remote triggers, harness CLI, git commit and configured remote-check script\nok 1082 - F115-3: checks: remote allows remote triggers, harness CLI, git commit and configured remote-check script\n  ---\n  duration_ms: 1659.372833\n  type: 'test'\n  ...\n# Subtest: F115-4: checks: remote guards git push when .githooks/pre-push runs local checks without checks: remote awareness\nok 1083 - F115-4: checks: remote guards git push when .githooks/pre-push runs local checks without checks: remote awareness\n  ---\n  duration_ms: 886.88025\n  type: 'test'\n  ...\n# Subtest: F115-5: ./factory verify run enforces checks: remote, runs configured remote-check, supports --remote and skips local heavy lock\nok 1084 - F115-5: ./factory verify run enforces checks: remote, runs configured remote-check, supports --remote and skips local heavy lock\n  ---\n  duration_ms: 1606.251584\n  type: 'test'\n  ...\n# Subtest: F115-6: pre-push prints remote-check hint non-blockingly, config/help document switches, and AGENTS.md passes size + STE lint\nok 1085 - F115-6: pre-push prints remote-check hint non-blockingly, config/help document switches, and AGENTS.md passes size + STE lint\n  ---\n  duration_ms: 1040.18\n  type: 'test'\n  ...\n1..1085\n# tests 1085\n# suites 0\n# pass 1084\n# fail 1\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 117614.295083"
+    }
+  ],
+  "attestation": "executed"
+}

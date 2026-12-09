@@ -3,16 +3,20 @@ id: C015
 title: Set up Beyon Contracts on the cloud runner for production deployment
 milestone: 
 blocked-by: []
-waiting-on: May I set up Beyon Contracts on the production cloud runner, with a new access rule and a deploy key? - default: I wait and make no cloud change
+waiting-on:
 owner: agent
-waiting-since: 2026-12-08T07:47:47.586Z
-needs: no-undo
-tried: The plan is written. I made no cloud change. The failing deploy log shows the missing access rule.
-context: Beyon Contracts must deploy to production from the cloud runner (AWS account 879381253378, eu-west-1, runner i-0818afbc262c8dc99). The deploy fails today: the GitHub sign-in to AWS has no access rule and the runner has no deploy key.
+waiting-since:
+needs:
+tried:
+context:
 yes:
-asked-by: 77e2b5e0-ad42-4abb-9448-6cac6254cb72
-options: Go, with a review step - I write each access change, show it to you, and apply it only after your OK | Go now - I make the access rule and the deploy key in one session, then report each change | Not now - no cloud change, and the production deploy stays broken
-recommend: Go, with a review step - a wrong access rule in production is hard to see later, so you check each change before it is live
+asked-by:
+options:
+recommend:
+answer: Not now - no cloud change, and the production deploy stays broken
+answered: 2026-12-09T08:12:34.790Z
+later: 2026-12-09T08:12:45.910Z
+later-why: The user said not now on 2026-12-09: no cloud change, and the production deploy stays broken
 ---
 
 ## Goal
@@ -39,3 +43,7 @@ The canonical manual CDK route requires scoped deployment access. Do not grant a
 The latest GitHub workflow failed at Configure AWS credentials (OIDC). A push to main can trigger that workflow. Validate or constrain that path before enabling pushes.
 The setup proof does not execute a production deployment or migration. A live deployment proof requires a separate explicit ship instruction.
 High-risk verification requires an independent reviewer before cloud permission changes become usable.
+
+## Answers
+
+- 2026-12-09 May I set up Beyon Contracts on the production cloud runner, with a new access rule and a deploy key? - Answer: Not now - no cloud change, and the production deploy stays broken
