@@ -2,6 +2,16 @@
   "version": 1,
   "entries": [
     {
+      "id": "B083",
+      "title": "A card hides a normal word as [hidden] when the word matches a value in the credentials file",
+      "behavior": "Question cards, tickets and reports hide each value of credentials.md, and words from its prose show again",
+      "where": "this repo, harness v99, not rolled out",
+      "status": "built",
+      "date": "2026-12-09",
+      "reported": true,
+      "session": "77e2b5e0-ad42-4abb-9448-6cac6254cb72"
+    },
+    {
       "id": "ANSWER-C015",
       "kind": "answer",
       "title": "Answer for C015",

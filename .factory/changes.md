@@ -2,6 +2,7 @@
 
 ## Latest changes
 
+- **A card hides a normal word as [hidden] when the word matches a value in the credentials file** (built - this repo, harness v99, not rolled out): Question cards, tickets and reports hide each value of credentials.md, and words from its prose show again (2026-12-09)
 - Answer for C015: Not now - no cloud change, and the production deploy stays broken (question: May I set up Beyon Contracts on the production cloud runner, with a new access rule and a deploy key?) (2026-12-09)
 - Answer for B083: Narrow it - only values on key: value lines count, never words from prose (question: Do I narrow the rule that hides credential words on question cards?) (2026-12-09)
 - Answer for F017: Not yet - parked (question: Do I put the 9 reviewed Orbit changes live, and switch its bridge to the instant signal?) (2026-12-09)
@@ -47,6 +48,7 @@
 
 | Feature | Status | Where |
 | --- | --- | --- |
+| A card hides a normal word as [hidden] when the word matches a value in the credentials file | built | this repo, harness v99, not rolled out |
 | Question cards with real context, real choices and a recommendation | built | this repo, harness v97 |
 | Run the 4-task paired benchmark comparing plain agent and harness | built | local repository |
 | Refactor CLI source modules into clean domain folders and remove dead legacy branches | built | local repository |
