@@ -1,0 +1,5 @@
+### D237 - 2026-12-09 - Attention and memory goal (M24): build all 11 steps and continue
+
+User answers of 2026-12-02: a Waiting-on-you home with notifications that open the session that asked with the context of the work, an answer on the card (later replaced by the question tool of the host, D214), memory rules and limits, a session review at goal end (UI, feature and solution changes, code detail on demand) run on the 4 projects above the memory target, and attention numbers, because the user's attention is scarce in the full harness and the app. The dashboard got 3 mocks first, the agent takes its default after 30 minutes away for choices it can undo and lists them as decided without you, and grilling stays with few rounds before the agent works as long as it can toward the goal. On the final plan page the user said 'Build and continue' for the 11 steps of M24 with no questions between them except the mock selection and the memory proposals of the 4 projects, the name Interrogator goes inside the code of the review tool too, and the agent has the go to push the harness repository (done on 2026-12-02, 491 commits).
+
+Supersedes: D209

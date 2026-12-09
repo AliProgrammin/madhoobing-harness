@@ -55,6 +55,15 @@ Superseded by: D163
 
 Superseded by: D165
 
+### D010 - 2026-08-19 - The stop hook is supportive, never an enforcer
+
+**The stop hook is supportive, never an enforcer.** Its whole job is reminding an
+  agent that stopped for no reason that work remains; an agent that continues on its own never
+  hears from it. Stops caused by network loss or a closed laptop fire no Stop event and are out of
+  any hook's reach - session auto-resume is an app concern, filed as a ticket.
+
+Superseded by: D231
+
 ### D012 - 2026-08-05 - The CLI never hardcodes judgement about a project
 
 **The CLI never hardcodes judgement about a project.** It reports the state of the
@@ -103,6 +112,17 @@ Superseded by: D164
 
 Retired: 2026-11-13 - It is the same rule as D001; both are merged into the new entry that superseded D001.
 
+### D022 - 2026-08-06 - A Stop hook says a thing once and then stays silent
+
+**A Stop hook says a thing once and then stays silent.** `additionalContext` reads as
+  non-blocking and is still a continuation: any output wakes the agent again. A ticket parked in
+  `in-review` awaiting the user's approval therefore drew 162 identical nudges over 30 minutes, each
+  answered "Waiting." The hook now keys its message to the situation (ticket plus status) and
+  repeats only when that changes, and the spent-budget message is announced once rather than every
+  turn. Silence is the only real way to let a turn end.
+
+Retired: 2026-12-09 - merged into D231
+
 ### D024 - 2026-08-05 - Design and discussion are separate surfaces
 
 **Design and discussion are separate surfaces.** Lavish (`plan-review`) is for plans,
@@ -129,6 +149,18 @@ Superseded by: D139
 
 Superseded by: D146
 
+### D037 - 2026-08-31 - A vendored CLI edit is mirrored into madhoob-harness/bin/factory.mjs in the same
+
+**A vendored CLI edit is mirrored into `madhoob-harness/bin/factory.mjs` in the same
+  session.** `factory update` rewrites a vendored copy that differs from the source, so a feature
+  added only in a project's `.factory/cli.mjs` dies on the next update. Learned on C026 in
+  Agentic-lab, where `ticket checks`, the `## Commits` rewrite and `agent start/done` landed in the
+  vendored copy first. This whole project pushes to the private remote
+  `github.com/AliProgrammin/madhoobing-harness` - one repo; the old `madhoob-harness` and
+  `madhoobing-harness-ui` repos on GitHub are stale August-10 snapshots.
+
+Superseded by: D234
+
 ### D040 - 2026-09-01 - One decision engine, one thin adapter per host
 
 **One decision engine, one thin adapter per host.** The stop decision is nine
@@ -147,6 +179,38 @@ Retired: 2026-11-13 - It is the same rule as D068; both are merged into the new 
   forgotten one. Revisit if a project ever needs both tools at once.
 
 Retired: 2026-11-13 - It is the same decision as D070, which stays.
+
+### D044 - 2026-09-01 - Work proved in one project is not shipped
+
+**Work proved in one project is not shipped.** The whole C026 durability set - the
+  board auto-commit hook, the compaction recovery hook, the commit-msg hook and the `agents/`
+  folder - was built and verified in Agentic-lab on 2026-08-31 and never reached the harness
+  template, so every project created after it lacked all of it. The CLI half did come home, which
+  is what hid the gap. Filed as B003. Carry a fix to the harness in the same session that proves
+  it, exactly like the vendored-CLI rule above.
+
+Not for: ticket status, progress summaries, debug logs, or temporary notes. Those live in `tickets/`.
+
+Retired: 2026-12-09 - merged into D234
+
+### D046 - 2026-09-02 - Grill the user up front, while they are present: grill, research and check access,
+
+Grill the user up front, while they are present: grill, research and check access,
+  grill again, then announce "grilling done, moving to implementing" so they can leave. Do not
+  stop later for a question that grilling could have asked. Report progress to the user now and
+  then in a few plain, high-level bullets: what they asked for and where it stands. Less technical
+  than a ticket.
+
+Superseded by: D232
+
+### D047 - 2026-09-02 - One approval, at the end of grilling: the last grill round ends with the plan in
+
+One approval, at the end of grilling: the last grill round ends with the plan in
+  front of the user, they say go, the agent announces the handoff and builds. No second stop for
+  a plan page. Progress report when a ticket finishes: a few plain bullets, printed in the chat
+  and kept as the latest in `.factory/progress.md`.
+
+Retired: 2026-12-09 - merged into D232
 
 ### D049 - 2026-09-03 - The software factory, phase 1
 
@@ -187,6 +251,30 @@ Retired: 2026-11-13 - It was a one-time plan approval; its Tailscale part is rep
 decision - Orbit is the ticket system and nothing else. No harness file, no clone, no factory session touches `~/Documents/Projects/orbit`. The bridge is the product: it polls Orbit and drives harness projects in their own folders. The ORBIT project is no longer a bridge target; the first target stays TODO at `~/Documents/Projects/factory-todo`. The night's Orbit board is kept as text under `.factory/archive/orbit-factory-board/`. The bridge's token lives in `~/.factory-bridge/env`, placed unread.
 
 Superseded by: D166
+
+### D059 - 2026-09-05 - decision - the Factory Orbit user gets the email factory@orbit.app
+
+decision - the Factory Orbit user gets the email factory@orbit.app. Plan M6 approved on the page `.lavish/aipick-plan.html`.
+
+Superseded by: D239
+
+### D061 - 2026-09-05 - decision - agents need the ability to attach selected images, videos, or other evidence...
+
+decision - agents need the ability to attach selected images, videos, or other evidence when useful. Media is optional, not mandatory for every ticket. F031 records this work. Live preflight found only attachment.list and attachment.url in Orbit's API catalog despite attachments:write on the token; an upload transport must respect the no-Orbit-changes boundary.
+
+Superseded by: D240
+
+### D062 - 2026-09-05 - decision - evidence must appear as native attachments in Orbit
+
+decision - evidence must appear as native attachments in Orbit. The user chose browser uploads through Orbit's existing UI. Prepare a persistent Factory browser on the runner for one-time sign-in. Cloud Harness links are not the evidence delivery method. Keep uploads within Orbit's existing supported types and limits, and report any rejection.
+
+Retired: 2026-12-09 - merged into D240
+
+### D063 - 2026-09-05 - the user confirmed factory@orbit.app has no mailbox and authorized direct account provi...
+
+the user confirmed factory@orbit.app has no mailbox and authorized direct account provisioning through existing database access. Set up access for the existing Factory account without email delivery. Keep Orbit application code and UI unchanged.
+
+Retired: 2026-12-09 - merged into D239
 
 ### D065 - 2026-09-05 - Harness repair: scope and guard rails
 
@@ -351,6 +439,18 @@ Retired: 2026-11-13 - It was a one-time task, and the workspace exists as Deskto
 The user requests bypass-permissions mode, not auto mode, for ccw, ccp, and yas on the existing cloud Harness runner. Preserve their separate account profiles, credentials, and running sessions. This changes launcher permissions only, not AWS access or project deployment scope.
 
 Retired: 2026-11-25 - Cloud runner was destroyed (D113)
+
+### D099 - 2026-09-11 - Orbit deployment skill stays on the cloud runner
+
+The user wants cloud Orbit agents to use orbit-release through a cloud-only skill. Do not install this skill in local agent catalogs or shared templates. Do not remove other cloud projects without resolving the keep list and deletion scope.
+
+Superseded by: D238
+
+### D100 - 2026-09-11 - Each cloud project gets a Git-ignored deployment skill
+
+After a cloud project has its release command and access set up, create a project-specific deployment skill on that runner and ignore it in Git. Keep it out of shared templates and local setups. Apply to Orbit now; do not configure other projects before their setup.
+
+Retired: 2026-12-09 - merged into D238
 
 ### D101 - 2026-09-11 - Cloud Harness lists only Orbit
 
@@ -586,6 +686,22 @@ Supersedes: D016
 
 Superseded by: D198
 
+### D163 - 2026-11-13 - The stop hook names a wait to the user; the agent does not repeat it
+
+When the turn stops on a running job or a wait, the stop hook shows the user one line: Waiting on <what>. The agent does not repeat that status in its reply. The hook can show the line again on a later stop of the same kind; it wakes no agent. Changed by F047 on 2026-10-01.
+
+Supersedes: D008
+
+Retired: 2026-12-09 - merged into D231
+
+### D164 - 2026-11-13 - The stop hook pushes open work of its own; a running job is a wait
+
+The stop hook pushes a session that has its own open work, in-progress included, and no running background job. A running job or a running subagent is a wait, not a push. The defaults of version 35 are in D149. Changed by B030 on 2026-10-01.
+
+Supersedes: D017
+
+Retired: 2026-12-09 - merged into D231
+
 ### D171 - 2026-11-13 - Host wiring: for the hosts on the machine in a new install
 
 D159 (2026-11-13) replaces the rule that every host's wiring is installed always: create and init install the wiring only for the hosts on the machine. This is approved and not built yet; until then create, init and update ship the wiring of every supported host, with no --host flag. A hook file that a version retires is removed by update when it matches a shipped version, so the old and the new never fire side by side.
@@ -593,6 +709,18 @@ D159 (2026-11-13) replaces the rule that every host's wiring is installed always
 Supersedes: D067
 
 Superseded by: D186
+
+### D182 - 2026-11-13 - App: the Needs you box scrolls inside a capped height
+
+The dashboard Needs you box scrolls inside a capped height, so the review queue does not push Review sessions and Projects off the screen. Moved on 2026-11-13 from the old app board in madhoobing-harness-ui/.factory (its D007, 2026-08-15).
+
+Retired: 2026-12-09 - replaced by D214: the dashboard leaves
+
+### D187 - 2026-11-13 - Defaults of B070 round 2: ticket show status, the order of next, edited harness skills
+
+Defaults taken on 2026-11-13 for harness version 47, each reversible and each keeps the behavior of the 9 live projects. (1) ticket show --json keeps status as the folder of the ticket (the app reads it); the help now says so. (2) next keeps the order status rank, then the id as text, so B and C tickets come before F tickets; the help, the code comment and harness-cli now say so. (3) update keeps a harness skill folder that holds a file no harness version shipped, and names each such file, in place of a rewrite of the folder; no live project had such a file.
+
+Retired: 2026-12-09 - release note: the help text and skill record it
 
 ### D188 - 2026-11-13 - A plan review stays open until the user answers
 
@@ -605,6 +733,72 @@ Retired: 2026-11-25 - External Plannotator 30s dismiss restart is obsolete after
 The user refused sounds, notifications and a badge (2026-11-15). The user wants a place to look at from the terminal, per project and not per computer: a desk/ folder with one file for each item that waits on the user, an answer line in the file, and one count for the status line. A ticket in review waits on the user only in a project with review gates on.
 
 Superseded by: D194
+
+### D200 - 2026-11-27 - Plan review uses forked AliProgrammin/plannotator as plannotator/ submodule
+
+User chose to fork backnotprop/plannotator into AliProgrammin/plannotator (mounted as git submodule plannotator/ inside Madhoobing-harness) and use it as the primary ./factory review engine instead of maintaining a custom viewer from scratch. The fork adds clickable Q1 decision cards with Something else write-in, Clean default theme with no first-run dialog, no 30s tab-switch dismiss, and auto-close tab on submit; the built-in viewer remains as fallback when plannotator is not installed.
+
+Superseded by: D235
+
+### D202 - 2026-11-28 - factory review prints an Opened line when the Harness app takes the hand-off
+
+Cause of two review tabs: the Harness app opens the address from .factory/state/browser.url, and then the agent opens the printed address again. Since version 67 the command watches the hand-off file for 5 seconds. When a viewer deletes it, the command prints: Opened: the Harness app shows this page. Do not open it again. With no viewer it prints nothing more. The agreement has no rule for this: its template is 11 bytes below the 8000 byte limit.
+
+Retired: 2026-12-09 - release note: the command prints it
+
+### D203 - 2026-11-28 - Harness UI redesign direction: agent in the center, modern dark IDE with a large pixel game layer
+
+The owner rejected 3 mocks on 2026-11-28 (terminal, bitmap desktop, operator console): too much costume, not modern, layout not new, too dense. Interview result: agent terminal fills the center; other features are side sheets on demand; left rail is projects then their agents; needs-you is a card over the terminal plus a queue for other projects; the game layer has pixel agents with states, quests with progress bars, day scores and streaks, and a pixel world view. Full text: madhoobing-harness-ui/PRODUCT.md. Rejected mocks: .factory/artifacts/design/harness-redesign/option-a, -b, -c.
+
+Superseded by: D236
+
+### D204 - 2026-11-30 - Grilling rounds go in a plan, and grill-me is removed
+
+Release 69: the agreement tells the agent to ask each grilling round as :::question blocks through ./factory review. The vendored grilling skill stays unchanged. review also warns on the chat form of a question. The user chose to remove grill-me on 2026-11-30: it was only a second name for grilling. update removes an unchanged copy in each project.
+
+Superseded by: D233
+
+### D205 - 2026-11-30 - Harness UI redesign is on hold: the current design stays
+
+On 2026-11-30 the user chose to keep the current app design for now. Do not build variant D or E. The mocks stay in .factory/artifacts/design/harness-redesign/ and the interview result stays in madhoobing-harness-ui/PRODUCT.md, for a later restart. D203 is the direction if the work starts again.
+
+Retired: 2026-12-09 - merged into D236
+
+### D206 - 2026-11-30 - The harness owns the grilling skill: a round is a plan
+
+Release 70, on the user's word of 2026-11-30: grilling is no longer an unchanged copy of mattpocock/skills. Its round format is a plan file of :::question blocks that the agent opens with ./factory review. Cause: a one-line rule in the agreement lost against the chat format in the skill text (release 69). This changes D201 for this one skill. A real agent session in a throwaway project wrote 10 blocks and opened the review. A new upstream version does not come in by itself.
+
+Retired: 2026-12-09 - merged into D233
+
+### D207 - 2026-12-01 - Harness v71: grilling has few rounds and a clear end, status has no hour estimate
+
+From the agentic-infra session of 2026-11-30 (7 rounds, 51 questions). The grilling skill sets 2 rounds as the target, each round says 'Round n of about m', a user limit on rounds is obeyed, the last round asks 'Build now or plan only', and plans use the board milestone names. A wrong CLI call prints the syntax of the command. factory status has no hour estimate: it measured clock time. The app Review tab shows 'Answered' for a question round and counts from the stored answers. The user approved all 7 items on 2026-12-01.
+
+Retired: 2026-12-09 - release note: skill and help hold it
+
+### D208 - 2026-12-01 - Harness v72: a scope answer sets the order, not a stop
+
+From agentic-infra on 2026-12-01: the agent finished 'AI gateway, then the rest of step 1', goal done was refused for open step 2 tickets, and it asked 'Start step 2 now?' and waited 1 h 42 min. Now the grilling end question has 'Build and continue' (recommended), 'Build, then stop' and 'Plan only'. The agent continues with the next board work and does not ask. goal done takes --limit with the user's own words to close a goal with open work, and records the words in progress.md. The user said go on 2026-12-01.
+
+Retired: 2026-12-09 - release note: skill and help hold it
+
+### D209 - 2026-12-02 - Attention and memory plan: 5 changes approved for the board, plan only
+
+User answers of 2026-12-02 (plan round 2). Build all 5: Waiting-on-you home with notifications, answer on the card, memory rules and limits, session review at goal end, attention numbers. A notification opens the session that asked and gives the context of the work. The user's attention is scarce: this holds for the full harness and the app. Dashboard: 3 mocks first (this lifts the redesign hold for the dashboard only). Away from the Mac: the agent takes its default after 30 minutes for choices it can undo, shown in a decided-without-you list. Grilling stays, with few rounds; the agent then works as long as it can toward the goal. The session review also shows UI changes, features and solution changes, with code detail on demand. Run it on the 4 projects above the memory target. Plan and tickets only: no build until the user says so.
+
+Superseded by: D237
+
+### D210 - 2026-12-02 - The plan review page is Interrogator, in a private repository, and it is the one place to review
+
+User, 2026-12-02. The tool Plannotator is named Interrogator for the user: page title, app labels, harness text (version 73). Our copy is the private repository AliProgrammin/interrogator (main and 239 tags; not a GitHub fork). The public fork AliProgrammin/plannotator stays until the user deletes it. One plan holds all that the user reviews: questions, research, diagrams, and mocks too. No separate HTML page for a plan or a report. The grilling end question has 'Finalize the plan': one last page with the features and the scope of the goal. More feedback: no dock badge; the agent needs the user only when it truly needs the user; a single question uses the answer card of the review page, for each agent host.
+
+Retired: 2026-12-09 - merged into D235
+
+### D211 - 2026-12-02 - Go for the attention and memory goal: build all 11 steps and continue, rename inside the code, push allowed
+
+User, 2026-12-02, final plan page: 'Build and continue' for the 11 steps of milestone M24 with no questions between them, except the mock selection and the memory proposals of the 4 projects. The name Interrogator goes inside the code of the review tool too. 'you can push': the harness repository may be pushed to GitHub (done on 2026-12-02, 491 commits).
+
+Retired: 2026-12-09 - merged into D237
 
 ### D212 - 2026-12-02 - The review tool runs from a stable copy, never from its working folder
 
