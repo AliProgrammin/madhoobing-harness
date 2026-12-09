@@ -11,7 +11,7 @@ where the agent can deviate - is [`architecture.html`](architecture.html). Open 
 
 ## Install
 
-You need Node 18 or newer, and git access to this repository. Nothing installs globally - the
+You need Node 18 or newer and git. You need no account or login. Nothing installs globally - the
 harness copies itself into each project.
 
 Create a new project:
