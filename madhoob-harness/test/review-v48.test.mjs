@@ -122,6 +122,56 @@ test("B072: a normal sentence passes the filter unchanged", (t) => {
   assert.ok(ticketText(dir, "F001").includes(`- Note: ${note}`));
 });
 
+test("B083: words from the prose of credentials.md stay on a card, and the values stay hidden", (t) => {
+  const dir = project(t);
+  const prose = [
+    "Note: the staging account and the session cookie belong to the shared tester.",
+    "| Service | Notes |",
+    "|---|---|",
+    "| staging | the account resets every Monday morning |",
+    "Run `./factory session limited` after the browser closes.",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, ".factory/credentials.md"), CREDENTIALS + prose);
+  json(dir, ["ticket", "new", "A"]);
+  json(dir, ["ticket", "move", "F001", "in-progress"], { FACTORY_SESSION: "s9" });
+  const note = "The staging account resets on Monday, the session cookie is shared, and the browser closes. Pass FakeAdminPass456.";
+  json(dir, ["session", "limited", "--session", "s9", "--note", note]);
+  const text = ticketText(dir, "F001");
+  assert.ok(text.includes("- Note: The staging account resets on Monday, the session cookie is shared, and the browser closes. Pass [hidden]."), text);
+});
+
+test("B083: a plain word stays hidden where the file says it is a value", (t) => {
+  const dir = project(t);
+  const shapes = [
+    "Password: swordfishy (rotate monthly, ask ops)",
+    "**Admin password:** bluewhale",
+    "Login with `factory login --password hunterpass`",
+    "- staging: tester@example.com / Fakepass / admin / eu-west",
+    "Wallet seed: apple banana cherry orange grape",
+    "Password (staging): Swordfishy",
+    "ADMIN=Grayheron",
+    "- staging: tester, Redkestrel",
+    "| Service | Password |",
+    "|---|---|",
+    "| staging | purple monkey dishwasher |",
+    "",
+    "```",
+    "psql postgres://admin:Fakedbpass@db.example.com:5432/app",
+    "curl -H \"Authorization: Bearer fakebearer\" https://api.example.com",
+    "```",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, ".factory/credentials.md"), shapes);
+  json(dir, ["ticket", "new", "A"]);
+  json(dir, ["ticket", "move", "F001", "in-progress"], { FACTORY_SESSION: "s9" });
+  const secrets = ["swordfishy", "bluewhale", "hunterpass", "Fakepass", "banana", "cherry", "orange", "purple", "monkey", "dishwasher", "Fakedbpass", "fakebearer", "Swordfishy", "Grayheron", "Redkestrel"];
+  json(dir, ["session", "limited", "--session", "s9", "--note", `I tried ${secrets.join(" and ")} on the service.`]);
+  const text = ticketText(dir, "F001");
+  for (const v of secrets) assert.ok(!text.includes(v), `${v} is hidden`);
+  assert.match(text, /on the service/);
+});
+
 // ─────────────────────────────────────────── 3. a link out of the project
 
 test("B072: ticket evidence refuses a link in the project that points out of it", (t) => {

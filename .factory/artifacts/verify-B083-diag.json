@@ -1,0 +1,20 @@
+{
+  "scope": "repository",
+  "result": "pass",
+  "revision": "f077904f5bb3cf77d66e49b9ef85f13a100f2fb4",
+  "worktree": "7ca354a877f7648240e407d368d4e5e4791e44d5a3141d84d26f37bc47faa41c",
+  "environment": "darwin 24.6.0 arm64 node v22.22.3",
+  "startedAt": "2026-12-09T08:28:30.013Z",
+  "durationMs": 122640,
+  "heavy": true,
+  "lockWaitMs": 7545,
+  "checks": [
+    {
+      "command": "nice npm test > /private/tmp/claude-501/s/298581445728/scratchpad/npmtest.log 2>&1",
+      "exitCode": 0,
+      "durationMs": 122639,
+      "tail": ""
+    }
+  ],
+  "attestation": "executed"
+}

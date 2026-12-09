@@ -1,12 +1,13 @@
 // ─────────────────────────────────────────── commands
 
-const VERSION = "98";
+const VERSION = "99";
 
 // What each version brought, in the words a person reads when their project is behind.
 // "Your harness is old" sends somebody looking; naming what they lack by waiting does not.
 // Raise VERSION and add a line here whenever the template changes: test/template.lock holds
 // the template's hash against VERSION, and the test that reads it fails until both move.
 const VERSION_NOTES = {
+  99: "Question cards hide only values from credentials.md, never words from its prose (B083)",
   98: "The wireframe-rounds skill: a new screen starts as gray wireframes in rounds, one decision each, and the real mocks come after the frame is locked. Step 3 of the work cycle names it.",
   97: "Question cards: the headline is the question; each card has a context of 12 words or more, real choices and a recommendation with its reason; yes-no, money, no-undo and limit cards never answer themselves after 3 days",
   96: "Single-process Stop hook, lean 8-skill pack, Architecture and release-readiness checks, OpenCode and Codex parity, release guardrails, and 16 domain CLI modules",

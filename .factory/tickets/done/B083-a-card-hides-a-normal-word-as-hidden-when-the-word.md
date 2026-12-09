@@ -40,3 +40,12 @@ A card, a ticket and a report hide each value of credentials.md, and never a wor
 ## Answers
 
 - 2026-12-09 Do I narrow the rule that hides credential words on question cards? - Answer: Narrow it - only values on key: value lines count, never words from prose
+
+## Evidence
+
+- 2026-12-09 .factory/artifacts/verify-B083-diag.json
+- 2026-12-09 .factory/artifacts/verify-B083.json
+
+## Checks
+
+- 2026-12-09 green: nice npm test (1085 pass, 0 fail, heavy queue), cd madhoob-harness && nice npm run test:guards, node madhoob-harness/scripts/release.mjs --check
