@@ -23,7 +23,7 @@ function category(name) {
   return key === "mcp" || key.startsWith("mcp__") ? "mcp" : tools.get(key) || "other";
 }
 
-const skills = new Set(['architecture-diagrams','frontend-design','interrogator','playwright-cli','technical-writing','textboxes','unslop','upkeep','verify','wireframe-rounds'])
+const skills = new Set(['adopt','architecture-diagrams','frontend-design','interrogator','playwright-cli','technical-writing','textboxes','unslop','upkeep','verify','wireframe-rounds'])
 // A learned or project skill is a project folder name. Record it only when that folder exists, never a name from a prompt.
 const learned = name => typeof name === 'string' && /^(?:learned|project)-[a-z0-9][a-z0-9-]{0,48}$/.test(name)
 function accessedSkills(root, tool, args) {

@@ -80,7 +80,7 @@ describe('the harness of a project', () => {
     const project = { id: 'p', name: 'shop' } as never
     expect(needsYou([project], { p: state }, [])).toMatchObject([{ kind: 'single', head: 'Which bank?', why: 'Ask' }])
     // With a plan, the card has the result of the plan and its steps.
-    await write(dir, '.harness/slices/d-plan.md', slice('Pay', 'needs you - Customers pay by card on Monday') + '\n## Plan\n\n1. I add **Tap**.\n\n## Questions\n\n:::question\nWhich day?\n- [ ] Monday\n:::\n')
+    await write(dir, '.harness/slices/d-plan.md', slice('Pay', 'needs you - Customers pay by card on Monday') + '\n## Plan\n\n### Before\n\n```text\nshop/  a.md\n```\n\n1. I add **Tap**.\n\n## Questions\n\n:::question\nWhich day?\n- [ ] Monday\n:::\n')
     expect(needsYou([project], { p: await readProject('p', dir) }, [])).toMatchObject([{ kind: 'questions', label: 'Plan with 2 decisions', head: 'Customers pay by card on Monday', why: '1. I add Tap.', open: 'Review' }])
     expect(sliceStatus('no status')).toEqual({ word: 'later', note: '' })
   })
@@ -155,7 +155,7 @@ describe('the harness of a project', () => {
     expect(existsSync(path.join(dir, '.factory'))).toBe(false)
     const state = await readProject('p', dir)
     expect(state).toMatchObject({ old: false, error: null })
-    expect(state.work.map((w) => w.id)).toEqual(['cart', 'old-harness'])
+    expect(state.work.map((w) => w.id)).toEqual(['cart', 'old-notes'])
     await expect(moveProject(dir)).rejects.toThrow(/already uses/)
   })
 

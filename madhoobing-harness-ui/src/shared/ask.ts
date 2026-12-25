@@ -163,6 +163,10 @@ export function planMessage(): string {
 If the direction itself is open, write a full round of questions in place of the plan. Do not start the work, and do not open a page: the Harness app shows the plan to the user.`
 }
 
+/** What the agent reads when the user adds an old folder and wants its notes in order. */
+export const adoptMessage = (): string =>
+  'Put my old notes in order. Read .harness/skills/adopt/SKILL.md and follow it. Move nothing before I say yes on the page.'
+
 /** What the agent reads after the user sent the question page. Null when it holds nothing to work on. */
 export function sentMessage(s: SentQuestions): string | null {
   const { comments } = s

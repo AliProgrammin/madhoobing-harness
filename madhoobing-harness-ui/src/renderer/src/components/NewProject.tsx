@@ -1,10 +1,12 @@
 // A new project, or the harness in a folder that exists. Every project gets the same harness.
 import { useEffect, useState } from 'react'
 import type { InstallPlan } from '@shared/types'
+import { adoptMessage } from '@shared/ask'
 import { toSlug } from '@shared/slug'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import { useCover } from '../cover'
+import { askOpenChat } from '../workspace/chats'
 import './new-project.css'
 
 const SLUG = /^[a-z0-9][a-z0-9-]*$/
@@ -17,7 +19,7 @@ const short = (p: string): string => p.replace(/^\/Users\/[^/]+/, '~')
 const EXISTING: Record<InstallPlan['mode'], { button: string; busy: string; done: string }> = {
   new: { button: 'Add the harness', busy: 'Adding...', done: 'Harness added' },
   add: { button: 'Add the harness', busy: 'Adding...', done: 'Harness added' },
-  move: { button: 'Move the project', busy: 'Moving...', done: 'Project moved. Ask an agent to finish the slice about the move.' },
+  move: { button: 'Move the project', busy: 'Moving...', done: 'Project moved' },
   update: { button: 'Add it to the list', busy: 'Adding...', done: 'Project added' },
 }
 
@@ -31,6 +33,7 @@ export function NewProject(): React.JSX.Element {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [plan, setPlan] = useState<InstallPlan | null>(null)
+  const [adopt, setAdopt] = useState(false)
   useCover()
 
   useEffect(() => {
@@ -50,6 +53,8 @@ export function NewProject(): React.JSX.Element {
 
   const fresh = mode === 'new'
   const valid = fresh ? !!parent && SLUG.test(name) : web ? GIT_URL.test(existing) : !!existing && !!plan
+  /** Only a folder that gets the harness now can have notes in other places. */
+  const old = !fresh && !web && (plan?.mode === 'add' || plan?.mode === 'move')
   const words = web ? { button: 'Clone it', busy: 'Cloning...', done: 'Project added' } : EXISTING[plan?.mode ?? 'add']
 
   const pick = async (): Promise<void> => {
@@ -78,6 +83,10 @@ export function NewProject(): React.JSX.Element {
     else say(fresh ? 'Project created' : words.done)
     await load()
     await open(project.id)
+    if (!old || !adopt) return
+    const refused = await askOpenChat(project.id, adoptMessage())
+    if (refused) warn(`No agent started: ${refused} Write "Put my old notes in order" in the chat when it works.`)
+    else say('An agent reads your old notes. Its page comes under "Needs you" when it is ready.')
   }
 
   const chosen = fresh ? parent : existing
@@ -138,6 +147,15 @@ export function NewProject(): React.JSX.Element {
             <>The harness goes in <code>.harness</code>. Your code and your README stay as they are. Your rules in <code>AGENTS.md</code> stay below the rules of the harness.</>
           )}
         </p>
+        {old && (
+          <label className="newp-adopt">
+            <input type="checkbox" checked={adopt} onChange={(e) => setAdopt(e.target.checked)} />
+            <span>
+              Put my old notes in order
+              <small>An agent reads the old notes, rules, plans and folders, and shows you one page with before and after. It moves files only after your yes, and it deletes nothing.</small>
+            </span>
+          </label>
+        )}
         {error && <p className="newp-error" role="alert">{error}</p>}
         <footer>
           <button type="button" className="btn" onClick={() => set('creating', false)} disabled={busy}>Cancel</button>

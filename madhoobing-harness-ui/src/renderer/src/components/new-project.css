@@ -6,6 +6,9 @@
 .newp-folder{width:100%;height:32px;justify-content:flex-start}
 .newp-folder .mono{flex:1;min-width:0;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .newp-folder .mono[data-empty]{color:var(--text-3)}
+.newp-adopt{display:flex;gap:10px;align-items:flex-start;font-size:13px}
+.newp-adopt input[type=checkbox]{flex:none;width:15px;height:15px;margin:2px 0 0;padding:0;accent-color:var(--accent)}
+.newp-adopt small{line-height:1.5}
 .newp input{width:100%;height:32px;padding:0 11px;border:1px solid var(--mw-line2);border-radius:var(--r-md);background:var(--bg);font:13px var(--f-mono)}
 .newp input:focus{outline:0;border-color:var(--accent)}
 .newp small{display:block;margin-top:6px;font-size:12px;color:var(--text-3)}

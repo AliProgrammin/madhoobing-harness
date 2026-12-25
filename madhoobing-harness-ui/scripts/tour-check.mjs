@@ -148,12 +148,14 @@ try {
   await page.keyboard.type('Show all projects')
   await page.keyboard.press('Enter')
   await page.waitForSelector('.dash')
+  const offered = []
   for (const fx of [alpha, beta]) {
     await pick(fx.dir)
     await page.locator('.topbar .btn-primary').click()
     await dialog.getByRole('button', { name: 'Use a folder that I have' }).click()
     await dialog.locator('.newp-folder').click()
     await dialog.getByText('This project already has the harness, so nothing in it changes.').waitFor()
+    offered.push(await dialog.getByLabel('Put my old notes in order').count())
     await dialog.getByRole('button', { name: 'Add it to the list' }).click()
     await page.waitForSelector('.mw')
     await page.locator('.mw-home, [aria-label="All projects"]').first().click()
@@ -169,6 +171,7 @@ try {
   await dialog.getByText('This project has the old harness').waitFor()
   const said = (await dialog.innerText()).replace(/\s+/g, ' ')
   check('the dialog says what a move does, and changes nothing yet', said.includes('1 open task becomes a slice') && !existsSync(at('old-shop/.harness')), said.match(/This project has[^.]*\.[^.]*\./)?.[0])
+  check('an old folder can also get its notes in order, only when the user ticks it', !offered.some(Boolean) && !(await dialog.getByLabel('Put my old notes in order').isChecked()))
   await dialog.getByRole('button', { name: 'Move the project' }).click()
   await page.waitForSelector('.mw')
   await tab('Work').click()

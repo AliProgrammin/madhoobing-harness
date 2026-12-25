@@ -1044,7 +1044,7 @@ test('install moves a project from the old harness into one folder and deletes n
   assert.doesNotMatch(p.text('.harness/slices/cart-totals.md'),/private/)
   assert.match(p.text('.harness/skills/project-ship-it/SKILL.md'),/^name: project-ship-it$/m)
   assert.deepEqual(moved.skills,['project-ship-it'])
-  assert.match(p.text('.harness/slices/old-harness.md'),/did not move.*: swot\./)
+  assert.match(p.text('.harness/slices/old-notes.md'),/skills\/adopt\/SKILL\.md[\s\S]*did not move.*: swot\./)
   assert.equal(fs.realpathSync(p.at('.claude/skills')),fs.realpathSync(p.at('.harness/skills')))
   assert.doesNotMatch(p.text('AGENTS.md'),/Old rules/)
   assert.match(p.text('AGENTS.md').split('# Project rules')[1],/Use Node 22/)

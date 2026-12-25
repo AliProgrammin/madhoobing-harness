@@ -1,38 +1,32 @@
 # An old project or folder moves into the harness, with its notes in order
 
-**Status** ready - a step of the plan in project-list
+**Status** done - 2026-12-25. The tester comes with the last step of project-list
 **Plan** agreed - the user said start on 2026-12-25
 
 **Outcome** The user picks an old folder. After one page with before and after, its rules, decisions and open work are in the places of the harness, and no file is lost.
 
-## What is known
+## How it works
 
-- `install.mjs` knows four cases. Only a project with the old `.factory` gets a slice that tells an agent to finish the move. A folder without a harness gets the files beside its own, and nobody reads its old notes.
-- Old setups that the user has: `.planning/`, a loose `memory.md`, `.factory/`, `kanban/`, and folders with Office files and logs only.
-
-## What the skill does
-
-1. Read only: list each old note, rule and plan, and say if it is still true, with the proof in the code.
-2. Show one page with before and after, one row for each move, and the parts that only the user can judge.
-3. After the yes: make a copy, then move. Rules go to `AGENTS.md`, decisions with their reason to `docs/MEMORY.md`, what the product does to `docs/PRODUCT.md`, open tasks to slices, passwords to `.harness/local/credentials.md`.
-4. Correct each link and path, set the fast check, and run the tests of the project before and after.
-5. Every old file stays in `.harness/state/install-backup/`. The user deletes it, never the skill.
-
-`old-harness.md` in the installer becomes one case of this skill, so that there is one way.
-
-## The first folder
-
-The user chose graphify on 2026-12-25: the graph, the folder structure and a clean-up. Its own plan page opens in that project before a file moves. Its content is private: write nothing of it in this public repository. First repair its two import steps, which stop with an error, and build the graph again.
+- The skill `adopt` is part of the harness, so it also works in a clone with no app. Any agent can follow it.
+- In the app, "Use a folder that I have" has one more choice: "Put my old notes in order". It is not ticked. It opens a chat that follows the skill.
+- The agent reads and changes nothing. Then one page shows before and after, what is no longer true, and the points that only the user can judge.
+- After the yes, rules go to `AGENTS.md`, decisions to `docs/MEMORY.md`, what the product does to `docs/PRODUCT.md`, open work to slices and passwords to `.harness/local/credentials.md`. Links and paths are corrected, and the tests run before and after.
+- Every old file stays in `.harness/state/install-backup/`. The user deletes it, never the skill.
+- A project with the old harness takes the same way, so the installer has no second set of steps.
 
 ## Acceptance examples
 
-| Action | Expected | Observed |
+| Action | Expected | Observed on 2026-12-25, with real agents on made-up projects |
 | --- | --- | --- |
-| Adopt a copy of a project with `.planning/` | Its open work is in slices, and its tests pass as before | |
-| Adopt a copy of a folder with documents only | The files stay, and the rules and decisions have a place | |
-| Say no on the page | Nothing in the folder changed | |
-| Adopt a folder with a password in a note | It is in `credentials.md`, and Git does not see it | |
+| Adopt a project with `.planning/` | Its open work is in slices, and its tests pass as before | True. A wrong tax rule in the notes was corrected, and a price list that a script reads stayed in its place |
+| Adopt a folder with documents only, with Codex | The files stay, and the rules and decisions have a place | True. The newest plan counts, and the customer list stayed out of Git |
+| Adopt a project with the old harness | Its old task folder is gone, and nothing breaks | True. It found data that a script needs in the old folder and put it back |
+| Say no on the page | Nothing in the folder changed | True, each file is the same |
+| Adopt a folder with a password in a note | It is in `credentials.md`, and Git does not see it | True |
+| Tick the choice in the app | A chat starts, and the plan waits under "Needs you" | True |
+
+Nothing moved before the page in any of them. `test/lean.test.ts`, `scripts/tour-check.mjs` and step 11 of `scripts/t3-chat-check.mjs` hold the part in the app, and the tests of the harness hold the installer.
 
 ## Next
 
-Build it after the step before it.
+Nothing. The other old folders move only when the user presses the button.

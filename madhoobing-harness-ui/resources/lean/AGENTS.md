@@ -42,6 +42,7 @@ Each skill is a folder in `.harness/skills/`. Open its `SKILL.md` before the wor
 
 - `interrogator` - show a plan, mock or page, and get every answer of the user at once
 - `verify` - prove a finished feature, a risky change, or a result that a test cannot show
+- `adopt` - put the old notes, rules, tasks and folders of an old project in order
 - `upkeep` - clean up dead code, flaky tests and loose work as a part of each plan, and write or correct a document in `docs/`
 - `wireframe-rounds` - gray wireframes first, when a screen layout is not settled
 - `frontend-design` - a new screen design or a redesign, also as a proposal, but not a small change

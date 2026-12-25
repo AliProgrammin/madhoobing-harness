@@ -42,6 +42,11 @@ export const NEED_LABEL: Record<NeedKind, string> = {
   terminal: 'Agent in the terminal',
 }
 
+/** The sentences of a plan, with no drawing and no heading: on one line they are only noise. */
+function sentences(plan: string): string {
+  return plan.replace(/^```[\s\S]*?^```[ \t]*$/gm, '').replace(/^#+ .*$/gm, '').replace(/[*_`]/g, '')
+}
+
 /** One line, with no line break, cut at `max` characters. */
 function line(text: string, max = 160): string {
   const flat = text.replace(/\s+/g, ' ').trim()
@@ -105,7 +110,7 @@ function projectNeeds(p: Project, state: ProjectState): Need[] {
       kind: 'questions',
       label: n ? `Plan with ${n} ${n === 1 ? 'decision' : 'decisions'}` : 'Plan',
       head: line(planned.topic || planned.title, 240),
-      why: line(planned.plan.replace(/[*_`#]/g, ''), 200),
+      why: line(sentences(planned.plan), 200),
       open: 'Review',
     })
   } else if (first)
