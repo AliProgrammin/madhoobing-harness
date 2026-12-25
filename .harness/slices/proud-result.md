@@ -1,7 +1,8 @@
 # An agent makes a result that the user is proud to show
 
-**Status** working - a step of the plan in better-results
+**Status** done - Tested in 14 pairs. The new rule does not make better results, so it stays out
 **Plan** agreed - the user said start on 2026-12-25
+**User test** not needed - nothing changed that a person can see
 
 **Outcome** The work of an agent fits the whole product, is complete for a person who sees it for the first time, and its few tests matter.
 
@@ -31,7 +32,7 @@ One small studio app with bookings, three tasks in the words of a normal user ("
 
 A shorter rule asked for an act in place of a wish: "Before you say that a change is done, use it one time as the person who needs it: on a phone, with nothing in the list, with full and with old data, and with the server stopped."
 
-SHORT
+That one did not win either. In 6 pairs it got 54 of 72 lines right, and the rules of today 57. The planted faults were 13 against 12 of 18, the time was 3 percent longer, and the judges were split 3 to 3.
 
 **Why it does not help:** the builders already do this today. Each one opened a browser and tried odd data, a phone and a stopped server, with the old rules too. What they miss, they miss with each text: a line for an empty list, a class that is over, an answer of the server that is not JSON. A second pair of eyes found these each time. The harness has that already: one tester that did not build it, when the features of a plan are done.
 
