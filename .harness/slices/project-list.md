@@ -1,6 +1,6 @@
 # One captain for all projects, and a project list that folds
 
-**Status** working - Step 1 of 7: the project list. Then the captain, Office files, adopt, graphify, check, clean up
+**Status** working - Steps 1 to 4 of 7 are done. Now graphify, then check and install, then clean up
 **Plan** agreed - the user said start on 2026-12-25
 **Rounds** 3 of 3
 
@@ -68,6 +68,6 @@ The other parts have their own slices: [captain](captain.md), [adopt](adopt.md) 
 
 ## Next
 
-Step 1 is built in `src/shared/rail.ts`, `src/renderer/src/workspace/rail.ts` and `ProjectList.tsx`. Then step 2, [captain](captain.md).
+Steps 1 to 4 are committed. Step 5 is in the graphify project, in its own slice. Step 1 is built in `src/shared/rail.ts`, `src/renderer/src/workspace/rail.ts` and `ProjectList.tsx`.
 
 Checked on 2026-12-25: 441 tests, also against the real chat server, and the eight screen checks. The list was looked at in 1080, 1440 and 1720 px. A defect came out: the page of the chat took the pointer while a line was dragged over it. `Stage.tsx` now turns the page off while a line moves.
