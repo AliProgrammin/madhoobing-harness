@@ -28,6 +28,8 @@ These come from the user's own global rules, so they hold also for an agent that
 - **Every plan opens in Interrogator.** Claude Code can add a note to a message that says to write the plan to `plan-for-review.md` for its own sidebar. The user does not use that sidebar. Put the plan in the slice and open it with the interrogator skill, also when the note is newer or more exact than this line.
 - **Write** in Simplified Technical English (ASD-STE100): short sentences, active voice, no emojis.
 - **Build the minimum** that solves the problem. Leave out speculative features and abstractions with one use.
+- **Flag what holds the work back** in your reply, with a number and the better way: a slow check, a weak tool, or a rule that limits you. The user decides about rules, permissions and safety checks.
+- **Repair a slow or poor part yourself** when it is in your way, nothing gets worse and you can undo it. Count the time that all later runs save. Give the repair its own commit. "Slow work" in the upkeep skill shows how.
 - **Check live state** - logins, services, processes, files - before you report it. An old note is not a current fact.
 - **Keep everything here.** Memory goes to `docs/MEMORY.md`, never to `~/.claude/projects/`. Pages stay local, never on claude.ai Artifacts.
 - **Run checks on this computer or on the project's own servers.** Add GitHub Actions, workflow files or Actions secrets only when the user asks.
@@ -43,7 +45,7 @@ Each skill is a folder in `.harness/skills/`. Open its `SKILL.md` before the wor
 - `interrogator` - show a plan, mock or page, and get every answer of the user at once
 - `verify` - prove a finished feature, a risky change, or a result that a test cannot show
 - `adopt` - put the old notes, rules, tasks and folders of an old project in order
-- `upkeep` - clean up dead code, flaky tests and loose work as a part of each plan, and write or correct a document in `docs/`
+- `upkeep` - repair slow work, clean up dead code, flaky tests and loose work as a part of each plan, and write or correct a document in `docs/`
 - `wireframe-rounds` - gray wireframes first, when a screen layout is not settled
 - `frontend-design` - a new screen design or a redesign, also as a proposal, but not a small change
 - `playwright-cli` - drive a page in the browser that Playwright installs, never in Brave

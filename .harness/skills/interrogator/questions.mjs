@@ -281,7 +281,8 @@ export function readAnswers(feedback) {
   for (const line of lines) {
     const head = /^#{3,4} Q(\d+)\. (.*?)(?: \(line \d+\))?$/.exec(line)
     if (head) { close(); now = { number:Number(head[1]), question:head[2], lines:[] } }
-    else if (/^#{2,4} |^---$/.test(line)) close()
+    // The page writes this sentence after the last answer when the user also made a comment.
+    else if (/^#{2,4} |^---$|^I've reviewed this .{1,80} and have \d+ pieces? of feedback:$/.test(line)) close()
     else now?.lines.push(line)
   }
   close()
