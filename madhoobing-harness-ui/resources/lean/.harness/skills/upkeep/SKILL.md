@@ -1,6 +1,6 @@
 ---
 name: upkeep
-description: Clean up as a part of each plan, note what needs care, and keep the documents in docs/ true and small. Use when you write a plan, when the user asks to clean up a project or to remove dead code, when other work shows you dead code, a flaky test or another item of the notes table, when a plan ends, and when you write or correct a document in docs/.
+description: Repair slow tests, a slow build, page or tool that holds up your work. Clean up as a part of each plan, note what needs care, and keep the documents in docs/ true and small. Use when you write a plan, when the user asks to clean up a project or to remove dead code, when other work shows you dead code, a flaky test or another item of the notes table, when a plan ends, and when you write or correct a document in docs/.
 ---
 
 # Upkeep
@@ -38,7 +38,8 @@ Finish your own task. When you see one of these on the way, add one line to `.ha
 | Odd input | A form, an import or an API changed, and nobody tried odd input |
 | Old experiment | A switch is on for everybody, and the old way is still in the code |
 | Flaky test | A test failed and then passed with no change |
-| Slow check | The project check is clearly slower than before |
+| Slow work | A check, a page or a tool makes people or agents wait, and the repair is larger than your task |
+| Held back | A rule, a step or a limit keeps agents from better work. Tell the user too, because the user decides about it |
 | Heavy build | The build is clearly larger than before |
 | Untrue document | A document says something that the code does not do |
 | Loose work | A branch, a worktree or changed files that no open slice names |
@@ -50,6 +51,18 @@ The line is `- 2026-12-24 Dead code: src/old-cart.ts - no import in src, test or
 
 **Status** later - Each new plan takes a clean-up step from these notes.
 ```
+
+## Slow work
+
+Something slow costs each later task again. Repair it in your task when the repair is small and the slow part is in your way.
+
+1. **Measure.** Find the slowest part, and write its time. A guess repairs the wrong part.
+2. **Cut the waiting, not the proof.** Keep every test case and every check. Wait for a signal and not for a fixed time. Share a slow setup. Run tests at the same time. In the code, look a thing up one time in place of a search in each step.
+3. **Think of what can break first.** Two tests can use the same port, file, database, account or clock, or one test needs the result of another. Give each one its own: port 0, a temporary folder, its own rows. A wait can also have a reason, such as the limit of another service. Then it stays.
+4. **Five runs at most.** The repair holds when the full suite passes five times. When a test fails at random, read one failure: who answered on the port, which file, which order. If that does not give you the cause, undo that part, keep the rest and finish the task. Do not wait for the user. A hook stops longer loops.
+5. **Its own commit**, with both times in the subject: `tests: wait for the server, not 3 s (35 s to 1 s)`. One command then undoes it.
+
+Tell the user the two times in one line of your reply. When the repair is larger than the task, or it changes a tool, data or a service, write a note as the table above shows, and tell the user.
 
 ## Clean up in each plan
 

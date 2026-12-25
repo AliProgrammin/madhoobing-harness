@@ -25,4 +25,3 @@ Checks: the full tests pass, and only the 4 files fail that failed before. A cle
 ## Next
 
 - To go back: `~/.local/bin/interrogator` points to `~/.local/share/interrogator-3`. Point it to `interrogator-2` with the version 1.0.0.
-- The Inbox of the first version still starts when Codex, Cursor or Pi start, from the entry `interrogator-inbox` in their settings. The entry uses `~/.local/share/interrogator-stable`. Remove the entries after a word of the user, then that folder.

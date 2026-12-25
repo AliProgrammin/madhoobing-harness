@@ -105,6 +105,10 @@ Without a `check`, the hook looks for a test run in the commands of the turn and
 
 The hook also reports a failed commit and a memory file above its limit. It asks the agent one time to commit a finished slice, and it tells you about other uncommitted changes. The hook itself never stages or commits files. It stores only a temporary session flag, even with recording off. A reported blocker ends the turn. OpenCode has no such hook and uses the written instructions. To turn the hook off, set `remind` to false.
 
+## When an agent repeats the same tests
+
+An agent that proves its own repair can run the same tests for an hour and does not see that it is stuck. The Claude Code and Codex hooks stop a command that runs the same tests more than six times, or a seventh run with no change in the project. They tell the agent to find the cause from one failure, or to undo that part and finish the task. After 10 minutes of tests for one message, the agent hears it one time. The hook sees loops in the command, not in a script that the command starts. When you ask for more runs, the agent puts `REPEAT_OK=1` in front of the command. To turn it off, set `remind` to false.
+
 ## A user test for finished features
 
 When the features of a plan are done, one tester that did not build them uses the whole app like a real person, from one feature to the next. It is a model of a different vendor, or a fresh subagent. It works on a copy with test data. The agent fixes what fails and repeats only those checks. In Claude Code and Codex, the end-of-turn hook asks for this test one time. To turn the reminder off, set `userTest` to false.

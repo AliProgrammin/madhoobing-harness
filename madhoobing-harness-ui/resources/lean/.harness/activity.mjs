@@ -467,14 +467,109 @@ async function remind(root, host, data) {
   // The project has no check. Find a test run at the start of any part of the command, for example "cd app && npm test 2>&1 | tail".
   // Echoing a command, a lint, a build or opening a browser proves no behavior. A pipe hides the exit code,
   // so the reply must also state the result.
-  const check = /^(?:\w+=\S+\s+)*(?:(?:nice|time|npx|uv run)\s+)*((?:npm|pnpm|yarn|bun) (?:run )?(?:test|proof|e2e)(?::\S+)?|(?:python3? -m )?(?:pytest|unittest)|vitest|jest|playwright test|go test|cargo test|make test|(?:bash|sh) \S*(?:test|e2e|smoke)\S*|node --test|node \.harness\/skills\/verify\/proof\.mjs)(?:\s|$)/i
   const runner = line.split(/&&|\|\||[;|\n]/).map(part => part.trim())
     .filter(part => !/\bproof(?:\.mjs)?\s+(?:--\s+)?--check\b/.test(part))
-    .map(part => check.exec(part)?.[1]).find(Boolean)
+    .map(part => testCommand.exec(part)?.[1]).find(Boolean)
   if (!runner) return
   if (failed) turn.failed = runner
   else if (turn.failed === runner) delete turn.failed
   turn.check = turn.failed ? 'failed' : 'passed'
+  save()
+}
+
+// An agent that proves its own repair can repeat the same tests for an hour, and it does not see that it is stuck. On
+// 2026-12-25 one ran a suite 700 times after the feature was ready. So the hook counts the runs and watches the clock.
+const testCommand = /^(?:\w+=\S+\s+)*(?:(?:nice|time|npx|uv run)\s+)*((?:npm|pnpm|yarn|bun) (?:run )?(?:test|proof|e2e)(?::\S+)?|(?:python3? -m )?(?:pytest|unittest)|vitest|jest|playwright test|go test|cargo test|make test|(?:bash|sh) \S*(?:test|e2e|smoke)\S*|node --test|node \.harness\/skills\/verify\/proof\.mjs)(?:\s|$)/i
+// One run to see the result, and five to prove it.
+const mostRuns = 6, testMinutes = 10
+
+/** How many times a command runs the same tests. A loop over files or folders runs each test one time, and a loop
+ *  with no readable end counts as endless. */
+function testRuns(line) {
+  const loops = [], runs = new Map()
+  const listed = list => {
+    const seq = /^(?:\$\(|`)\s*seq\s+(\d+)(?:\s+(\d+))?(?:\s+(\d+))?\s*[)`]$/.exec(list), braces = /^\{(\d+)\.\.(\d+)\}$/.exec(list)
+    if (seq) { const [a,b,c] = seq.slice(1).map(n => n && Number(n)); return b === undefined ? a : c === undefined ? b - a + 1 : Math.floor((c - a) / (b || 1)) + 1 }
+    if (braces) return Math.abs(braces[2] - braces[1]) + 1
+    return /^[\d\s]+$/.test(list) ? list.split(/\s+/).length : 1
+  }
+  const text = line.replace(/(<<-?\s*(["']?)(\w+)\2[^\n]*)\n[\s\S]*?\n\s*\3(?=\s|$)/g,'$1')
+    .replace(/\bfor\s*\(\((.*?)\)\)/g,(_,head) => 'repeat ' + (/<=?\s*(\d+)/.exec(head)?.[1] ?? Infinity) + ' ')
+  for (let part of text.split(/&&|\|\||[;|\n]/)) {
+    let once = 1
+    for (let rest; ; part = rest) {
+      part = part.trim()
+      const each = /^for\s+(\w+)\s+in\s+(.+)$/.exec(part), many = /^repeat\s+(\d+|Infinity)\b\s*(.*)$/.exec(part), until = /^(?:while|until)\s+(.+)$/.exec(part)
+      if (each) loops.push({times:listed(each[2].trim()),name:each[1]})
+      else if (many && many[2]) { once = Number(many[1]); rest = many[2]; continue }
+      else if (many) loops.push({times:Number(many[1])})
+      else if (until) {
+        const end = /-l[te]\s+(\d+)|<=?\s*(\d+)/.exec(until[1])
+        loops.push({times:/^(?:IFS=\S*\s+)?read\b/.test(until[1]) ? 1 : end ? Number(end[1] ?? end[2]) : Infinity})
+        rest = until[1]; continue
+      } else if (/^done\b/.test(part)) loops.pop()
+      rest = part.replace(/^(?:(?:do|then|else|elif|if|!|\{|\()\s+|(?:ba|z)?sh\s+-\w*c\s+["'])/,'')
+      if (rest === part || each || many) break
+    }
+    if (!testCommand.test(part)) continue
+    const name = part.replace(/\d?>{1,2}\s*&?\S+/g,'').replace(/["')}\s]+$/,'').replace(/\s+/g,' ')
+    const flag = Number(/\s--?(?:repeat-each|rerun-each|count)[= ](\d+)/.exec(part)?.[1] ?? 1)
+    const times = loops.filter(l => !l.name || !new RegExp('\\$\\{?' + l.name + '\\b').test(part)).reduce((n,l) => n * l.times,flag * once)
+    runs.set(name,(runs.get(name) ?? 0) + times)
+  }
+  return runs
+}
+
+/** A file of the project or its Git history changed after this moment. Without an answer from Git, say yes. */
+function changedSince(root, at) {
+  const git = (...args) => spawnSync('git',['--no-optional-locks',...args],{cwd:root,encoding:'utf8',timeout:1500,maxBuffer:32 * 1024 * 1024,windowsHide:true})
+  const files = git('ls-files','-m','-o','--exclude-standard','-z'), log = git('rev-parse','--git-path','logs/HEAD')
+  if (files.status !== 0 || log.status !== 0) return true
+  return [...files.stdout.split('\0').filter(f => f && !f.startsWith('.harness/')),log.stdout.trim()]
+    .some(file => (fs.lstatSync(path.resolve(root,file),{throwIfNoEntry:false})?.mtimeMs ?? 0) > at)
+}
+
+function watchTests(root, host, data) {
+  const event = data.hook_event_name, state = path.join(root,'.harness/state')
+  if (typeof data.session_id !== 'string' || !data.session_id || !fs.lstatSync(path.dirname(state),{throwIfNoEntry:false})?.isDirectory()) return
+  const file = path.join(state,'tests-' + createHash('sha256').update(host + '\0' + data.session_id).digest('hex'))
+  const s = fs.lstatSync(file,{throwIfNoEntry:false})
+  if (s && (!s.isFile() || s.nlink !== 1)) return
+  // Each message of the user starts the count again. The end of a background task is no message.
+  if (event === 'SessionEnd' || (event === 'UserPromptSubmit' && !/^\s*(?:\[SYSTEM|<task-notification)/.test(String(data.prompt ?? '')))) return s && fs.rmSync(file,{force:true})
+  const line = String(data.tool_input?.command ?? data.tool_input?.cmd ?? '')
+  if (!['PreToolUse','PostToolUse','PostToolUseFailure'].includes(event) || category(String(data.tool_name || '')) !== 'shell' || /\bREPEAT_OK=1\b/.test(line)) return
+  const runs = testRuns(line)
+  if (!runs.size) return
+  const config = path.join(root,'.harness/config.json')
+  if (fs.existsSync(config) && JSON.parse(fs.readFileSync(config,'utf8')).remind === false) return
+  const seen = {since:0,ms:0,total:0,said:false,runs:{},...(s ? JSON.parse(fs.readFileSync(file,'utf8')) : {})}
+  const save = () => {
+    fs.mkdirSync(state,{recursive:true,mode:0o700})
+    fs.writeFileSync(file,JSON.stringify(seen),{mode:0o600,flag:fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_TRUNC|fs.constants.O_NOFOLLOW})
+  }
+  if (event !== 'PreToolUse') {
+    if (seen.since) { seen.ms += Date.now() - seen.since; seen.since = 0 }
+    const late = !seen.said && seen.ms > testMinutes * 60000
+    if (late) seen.said = true
+    save()
+    if (late) return {hookSpecificOutput:{hookEventName:event,additionalContext:'Tests took ' + Math.round(seen.ms / 60000) + ' minutes since the last message of the user, in ' + seen.total + ' runs. ' +
+      'Do you prove or repair speed, and not the task of the user? Then undo the part that does not hold, keep the rest, and finish the task. ' +
+      'Is the suite slow? Run only the tests of your change until the end, and repair the slow part if it is small, as "Slow work" in .harness/skills/upkeep/SKILL.md shows.'}}
+    return
+  }
+  const now = Date.now()
+  for (const [name,times] of runs) {
+    const id = createHash('sha256').update(name).digest('hex').slice(0,16)
+    let had = seen.runs[id] ?? {n:0,at:now}
+    if (had.n && had.n + times > mostRuns && changedSince(root,had.at)) had = {n:0,at:now}
+    if (had.n + times > mostRuns) return {hookSpecificOutput:{hookEventName:event,permissionDecision:'deny',permissionDecisionReason:
+      'This runs the same tests ' + (times === Infinity ? 'with no end' : had.n + times + ' times' + (had.n ? ' with no change in the project' : '')) + '. Five runs show that a change holds. ' +
+      'Does a test fail at random? Read one failure: who answered on the port, which file, which order. If that does not give you the cause, undo the part that made it fail, keep the rest, and finish the task of the user. Do not wait for the user. ' +
+      'Did the user ask for more runs? Only then put REPEAT_OK=1 in front of the command.'}}
+    seen.runs[id] = {...had,n:had.n + times}; seen.total += times
+  }
+  seen.since = now
   save()
 }
 
@@ -486,7 +581,10 @@ export async function receive(host) {
     for await (const chunk of process.stdin) if (text.length <= 1024 * 1024) text += chunk;
     if (text.length <= 1024 * 1024) {
       const data = JSON.parse(text);
-      const output = await remind(fileURLToPath(new URL("../",import.meta.url)),host,data)
+      const root = fileURLToPath(new URL("../",import.meta.url))
+      let output
+      try { output = watchTests(root,host,data) } catch {}
+      output ||= await remind(root,host,data)
       if (output) console.log(JSON.stringify(output))
       const event = failedTool(data) ? 'tool-failed' : hooks.get(data.hook_event_name);
       const usage = event === "usage" ? data.token_usage : null;

@@ -4,6 +4,7 @@ commit only the harness files.
 update.py [--try] [names...]   --try works on a clone in the temp folder and commits nothing.
 SUBJECT names the change for the commit. HARNESS_LEAN_SOURCE names another template folder."""
 import hashlib, json, os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[3]
@@ -56,11 +57,11 @@ def update(name):
         print(name, result['mode'], '| written', len(written), '| own things changed:', changed, '| was already changed:', theirs,
               '| tests', code, re.findall(r'^# (?:pass|fail) \d+', out, re.M))
         if code or changed or theirs:
-            return print('   NOT COMMITTED, look first')
+            return print('   NOT COMMITTED, look first:', name)
         if written and not trial:
             subprocess.run(['git', 'add', '--', *written], cwd=project, check=True)
             code, _, err = run(['git', 'commit', '-q', '-m', subject, '--', *written], project)
-            print('   commit', code, err.strip()[:300], run(['git', 'log', '-1', '--format=%h %an %s'], project)[1].strip())
+            print('   commit', name, code, err.strip()[:300], run(['git', 'log', '-1', '--format=%h %an %s'], project)[1].strip())
     finally:
         if scratch:
             shutil.rmtree(scratch, ignore_errors=True)
@@ -68,5 +69,6 @@ def update(name):
 
 if not names:
     sys.exit(f'No project with the harness in {PROJECTS}')
-for name in names:
-    update(name)
+# The projects do not depend on each other, and each test run takes a minute.
+with ThreadPoolExecutor(4) as pool:
+    list(pool.map(update, names))

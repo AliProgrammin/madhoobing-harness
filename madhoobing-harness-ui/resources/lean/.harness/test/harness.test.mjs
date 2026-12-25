@@ -800,7 +800,7 @@ http.createServer((q,r) => {
   assert.match(run(answers([[2,'What do I do next?','Answer: Ask me more']])).todo,/one more round of questions/)
   assert.match(status('q'),/^ready - The user wants one more round of questions before you change code\./)
   slice('q','needs you - The old site closes','\n## Plan\n\n1. I close it. Is it red?\n')
-  const began = run(answers([[2,'What do I do next?','Answer: Start - I build all steps (your recommendation)']]) + '\n## 1. Feedback on: "close"\n> In green\n')
+  const began = run(answers([[2,'What do I do next?','Answer: Start (your recommendation)']]).replace(/\n---\n[\s\S]*$/,'\nI\'ve reviewed this file and have 1 piece of feedback:\n\n## 1. (line 20) Feedback on: "close"\n> In green\n'))
   assert.match(fs.readFileSync(path.join(cwd,'page.md'),'utf8'),/## The last question\n\n:::question\nWhat do I do next\?\n\n- \[ \] Start - .*\n- \[ \] Show me the plan again - .*\n- \[ \] Ask me more - /)
   assert.match(began.todo,/^The user said start\. Put their comments in the plan/)
   assert.match(status('q'),/^ready - The user approved the plan/)
@@ -1437,6 +1437,53 @@ test('code waits for an agreed plan, a small fix goes through, and finished feat
     if (before === null) fs.rmSync(config); else fs.writeFileSync(config,before)
     send('SessionEnd')
     assert.deepEqual(fs.readdirSync(path.join(cwd,'.harness/state')).filter(f => f.startsWith('plan-')),[])
+  }
+})
+
+test('the hook stops an agent that repeats the same tests to prove a repair, and lets normal test runs through', t => {
+  const cwd = fs.realpathSync(fixture(t))
+  addHooks(cwd)
+  const git = (...args) => execFileSync('git',['-c','user.name=T','-c','user.email=t@t',...args],{cwd})
+  fs.mkdirSync(path.join(cwd,'src'),{recursive:true}); fs.writeFileSync(path.join(cwd,'src/a.js'),'1\n')
+  git('init','-q'); git('add','-A'); git('commit','-qm','x')
+  for (const file of ['.claude/settings.json','.codex/hooks.json']) {
+    const hooks = harnessHooks(file)
+    const send = (event,extra = {}) => {
+      const text = execSync(hooks[event][0].hooks[0].command,{cwd,input:JSON.stringify({session_id:file,cwd,hook_event_name:event,...extra}),encoding:'utf8',timeout:5000})
+      return text ? JSON.parse(text).hookSpecificOutput : null
+    }
+    const bash = command => ({tool_name:'Bash',tool_input:{command}})
+    const say = () => send('UserPromptSubmit',{prompt:'Next'})
+    const no = command => { const r = send('PreToolUse',bash(command)); assert.equal(r?.permissionDecision,'deny',command); return r.permissionDecisionReason }
+    const yes = command => { say(); assert.equal(send('PreToolUse',bash(command)),null,command) }
+    // The command of 2026-12-25: a repair of slow tests failed at random, and the agent ran the suite 700 times.
+    say()
+    const reason = no('f=0; for i in $(seq 1 300); do npm test > /tmp/x.log 2>&1 || { f=$((f+1)); cp /tmp/x.log /tmp/y.log; }; [ $SECONDS -gt 540 ] && break; done; echo "runs $i fails $f"')
+    assert.match(reason,/300 times/); assert.match(reason,/undo/); assert.match(reason,/finish the task/)
+    for (const line of ['for i in {1..40}; do npm test; done','for ((i=0; i<20; i++)); do node --test test/a.test.mjs; done','while true; do npm test || break; done','until ! npm test; do :; done',
+      'repeat 50 npm test','for i in 1 2 3 4 5 6 7; do pytest -q; done','npx playwright test --repeat-each=100','go test -count=50 ./...','cd app && for i in $(seq 20); do\n  npm run test:e2e\ndone']) { say(); no(line) }
+    // Five runs, one test for each file, a server to wait for and other loops are normal work.
+    for (const line of ['npm test','for i in 1 2 3 4 5; do npm test || break; done','for i in $(seq 5); do npm test; done','for f in test/*.test.mjs; do node --test "$f"; done','npm test && for i in {1..5}; do npm test || break; done','for p in a b c d e f g h; do (cd "$p" && npm test); done','ls test | while read -r f; do node --test test/$f; done',
+      'until curl -sf localhost:3000; do sleep 1; done; npm test','for i in $(seq 1 100); do echo $i; done && npm test','go test -count=1 ./...','n=0; while [ $n -lt 3 ]; do npm test; n=$((n+1)); done','echo "for i in {1..40}; do npm test; done" > note.txt']) yes(line)
+    // The user can ask for more. The command then says so.
+    yes('REPEAT_OK=1; for i in {1..40}; do npm test; done')
+    // The same run again and again with no change in the project shows nothing new.
+    say()
+    const run = () => { const r = send('PreToolUse',bash('npm test 2>&1 | tail -5')); send('PostToolUse',bash('npm test 2>&1 | tail -5')); return r?.permissionDecision }
+    assert.deepEqual([1,2,3,4,5,6].map(run),Array(6).fill(undefined)); assert.equal(run(),'deny')
+    // A change makes it a new question, also when another program made it.
+    fs.writeFileSync(path.join(cwd,'src/a.js'),file + '\n'); assert.equal(run(),undefined)
+    // Ten minutes of tests for one message: say it one time.
+    say(); send('PreToolUse',bash('npm test'))
+    const memo = fs.readdirSync(path.join(cwd,'.harness/state')).filter(f => f.startsWith('tests-')).map(f => path.join(cwd,'.harness/state',f))[0]
+    const seen = JSON.parse(fs.readFileSync(memo,'utf8')); seen.since -= 11 * 60000; fs.writeFileSync(memo,JSON.stringify(seen))
+    assert.match(send('PostToolUse',bash('npm test'))?.additionalContext ?? '',/11 minutes/)
+    send('PreToolUse',bash('npm test')); assert.equal(send('PostToolUse',bash('npm test')),null)
+    // The owner can turn it off.
+    const config = path.join(cwd,'.harness/config.json'), before = fs.existsSync(config) ? fs.readFileSync(config,'utf8') : null
+    fs.writeFileSync(config,JSON.stringify({remind:false})); yes('for i in {1..40}; do npm test; done')
+    if (before === null) fs.rmSync(config); else fs.writeFileSync(config,before)
+    send('SessionEnd')
   }
 })
 

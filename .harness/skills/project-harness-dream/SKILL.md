@@ -24,6 +24,8 @@ Read a short text yourself. For a long one, start one reader agent on a low-cost
 - Look for a stop with work left, a correction, the same request two times, a question that the agent could answer itself, a rule that the agent skipped with its reason, and work that the user did by hand.
 - Do not propose a change.
 
+When an agent was stuck or made slow work slower, add that situation as a case to `Harness Studies/Harness-Evals/studies/fast_work/make.py`. The next change of the rule is then tested with it.
+
 ## 3. Choose
 
 1. Group the observations of all projects by cause.
