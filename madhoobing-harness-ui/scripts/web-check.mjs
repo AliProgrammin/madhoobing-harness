@@ -368,9 +368,13 @@ await page.waitForSelector('.mw-desk')
 /** Bring a part in view, as a swipe does, and measure it. */
 const inView = async (sel) => {
   await page.locator(sel).evaluate((e) => e.scrollIntoView({ inline: 'start' }))
-  await page.waitForTimeout(400)
-  const b = await page.locator(sel).boundingBox()
-  return b.x >= -1 && b.x + b.width <= 391
+  // A busy computer needs longer for the scroll, so wait for the result and not for a time.
+  for (let i = 0; i < 30; i++) {
+    const b = await page.locator(sel).boundingBox()
+    if (b.x >= -1 && b.x + b.width <= 391) return true
+    await page.waitForTimeout(100)
+  }
+  return false
 }
 check('a swipe shows the terminal at the full width', (await inView('.mw-chatpane')) && (await fits()))
 await shot('10-phone-terminal')
