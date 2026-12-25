@@ -1,6 +1,6 @@
 # Agents drive a page with a faster browser tool
 
-**Status** later - measured. It goes in the next plan, after project-list
+**Status** later - waits for the plan in better-results
 
 **Outcome** An agent that tries a page finishes sooner, and the checks stay as good as today.
 
