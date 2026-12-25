@@ -15,11 +15,11 @@ In `madhoobing-harness-ui`:
 2. Raise `version` in `package.json` and `package-lock.json`, and commit.
 3. When the Office editor changed, build it in its own repository and run `npm run office -- <its built folder>`. Git does not keep that copy, so a clone without it makes an app that only shows Office files.
 4. `npm run dist` builds, signs and starts the packed app one time.
-5. `node scripts/install-app.mjs --check` shows what works in the installed app now. Without `--check` it waits until no chat works and no review page is open, keeps the old app in `dist/backup/<version>`, installs and opens the new one.
+5. `node scripts/install-app.mjs --check` shows what works in the installed app now. Without `--check` it waits until no chat works, keeps the old app in `dist/backup/<version>`, installs and opens the new one.
 
 To go back: quit Harness, then `ditto` the app from `dist/backup/<version>` to `/Applications/Harness.app`.
 
-The terminal sessions live in herdr, not in the app, so an install does not end them. Never stop a herdr server for an install.
+The terminal sessions live in herdr and each review page has its own process, so an install does not end them. The script still waits for a page that an old harness opened from the app, when it holds words that are not sent. Never stop a herdr server for an install.
 
 ## Interrogator
 

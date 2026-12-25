@@ -7,7 +7,7 @@ Keep only decisions that change future work. One decision per line with the reas
 - One harness for each kind of project, because `docs/` grows with what a project needs.
 - The source of the harness is the template folder `Harness Studies/Harness-Features`, with its own Git. `npm run embed` copies it to `resources/lean`. A change by hand in the copy is lost.
 - A new harness goes to every project, also while an agent works there (user, 2026-12-24), because only harness files change. Skill: `project-harness-update`.
-- Replace the installed app only when the user said so for that work, with a backup, no working chat and no open review page. A page that an older harness opened ends with the app. Skill: `project-release`.
+- Replace the installed app only when the user said so for that work, with a backup and while no agent works in it. An open review page is no reason to wait (user, 2026-12-25), because it has its own process. Skill: `project-release`.
 - The app must be clear at once for a person who knows VS Code (user, 2026-12-24): one place and one plain name for each thing. The five views of Changes stay: list, folder, task, agent, person.
 - Look (user): dark only. Projects, chat and tools are three parts that the user moves and folds, and the app never changes a part by itself. Home has "Needs you" on the left and one row for each project on the right. No number on the Dock icon.
 - Agents in the chat run with full access and no question before a command (user, 2026-12-22).

@@ -1,6 +1,6 @@
 # One captain for all projects, and a project list that folds
 
-**Status** working - Steps 1 to 5 and the checks are done. Now the install of 0.10.0
+**Status** done - 2026-12-25. Version 0.10.0 is installed
 **Plan** agreed - the user said start on 2026-12-25
 **User test** passed on 2026-12-25 - Codex (gpt-6.1-terra), 8 journeys, nothing open
 **Rounds** 3 of 3
@@ -87,4 +87,4 @@ The tester and the checks found these, and all are repaired:
 
 ## Next
 
-Install 0.10.0 with `scripts/install-app.mjs`. Then the captain gets the place of the graph in its own memory. The old Inbox is gone, with a copy in `.harness/state/inbox-backup/`. The old app 0.8.0 stays in `dist/backup/`.
+Nothing. 0.10.0 is installed since 2026-12-25 18:57, and the open review pages of other projects stayed open. The captain has the place of the graph in its own memory and can search it. The old Inbox is gone, with a copy in `.harness/state/inbox-backup/`. The old apps 0.8.0 and 0.9.0 are in `dist/backup/`.

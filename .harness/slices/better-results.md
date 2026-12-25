@@ -1,6 +1,8 @@
 # The best design skill, a faster browser tool, and results that you are proud of
 
-**Status** needs you - Every project gets the design skill that wins a fair contest, a faster browser tool, and a rule for complete results
+**Status** working - Step 1, the contest
+**Plan** agreed - the user said start on 2026-12-25
+**Rounds** 1 of 3
 
 **Outcome** Agents in all projects make better screens and finish sooner, and each change is proven before it goes in.
 
@@ -37,41 +39,11 @@ You asked for three things on 25 December: a contest of four design skills, a lo
 
 ## Questions
 
-:::question
-What do the agents build in the contest?
+**What do the agents build in the contest?** The user answered on 2026-12-25: "A made-up platform for boat trips: the public page, the booking and the day of the owner".
 
-- [ ] A made-up platform for boat trips: the public page, the booking and the day of the owner
-  Pros: each skill starts free, so you see the largest difference; it has a page that sells and a screen for work
-  Cons: we use nothing of it later
-- [ ] The Harness itself: its start page and its home screen
-  Pros: the best one can become real
-  Cons: the dark look is settled, so the results are more alike
+**How much longer may an agent work when the result is better?** The user answered on 2026-12-25: "Up to a quarter longer - A task of 20 minutes takes 25 at most. If the rule needs more, I make it shorter and test it again.".
 
-Recommended: A made-up platform for boat trips: the public page, the booking and the day of the owner
-Why: the winner goes to all your projects, and most of them start with no look.
-:::
-
-:::question
-How much longer may an agent work when the result is better?
-
-The rule for great results makes an agent do more, for example a page with no data and a page with an error. It counts for each task in every project.
-
-- [ ] Up to a quarter longer - A task of 20 minutes takes 25 at most. If the rule needs more, I make it shorter and test it again.
-- [ ] As long as it needs - The best result each time, and you wait for it.
-
-Recommended: Up to a quarter longer
-:::
-
-:::question
-May a new version of the app go in while a review page is open?
-
-Version 0.10.0 was ready on 25 December and had to wait, because pages of two other projects were open. Since that day a page runs on its own, so it stays open and keeps what you typed.
-
-- [ ] Yes, when no agent works in the app - You get each version at once. The app is away for some seconds, also when you read a page in it at that moment.
-- [ ] No, wait until every page is closed - Nothing ever moves while you read. A page can stay open for days, and the new version waits as long.
-
-Recommended: Yes, when no agent works in the app
-:::
+**May a new version of the app go in while a review page is open?** The user answered on 2026-12-25: "Yes, when no agent works in the app - You get each version at once. The app is away for some seconds, also when you read a page in it at that moment." The note: "we need to release new things". Version 0.10.0 went in at once.
 
 ## Next
 

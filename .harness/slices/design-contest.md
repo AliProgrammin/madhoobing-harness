@@ -1,6 +1,7 @@
 # The best design skill, found with a fair contest
 
-**Status** later - waits for the plan in better-results
+**Status** working - a step of the plan in better-results
+**Plan** agreed - the user said start on 2026-12-25
 
 **Outcome** The user sees what each design skill makes from the same request, judges it, and the harness gets the winner.
 

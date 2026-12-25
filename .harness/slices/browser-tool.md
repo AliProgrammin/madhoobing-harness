@@ -1,6 +1,7 @@
 # Agents drive a page with a faster browser tool
 
-**Status** later - waits for the plan in better-results
+**Status** working - a step of the plan in better-results
+**Plan** agreed - the user said start on 2026-12-25
 
 **Outcome** An agent that tries a page finishes sooner, and the checks stay as good as today.
 

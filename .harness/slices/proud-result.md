@@ -1,6 +1,7 @@
 # An agent makes a result that the user is proud to show
 
-**Status** later - waits for the plan in better-results
+**Status** working - a step of the plan in better-results
+**Plan** agreed - the user said start on 2026-12-25
 
 **Outcome** The work of an agent fits the whole product, is complete for a person who sees it for the first time, and its few tests matter.
 
