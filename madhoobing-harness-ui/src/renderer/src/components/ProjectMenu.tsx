@@ -6,6 +6,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useCover } from '../cover'
 import { ProjectIcon } from '../marks'
 import { useStore } from '../store'
+import { CAPTAIN } from '@shared/captain'
+import { newCaptainChat, projectOf } from '../workspace/Captain'
 import { archiveChat, moveProject, useRail } from '../workspace/rail'
 import { t3Active, threadStatus, useT3 } from '../workspace/t3'
 import { openChat, useChats } from '../workspace/chats'
@@ -52,7 +54,7 @@ async function removeProject(project: Project): Promise<void> {
 
 export function ProjectMenu(): React.JSX.Element | null {
   const { projectMenu: menu, deleting, projects } = useStore()
-  const target = projects.find((p) => p.id === menu?.id)
+  const target = projectOf(menu?.id)
   const doomed = projects.find((p) => p.id === deleting)
   useCover(!!target || !!doomed)
   if (doomed) return <DeleteDialog key={doomed.id} project={doomed} />
@@ -82,6 +84,11 @@ function chatItems(project: Project, id: string): Item[] {
 
 function projectItems(project: Project): Item[] {
   const { set, open, projects } = useStore.getState()
+  if (project.id === CAPTAIN)
+    return [
+      { label: 'New chat', run: () => void newCaptainChat() },
+      { label: 'Archived chats', run: () => set('archivedOf', CAPTAIN) },
+    ]
   const at = projects.findIndex((p) => p.id === project.id)
   const [up, down] = [projects[at - 1], projects[at + 1]]
   return [

@@ -28,6 +28,8 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { host } from './host.js'
 import * as registry from './registry.js'
+import { prepare } from './captain.js'
+import { CAPTAIN, endMessage, endOf, endedOrders, fromAgent, senderOf, type Order } from '../shared/captain.js'
 import { adapterEnv } from './acp.js'
 import { T3Socket } from './t3-rpc.js'
 import {
@@ -123,7 +125,10 @@ const noted = new Set<string>()
 /** Harness projects by the real path of their folder. */
 let harnessProjects: { id: string; name: string; real: string }[] = []
 let current: Record<string, string> = {}
+/** The chats that the captain sent work to, by thread id. */
+let orders: Record<string, Order> = {}
 let viewingThread: string | null = null
+let captainPath: string | null = null
 /** Full access was set in this state folder. Harness sets it once: a later choice of the user
  *  in T3 Code stays. */
 let fullAccess = false
@@ -135,6 +140,7 @@ function readMemory(): void {
   try {
     const raw = JSON.parse(fs.readFileSync(memoryFile(), 'utf8'))
     fullAccess = raw?.fullAccess === true
+    if (raw && typeof raw.orders === 'object' && raw.orders) orders = raw.orders
     if (raw && typeof raw.current === 'object') current = Object.fromEntries(Object.entries(raw.current).filter(([, v]) => typeof v === 'string')) as Record<string, string>
   } catch {
     current = {}
@@ -144,7 +150,7 @@ function readMemory(): void {
 function writeMemory(): void {
   try {
     fs.mkdirSync(root(), { recursive: true, mode: 0o700 })
-    writeAtomic(memoryFile(), JSON.stringify({ current, fullAccess }, null, 2))
+    writeAtomic(memoryFile(), JSON.stringify({ current, fullAccess, orders }, null, 2))
   } catch {
     /* the thread of each project is a convenience; a full disk must not stop the chat */
   }
@@ -190,6 +196,7 @@ function threadOf(t: ShellThread): T3Thread {
     agent: agentOf(t.modelSelection?.instanceId ?? t.providerInstanceId),
     updatedAt: activeAt(t),
     wait: wait && t.pendingRuntimeRequest?.id === wait.requestId ? wait : null,
+    ...(orders[t.id] ? { captain: true as const } : {}),
   }
 }
 
@@ -200,7 +207,7 @@ export function snapshot(): T3Snapshot {
     .sort((a, b) => String((b as any).createdAt ?? b.updatedAt).localeCompare(String((a as any).createdAt ?? a.updatedAt)))
     .map(threadOf)
   const folders = Object.fromEntries(harnessProjects.map((h) => [h.id, foldersOf(h.id)]).filter(([, list]) => list.length))
-  return { status: { ...status, defaultChat: defaultChat() }, threads, current: { ...current }, agents, folders }
+  return { status: { ...status, defaultChat: defaultChat() }, threads, current: { ...current }, agents, folders, captain: (captainPath ??= supported() ? prepare().path : null) }
 }
 
 /* ── the folders of a chat (F169) ─────────────────────────────────────── */
@@ -471,6 +478,14 @@ export function start(): Promise<T3Snapshot> {
   return starting.then(snapshot)
 }
 
+/** At the start of the app: work of the captain that did not end needs the server, also when no project
+ *  opens. */
+export function resume(): void {
+  if (!supported()) return
+  readMemory()
+  if (Object.values(orders).some((o) => !o.told)) void start()
+}
+
 async function boot(): Promise<void> {
   stopping = false
   readMemory()
@@ -569,7 +584,7 @@ async function connect(): Promise<void> {
 
 /** Add each Harness project that T3 Code does not have yet. */
 async function syncProjects(): Promise<void> {
-  const list = await registry.list()
+  const list = [prepare(), ...(await registry.list())]
   harnessProjects = list.map((p) => ({ id: p.id, name: p.name, real: realOf(p.path) }))
   const known = new Set([...shell.projects.values()].map((p) => realOf(p.workspaceRoot)))
   for (const p of harnessProjects) {
@@ -581,6 +596,7 @@ async function syncProjects(): Promise<void> {
   const end = Date.now() + 5000
   while (Date.now() < end && harnessProjects.some((p) => fs.existsSync(p.real) && !t3ProjectOf(p.id))) await sleep(200)
   await readAgents()
+  followOrders()
   push()
 }
 
@@ -621,7 +637,81 @@ function onShell(): void {
     if (done === 'busy' || done === 'plain' || (done === 'generate' && !t.lastTitleRegeneration)) continue
     void nameThread(t.id)
   }
+  followOrders()
   push()
+}
+
+/* ── the captain ──────────────────────────────────────────────────────── */
+
+/** The last message of an agent that was looked at, by thread: who sent it is read once. */
+const looked = new Map<string, string>()
+/** The time in which chats that end together become one message to the captain. */
+const TOGETHER_MS = 3000
+let tellTimer: ReturnType<typeof setTimeout> | null = null
+
+const isCaptain = (t: ShellThread): boolean => harnessIdOf(t.projectId) === CAPTAIN
+
+/** Find the chats that the captain sent work to, and tell it when one ends. T3 Code itself wakes an
+ *  agent only for the first end of a chat that it started. */
+function followOrders(): void {
+  // The list of threads comes before the list of projects, at a start.
+  if (!harnessProjects.some((p) => p.id === CAPTAIN)) return
+  for (const t of shell.threads.values()) {
+    if (!fromAgent(t) || looked.get(t.id) === t.latestUserMessageAt || isCaptain(t)) continue
+    looked.set(t.id, t.latestUserMessageAt!)
+    void readSender(t.id)
+  }
+  // An order with no told end is open: `resume` starts the server for it at the next start of the app.
+  if (shell.threads.size)
+    for (const [id, order] of Object.entries(orders)) {
+      const t = shell.threads.get(id)
+      const told = !t ? order.told || 'gone' : endOf(t) ? order.told : ''
+      if (told === order.told) continue
+      orders[id] = { ...order, told }
+      writeMemory()
+    }
+  if (!tellTimer && endedOrders(orders, shell.threads).length)
+    tellTimer = setTimeout(() => {
+      tellTimer = null
+      void tellCaptain().catch((e: Error) => console.warn(`[t3] tell the captain: ${e.message}`))
+    }, TOGETHER_MS)
+}
+
+async function readSender(threadId: string): Promise<void> {
+  const projection = await socket?.call<any>('orchestration.getThreadProjection', { threadId, fields: ['messages'] }).catch(() => null)
+  const by = senderOf(projection?.messages)
+  const sender = by && shell.threads.get(by)
+  if (!sender || !isCaptain(sender)) return
+  // The orders of chats that left the list go in the end, the oldest first.
+  orders = Object.fromEntries([...Object.entries(orders).filter(([id]) => id !== threadId).slice(-199), [threadId, { by: sender.id, told: orders[threadId]?.told ?? '' }]])
+  writeMemory()
+  followOrders()
+  push()
+}
+
+async function tellCaptain(): Promise<void> {
+  const ended = endedOrders(orders, shell.threads)
+  const to = [...shell.threads.values()].filter(isCaptain).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const last = to.find((t) => t.id === current[CAPTAIN]) ?? to[0]
+  const seen = host().viewing?.() != null ? viewingThread : null
+  const byChat = new Map<string, ShellThread[]>()
+  for (const t of ended) {
+    const chat = shell.threads.has(orders[t.id].by) ? orders[t.id].by : last?.id
+    orders[t.id] = { ...orders[t.id], told: endOf(t)! }
+    // The user reads this chat now, so the captain has nothing to tell.
+    if (chat && t.id !== seen) byChat.set(chat, [...(byChat.get(chat) ?? []), t])
+  }
+  writeMemory()
+  const named = (t: ShellThread) => ({ title: t.title, link: `t3-thread://v2/${status.environmentId}/${t.id}`, status: t.status, project: harnessProjects.find((p) => p.id === harnessIdOf(t.projectId))?.name ?? 'a project' })
+  for (const [chat, own] of byChat) {
+    const working = Object.keys(orders).flatMap((id) => shell.threads.get(id) ?? []).filter((t) => orders[t.id].by === chat && !own.includes(t) && !endOf(t))
+    await dispatchMessage(chat, endMessage(own.map(named), working.map(named))).catch((e: Error) => {
+      // Not heard: the next change of a chat tries again.
+      for (const t of own) orders[t.id] = { ...orders[t.id], told: '' }
+      writeMemory()
+      throw e
+    })
+  }
 }
 
 /** The title step that Harness took for each thread in this run. A step runs once; a plain
@@ -767,7 +857,7 @@ export async function createThread(projectId: string, agent?: string): Promise<s
     projectId: t3Project,
     // T3 Code makes no title by itself: it would send the first message to its one text model,
     // also when the thread runs on another agent. Harness names the thread (nameThread).
-    title: 'New thread',
+    title: projectId === CAPTAIN ? 'Captain' : 'New thread',
     titleRenamed: true,
     modelSelection: typeof agent === 'string' && agent ? await agentModel(agent) : await modelFor(t3Project),
     runtimeMode: config?.defaultRuntimeMode ?? FULL_ACCESS,
@@ -872,12 +962,19 @@ const told = new Map<string, string>()
  *  to a new thread. A thread that works takes the message after its turn. */
 export async function tell(projectId: string, text: string): Promise<string> {
   await start()
-  const s = need(socket, status.message ?? 'T3 Code is not running.')
+  need(socket, status.message ?? 'T3 Code is not running.')
   const known = told.get(projectId)
-  const threadId = known && shell.threads.has(known) ? known : await createThread(projectId)
+  // The chat that the captain started asked the question, so it has the context for the answer.
+  const order = Object.keys(orders).filter((id) => harnessIdOf(shell.threads.get(id)?.projectId ?? '') === projectId).at(-1)
+  const threadId = known && shell.threads.has(known) ? known : (order ?? (await createThread(projectId)))
   told.set(projectId, threadId)
-  const running = ['queued', 'running', 'waiting'].includes(shell.threads.get(threadId)?.status ?? '')
-  await s.call('orchestration.dispatchCommand', {
+  await dispatchMessage(threadId, text)
+  return threadId
+}
+
+async function dispatchMessage(threadId: string, text: string): Promise<void> {
+  const running = WORKING.includes(shell.threads.get(threadId)?.status ?? '')
+  await need(socket, 'T3 Code is not running.').call('orchestration.dispatchCommand', {
     type: 'message.dispatch',
     commandId: randomUUID(),
     createdBy: 'user',
@@ -888,7 +985,6 @@ export async function tell(projectId: string, text: string): Promise<string> {
     attachments: [],
     dispatchMode: { type: running ? 'queue_after_active' : 'start_immediately' },
   })
-  return threadId
 }
 
 /** A one-time credential that signs the T3 Code page of the app in (`/api/auth/browser-session`). */

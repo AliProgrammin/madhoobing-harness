@@ -116,13 +116,13 @@ export function openThread(projectId: string, threadId: string): void {
   if (projectId !== useStore.getState().openId) void useStore.getState().open(projectId)
 }
 
-/** The T3 Code page moved to another thread of the project: that thread is the one of the
- *  project now. */
+/** The T3 Code page moved to another thread: that thread shows now, in its own project. */
 export function setCurrentFromPage(projectId: string, threadId: string): void {
   const snap = useT3.getState().snap
   if (!snap || snap.current[projectId] === threadId) return
-  if (!threadsOf(snap, projectId).some((t) => t.id === threadId)) return
-  openThread(projectId, threadId)
+  // A link in a reply can name a chat of another project. That project opens.
+  const to = snap.threads.find((t) => t.id === threadId)?.projectId
+  if (to) openThread(to, threadId)
 }
 
 /** Answer a wait with one of its choices. The wait goes at once; when the main process refuses

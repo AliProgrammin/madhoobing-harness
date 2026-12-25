@@ -10,6 +10,7 @@ import { FoldAll, ProjectList } from '../src/renderer/src/workspace/ProjectList'
 import { stepChat, useRail, watchNews } from '../src/renderer/src/workspace/rail'
 import { useT3 } from '../src/renderer/src/workspace/t3'
 import { useStore } from '../src/renderer/src/store'
+import type { Need } from '../src/shared/needs'
 import type { T3Snapshot, T3Thread } from '../src/shared/t3'
 import type { Project } from '../src/shared/types'
 
@@ -140,6 +141,27 @@ describe('the list of projects', () => {
     await click(named('Put it back'))
     expect(calls.archive.mock.calls[2]).toEqual(['old', false])
     expect($('.parch')).toHaveLength(0)
+  })
+
+  it('has the captain above all, and marks its chats and its plans', async () => {
+    const t = (over: Partial<T3Thread>): T3Thread => ({ ...thread('s2', 'shop', 'completed'), captain: true, ...over })
+    const put = (threads: T3Thread[]): void => act(() => useT3.setState({ snap: { ...snapOf(threads), captain: '/data/captain' } }))
+    show()
+    expect($('.mw-captain')).toEqual([])
+    put([t({}), thread('k', 'captain', 'running')])
+    expect($('.mw-captain')[0].compareDocumentPosition($('.mw-label')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect($('.mw-captain')[0].textContent).toContain('Captain')
+    expect($('.mw-captain small')[0].dataset.status).toBe('working')
+    // The captain is no project of the list, and its own chat is no row.
+    expect($('.mw-project')).toHaveLength(2)
+    expect(rows()).toEqual(['s2'])
+    expect(row('s2').querySelector('small')!.textContent).toMatch(/, from the captain$/)
+    // A plan of the project shows at the last chat that the captain started there.
+    const plan = { id: 'n', projectId: 'shop', project: 'shop', kind: 'plan', head: 'A shop', why: '', choices: [] } as unknown as Need
+    act(() => root.render(<ProjectList project={cafe} needs={[plan]} t3on />))
+    expect(row('s2').querySelector('small')!.textContent).toBe('Has a plan for you')
+    await click($('.mw-captain')[0])
+    expect(useStore.getState().openId).toBe('captain')
   })
 
   it('moves a project from its menu', async () => {

@@ -125,6 +125,11 @@ svg{display:block;flex:none}
 .lane-head{display:grid;grid-template-columns:24px minmax(120px,190px) minmax(0,1fr) auto 78px 28px;align-items:center;gap:12px;min-height:54px;padding:7px 10px 7px 14px;cursor:pointer}
 .lane-head:hover{background:var(--track)}
 .lane-head:focus{outline:none}
+.lane-captain{grid-template-columns:24px minmax(120px,190px) minmax(0,1fr)}
+.lane-captain .lane-now{color:var(--text-2)}
+.lane-captain .lane-now[data-state=new]{color:var(--work)}
+.lane-captain .lane-now[data-state=waiting]{color:var(--wait)}
+.project-captain{display:inline-grid;place-items:center;color:var(--accent)}
 .lane-name{min-width:0;font-weight:600;letter-spacing:-.1px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lane-now{min-width:0;display:grid;gap:2px;font-size:12.5px;line-height:1.4}
 .lane-agent,.lane-work{min-width:0;display:flex;align-items:center;gap:7px;white-space:nowrap}

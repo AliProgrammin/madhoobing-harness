@@ -12,6 +12,7 @@ import { useCover } from '../cover'
 import { openChat, openInFiles, reveal, useChats } from './chats'
 import { curDoc, session } from '../editor/model'
 import { search, type Hit } from './find'
+import { useCaptain } from './Captain'
 import { t3Active, useT3 } from './t3'
 
 const ICONS = { project: 'folder', chat: 'comment', slice: 'rows', action: 'bolt', folder: 'folder', file: 'file' }
@@ -54,6 +55,7 @@ export function Search({ projectId }: { projectId: string | null }): React.JSX.E
   const views = useChats((s) => s.views)
   const chatView = useChats((s) => s.chatView)
   const t3snap = useT3((s) => s.snap)
+  const captain = useCaptain()
   const [query, setQuery] = useState('')
   const [sel, setSel] = useState(0)
   const [files, setFiles] = useState<string[]>([])
@@ -81,9 +83,9 @@ export function Search({ projectId }: { projectId: string | null }): React.JSX.E
       const slices = projects.flatMap((p) => (states[p.id]?.work ?? []).map((w) => ({ path: w.path, projectId: p.id, title: w.title, state: workState(w) })))
       const open = projectId ? session(projectId) : null
       const recent = open?.recent.filter((p) => p !== curDoc(open)?.path) ?? []
-      return search({ projects, chats, slices, actions: actionsOf(projectId), projectId, files, recent }, query)
+      return search({ projects: captain ? [captain, ...projects] : projects, chats, slices, actions: actionsOf(projectId), projectId, files, recent }, query)
     },
-    [projects, states, views, chatView, t3snap, projectId, files, query],
+    [projects, captain?.path, states, views, chatView, t3snap, projectId, files, query],
   )
   const at = Math.min(sel, Math.max(hits.length - 1, 0))
 

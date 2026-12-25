@@ -17,7 +17,8 @@ window.addEventListener(
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     const a = (e.target as Element | null)?.closest?.('a[data-markdown-copy],a.chat-markdown-file-link')
     const href = a?.getAttribute('href')
-    const link = href ? fileLink(href) : null
+    // A link to another chat is a path that starts as the path of this one does. T3 Code opens it.
+    const link = href && !href.startsWith(`/${location.pathname.split('/')[1]}/`) ? fileLink(href) : null
     if (!link) return
     e.preventDefault()
     e.stopImmediatePropagation()

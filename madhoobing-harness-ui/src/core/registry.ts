@@ -7,6 +7,8 @@ import crypto from 'node:crypto'
 import type { Project } from '../shared/types.js'
 import { isProject, NOT_A_PROJECT } from './project.js'
 import { host } from './host.js'
+import { captain } from './captain.js'
+import { CAPTAIN } from '../shared/captain.js'
 
 function file(): string {
   return path.join(host().userData, 'projects.json')
@@ -116,6 +118,7 @@ export async function scan(root: string): Promise<Project[]> {
 }
 
 export async function get(id: string): Promise<Project | undefined> {
+  if (id === CAPTAIN) return captain() ?? undefined
   return (await list()).find((p) => p.id === id)
 }
 

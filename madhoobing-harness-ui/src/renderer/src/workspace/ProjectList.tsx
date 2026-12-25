@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { agentName, type ChatView } from '@shared/chat'
 import { NEED_LABEL, type Need } from '@shared/needs'
+import { CAPTAIN } from '@shared/captain'
 import { NEEDS, mostUrgent } from '@shared/rail'
 import type { T3Thread } from '@shared/t3'
 import type { Project } from '@shared/types'
@@ -18,6 +19,7 @@ import { NEED_ICON, answersOf, openNeed } from './needs'
 import { chatState, firstChats, fold, listed, moveProject, renameChat, useRail } from './rail'
 import { newThread, shownThread, threadsOf, useT3 } from './t3'
 import { NewThread } from './T3Chat'
+import { CaptainRow } from './Captain'
 
 /** How many waits the list has before "Show all". */
 const NEEDS_SHOWN = 3
@@ -140,7 +142,8 @@ function Rename({ t }: { t: T3Thread }): React.JSX.Element {
   )
 }
 
-export function ChatRow({ t, projectId, current }: { t: T3Thread; projectId: string; current: boolean }): React.JSX.Element {
+/** `plan` is what the project of this chat has for the user, when the chat made it. */
+export function ChatRow({ t, projectId, current, plan }: { t: T3Thread; projectId: string; current: boolean; plan?: string | null }): React.JSX.Element {
   const answered = useT3((s) => s.answered)
   const news = useRail((s) => s.news)
   const renaming = useRail((s) => s.renaming === t.id)
@@ -169,7 +172,9 @@ export function ChatRow({ t, projectId, current }: { t: T3Thread; projectId: str
       {mark}
       <span className="mw-session-text" onMouseEnter={nameWhenCut}>
         {t.title}
-        <small data-new={st.dot === 'new' || undefined}>{st.dot === 'new' ? `${st.text}, ${when}` : st.dot === 'ready' && t.status !== 'idle' ? when : st.text}</small>
+        <small data-new={st.dot === 'new' || undefined}>
+          {plan && ['ready', 'new'].includes(st.dot) ? <b>{plan}</b> : t.captain ? `${st.dot === 'ready' && t.status !== 'idle' ? when : st.text}, from the captain` : st.dot === 'new' ? `${st.text}, ${when}` : st.dot === 'ready' && t.status !== 'idle' ? when : st.text}
+        </small>
       </span>
     </button>
   )
@@ -202,7 +207,7 @@ function HarnessChats({ project, open, web, views, current }: { project: Project
   )
 }
 
-function ProjectGroup({ project: p, at, open, t3on, web, mac }: { project: Project; at: number; open: boolean; t3on: boolean; web: boolean; mac: boolean }): React.JSX.Element {
+function ProjectGroup({ project: p, needs, at, open, t3on, web, mac }: { project: Project; needs: Need[]; at: number; open: boolean; t3on: boolean; web: boolean; mac: boolean }): React.JSX.Element {
   const snap = useT3((s) => s.snap)
   const answered = useT3((s) => s.answered)
   const { views, current } = useChats()
@@ -213,6 +218,10 @@ function ProjectGroup({ project: p, at, open, t3on, web, mac }: { project: Proje
   const shownId = open && t3on ? (shownThread(snap, p.id)?.id ?? null) : null
   const threads = t3on ? listed(threadsOf(snap, p.id), shownId) : []
   const first = firstChats(threads, news, shownId)
+  // The last chat of the captain in this project made the plan that waits.
+  const waits = needs.find((n) => n.projectId === p.id && ['plan', 'questions', 'single'].includes(n.kind))
+  const planner = waits && [...threads].filter((t) => t.captain).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.id
+  const plan = waits && (waits.kind === 'plan' || waits.open ? 'Has a plan for you' : 'Has questions for you')
   const count = t3on ? threads.length : chatsOf(views, p.id).length
   const dot = t3on
     ? mostUrgent(threads.map((t) => chatState(t, answered, news).dot).filter((d, i) => d !== 'failed' || i === 0))
@@ -293,7 +302,7 @@ function ProjectGroup({ project: p, at, open, t3on, web, mac }: { project: Proje
       </div>
       {!folded && t3on && (
         <>
-          {(all ? threads : first).map((t) => <ChatRow key={t.id} t={t} projectId={p.id} current={t.id === shownId} />)}
+          {(all ? threads : first).map((t) => <ChatRow key={t.id} t={t} projectId={p.id} current={t.id === shownId} plan={t.id === planner ? plan : null} />)}
           {threads.length > first.length && (
             <button className="mw-session mw-new mw-more" aria-expanded={all} onClick={() => setAll(!all)}>
               {all ? 'Show fewer' : `Show ${threads.length - first.length} more`}
@@ -313,9 +322,10 @@ export function ProjectList({ project, needs, t3on }: { project: Project; needs:
   useMinute()
   return (
     <>
+      {t3on && <CaptainRow open={project.id === CAPTAIN} />}
       <NeedsYou needs={needs} />
       <nav className="mw-projects">
-        {projects.map((p, i) => <ProjectGroup key={p.id} project={p} at={i} open={p.id === project.id} t3on={t3on} web={platform === 'web'} mac={platform === 'darwin'} />)}
+        {projects.map((p, i) => <ProjectGroup key={p.id} project={p} needs={needs} at={i} open={p.id === project.id} t3on={t3on} web={platform === 'web'} mac={platform === 'darwin'} />)}
       </nav>
     </>
   )

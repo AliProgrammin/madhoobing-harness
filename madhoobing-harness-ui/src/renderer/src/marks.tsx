@@ -8,6 +8,8 @@
 import { memo, useEffect } from 'react'
 import { create } from 'zustand'
 import { objectsOf } from '@shared/objects'
+import { CAPTAIN } from '@shared/captain'
+import { Icon } from './icons'
 import { useStore } from './store'
 
 const OBJECTS = Object.entries(import.meta.glob<string>('./assets/objects/*.webp', { eager: true, query: '?url', import: 'default' }))
@@ -19,6 +21,11 @@ const useLogos = create<Record<string, string | null>>(() => ({}))
 const asked = new Set<string>()
 
 export const ProjectIcon = memo(function ProjectIcon({ id, size = 18 }: { id: string; size?: number }): React.JSX.Element {
+  if (id !== CAPTAIN) return <Picture id={id} size={size} />
+  return <span className="project-icon project-captain" style={{ width: size, height: size }} aria-hidden="true"><Icon name="captain" size={size} /></span>
+})
+
+function Picture({ id, size }: { id: string; size: number }): React.JSX.Element {
   const logo = useLogos((s) => s[id])
   const object = useStore((s) => objectsOf(s.projects, OBJECTS.length)[id] ?? 0)
   useEffect(() => {
@@ -33,7 +40,7 @@ export const ProjectIcon = memo(function ProjectIcon({ id, size = 18 }: { id: st
       {src && <img src={src} alt="" width={size} height={size} draggable={false} />}
     </span>
   )
-})
+}
 
 const LOGO: Record<string, string> = {
   Claude:

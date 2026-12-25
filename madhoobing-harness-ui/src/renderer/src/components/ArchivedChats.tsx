@@ -5,12 +5,13 @@ import { useCover } from '../cover'
 import { ago } from '../editor/model'
 import { AgentIcon, ProjectIcon } from '../marks'
 import { useStore } from '../store'
+import { projectOf } from '../workspace/Captain'
 import { unarchiveChat } from '../workspace/rail'
 import './project-menu.css'
 
 export function ArchivedChats(): React.JSX.Element | null {
-  const { archivedOf, projects, set } = useStore()
-  const project = projects.find((p) => p.id === archivedOf)
+  const { archivedOf, set } = useStore()
+  const project = projectOf(archivedOf)
   const [chats, setChats] = useState<T3Archived[] | null>(null)
   const [error, setError] = useState('')
   const box = useRef<HTMLDivElement>(null)

@@ -14,6 +14,7 @@ import { defaultParts, foldPart, partsFrom, type Parts } from '@shared/parts'
 import { NO_HINT, hintAfter, stageEvents, type Hint, type StageEvent } from '@shared/follow'
 import { planMessage, sentMessage, type SentQuestions } from '@shared/ask'
 import { chatFrom, type ChatSetting } from '@shared/t3'
+import { CAPTAIN } from '@shared/captain'
 import { useStore } from '../store'
 import { look, session } from '../editor/model'
 import { openThread, shownThread, t3Active, useT3 } from './t3'
@@ -448,7 +449,7 @@ export function openChat(projectId: string, key: string): void {
  *  terminal of an agent. */
 export function openTarget(target: WaitTarget): void {
   const store = useStore.getState()
-  if (!store.projects.some((p) => p.id === target.projectId)) return
+  if (!store.projects.some((p) => p.id === target.projectId) && target.projectId !== CAPTAIN) return
   store.set('palette', false)
   if (target.kind === 'chat' && target.chat) return openChat(target.projectId, target.chat)
   void openHere(target)
@@ -506,13 +507,21 @@ export async function askForPlan(projectId: string): Promise<boolean> {
   return told.ok
 }
 
+/** The project and the tab that the user looks at. */
+function place(): string {
+  const s = useChats.getState()
+  const id = useStore.getState().openId ?? ''
+  return `${id} ${layoutOf(s, shownKey(s, id)).tab}`
+}
+
 /** The question page of a project, in Interrogator. When it cannot open, the app asks one question at a
- *  time in its own view. */
+ *  time in its own view. The page needs a moment: a user who went on to other work stays there. */
 export async function openQuestionPage(projectId: string): Promise<void> {
   const store = useStore.getState()
   // The page runs on this computer, so a phone answers one question at a time.
   if (window.harness.platform === 'web') return store.set('asking', { projectId })
   store.say('Opening the question page in Interrogator...')
+  const from = place()
   const live = await window.harness.interrogator.questions(projectId)
   if (!live.ok) {
     store.say('Interrogator did not start, so you can answer here, one question at a time.')
@@ -520,6 +529,7 @@ export async function openQuestionPage(projectId: string): Promise<void> {
   }
   // The user can have half an answer on the page: a reload would lose it.
   const now = await window.harness.preview.current(projectId)
-  if (now.ok && now.data.startsWith(live.data.url)) return reveal(projectId, 'browser')
-  return openPage(projectId, live.data.url)
+  const show = (): unknown => (now.ok && now.data.startsWith(live.data.url) ? reveal(projectId, 'browser') : openPage(projectId, live.data.url))
+  if (place() !== from) return store.say('The question page is ready.', { label: 'Open it', run: () => void show() })
+  await show()
 }

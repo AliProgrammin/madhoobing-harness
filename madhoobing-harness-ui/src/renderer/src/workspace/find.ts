@@ -1,6 +1,8 @@
 // Cmd K: one list of the projects, the chats and the slices of all projects, the actions of the app,
 // and the folders and files of the open project. Pure, so the order is testable.
 
+import { CAPTAIN } from '@shared/captain'
+
 export type HitKind = 'project' | 'chat' | 'slice' | 'action' | 'folder' | 'file'
 
 export interface Hit {
@@ -72,7 +74,7 @@ export function search(from: Searchable, query: string, limit = 60): Hit[] {
   const nameFor = (id: string): string => nameById.get(id) ?? 'a project'
   const typed = query.trim()
   const all: Hit[] = [
-    ...from.projects.map((p) => ({ kind: 'project' as const, id: p.id, projectId: p.id, label: p.name, sub: 'Project' })),
+    ...from.projects.map((p) => ({ kind: 'project' as const, id: p.id, projectId: p.id, label: p.name, sub: p.id === CAPTAIN ? 'Talks to all projects' : 'Project' })),
     ...from.chats.map((c) => ({ kind: 'chat' as const, id: c.key, projectId: c.projectId, label: c.title, sub: `Chat in ${nameFor(c.projectId)}`, agent: c.agent })),
     ...from.actions.map((a) => ({ kind: 'action' as const, id: a.id, projectId: '', label: a.label, sub: 'Action' })),
   ]

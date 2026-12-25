@@ -760,6 +760,7 @@ app.whenReady().then(() => {
   hideFromDock()
   register()
   createWindow()
+  t3.resume()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })

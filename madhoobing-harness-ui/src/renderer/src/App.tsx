@@ -14,6 +14,8 @@ import { openTarget, questionsSent, useChats } from './workspace/chats'
 import { useT3 } from './workspace/t3'
 import { watchNews } from './workspace/rail'
 import { ArchivedChats } from './components/ArchivedChats'
+import { useCaptain } from './workspace/Captain'
+import { CAPTAIN } from '@shared/captain'
 import type { HarnessApi } from '../../preload/index'
 
 declare global {
@@ -110,7 +112,8 @@ export function App(): React.JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [set])
 
-  const project = projects.find((p) => p.id === openId)
+  const captain = useCaptain()
+  const project = projects.find((p) => p.id === openId) ?? (openId === CAPTAIN ? captain : null)
 
   return (
     <div id="app">
@@ -161,7 +164,7 @@ export function App(): React.JSX.Element {
         <Dashboard />
       )}
 
-      {palette && <Search projectId={project?.id ?? null} />}
+      {palette && <Search projectId={project && project.id !== CAPTAIN ? project.id : null} />}
       {creating && <NewProject />}
       <AskView />
       <ProjectMenu />

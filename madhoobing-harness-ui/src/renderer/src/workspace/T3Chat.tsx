@@ -9,6 +9,7 @@ import { CHAT_LABEL, T3_NOTE, chatFrom, folderOfFile, type ChatSetting, type T3A
 import type { PassedKey } from '@shared/rail'
 import type { Project } from '@shared/types'
 import { Icon } from '../icons'
+import { CAPTAIN } from '@shared/captain'
 import { useStore } from '../store'
 import { AgentIcon } from '../marks'
 import { openInFiles, relPath, reveal, showChat, useChats } from './chats'
@@ -145,7 +146,7 @@ export function T3Chat({ project }: { project: Project }): React.JSX.Element {
 
   return (
     <div className="t3-chat" data-state={status?.state ?? 'off'}>
-      {ready && thread ? <Folders project={project}>{label}</Folders> : label}
+      {ready && thread && project.id !== CAPTAIN ? <Folders project={project}>{label}</Folders> : label}
       {body}
     </div>
   )
@@ -159,7 +160,11 @@ function openLink(projectId: string, file: string, line: number | null): void {
     return openInFiles(projectId, file, line)
   }
   const hit = folderOfFile(foldersOf(useT3.getState().snap, projectId), file)
-  if (!hit) return
+  if (!hit) {
+    // The captain names files of each project. The file opens in its own project.
+    const owner = useStore.getState().projects.find((p) => relPath(p.id, file) !== null)
+    return owner && void useStore.getState().openFile(relPath(owner.id, file)!, owner.id, line ?? undefined)
+  }
   showFolder(projectId, hit.id)
   useStore.getState().set('pendingFile', line ? { path: hit.rel, line } : { path: hit.rel })
   reveal(projectId, 'files')

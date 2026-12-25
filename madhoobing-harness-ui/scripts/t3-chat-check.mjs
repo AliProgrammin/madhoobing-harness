@@ -24,7 +24,11 @@
 //      gets both folders (--add-dir), asks to write f169.txt in beacon, Needs you shows it,
 //      Allow writes it; Changes switches to beacon and shows it, Files switches to atlas, and a
 //      removal takes atlas away;
-//   8. the setting goes to the Harness chat and back.
+//   8. the setting goes to the Harness chat and back;
+//   9. the captain, now with full access: from its row on the home page it sends a slow piece of
+//      work to beacon and does none of it itself. The app quits while beacon works. After the next
+//      start, with no project open, beacon ends its work, the app tells the captain one time, and a
+//      click on the link in that note opens the chat in beacon.
 // B089: the state folder starts as an old install made before B089 (the first settings, no text
 // model, so T3 Code would make titles with Codex). The check proves that the start moves the
 // text to Claude, that the Claude thread gets a title from Claude, that no Codex text process
@@ -380,7 +384,8 @@ try {
   await page.locator('.mw-project', { hasText: 'orchard' }).click()
   await page.waitForSelector('.tb-name:has-text("orchard")', { timeout: 15_000 })
   await until(async () => (await guestUrl(app)) === url, 30_000, 'the thread of orchard')
-  const replied = await until(async () => (await page.locator(`.mw-session[data-thread="${threadId}"] .mw-session-dot`).getAttribute('data-status')) === 'ready', TURN, 'the end of the turn').catch(() => false)
+  // a finished chat has no dot
+  const replied = await until(async () => (await page.locator(`.mw-session[data-thread="${threadId}"] .mw-session-dot`).count()) === 0, TURN, 'the end of the turn').catch(() => false)
   await page.waitForTimeout(1500)
   await shoot(app, 'thread-continued.png')
   const title = await page.locator(`.mw-session[data-thread="${threadId}"] .mw-session-text`).innerText()
@@ -473,7 +478,7 @@ try {
     await until(async () => (await guestUrl(app))?.endsWith(`/${ocThread}`), 30_000, 'the OpenCode thread in the webview')
     await until(() => composer(app), 60_000, 'the composer of the OpenCode thread')
     const ocRow = page.locator(`.mw-session[data-thread="${ocThread}"] .mw-session-text`)
-    const ocMeta = (await ocRow.innerText()).replace(/\s+/g, ' ')
+    const ocMeta = await page.locator(`.mw-session[data-thread="${ocThread}"] .mw-session-mark`).getAttribute('title')
     await page.waitForTimeout(1500)
     await shoot(app, 'F168-opencode-thread.png')
     check('F168: the OpenCode thread starts in beacon, and the rail names its agent', /OpenCode/.test(ocMeta), ocMeta)
@@ -642,6 +647,46 @@ try {
   await setChat(page, 't3')
   await until(async () => (await guestUrl(app))?.endsWith(`/${threadId}`), 60_000, 'T3 Code again')
   check('and back to T3 Code on the same thread', true)
+
+  /* ── 9. the captain ──────────────────────────────────────────────────── */
+  await app.close()
+  app = null
+  await until(async () => servers().length === 0, 20_000, 'the T3 Code server to stop').catch(() => null)
+  const settingsFile = path.join(home, 'userdata', 'settings.json')
+  await fs.writeFile(settingsFile, JSON.stringify({ ...JSON.parse(readFileSync(settingsFile, 'utf8')), defaultRuntimeMode: 'full-access' }, null, 2))
+  ;({ app } = await launch())
+  page = await app.firstWindow()
+  await page.locator('.lane', { hasText: 'Captain' }).click()
+  await until(() => composer(app), 120_000, 'the composer of the captain')
+  await page.waitForTimeout(1500)
+  const captainDir = path.join(ud, 'captain')
+  const files = () => execFileSync('find', [captainDir, '-type', 'f'], { encoding: 'utf8' }).trim().split('\n').sort().join('|')
+  const ownFiles = files()
+  const orders = () => page.evaluate(() => window.harness.t3.snapshot().then((r) => r.data.threads.filter((t) => t.captain)))
+  check('the captain is a chat with no tools beside it', (await page.locator('.mw-captain[aria-current]').count()) === 1 && (await page.locator('.mw-stage-tab:visible').count()) === 0)
+  await typeInGuest(app, 'In beacon: run the shell command "sleep 25", then write the word hi in captain.txt.')
+  const order = await until(async () => (await orders()).find((t) => t.status === 'running'), TURN, 'the chat that the captain starts')
+  check('the captain sends the work to a chat in beacon', order.projectId === entry(beacon, '').id, order.title)
+  await until(async () => (await page.evaluate(() => window.harness.t3.snapshot().then((r) => r.data.threads.find((t) => t.projectId === 'captain').status))) === 'completed', TURN, 'the captain to end its turn')
+  await shoot(app, 'captain.png')
+  await app.close()
+  ;({ app } = await launch())
+  page = await app.firstWindow()
+  await page.waitForSelector('.lane-captain', { timeout: 30_000 })
+  await until(async () => existsSync(path.join(beacon, 'captain.txt')), TURN, 'captain.txt')
+  check('the work goes on after a restart, with no project open', (await page.locator('.mw').count()) === 0)
+  check('the captain wrote no file of its own', files() === ownFiles, files())
+  await until(async () => (await orders()).every((t) => t.status === 'completed'), TURN, 'the end in beacon')
+  await page.waitForTimeout(6000)
+  await page.locator('.lane', { hasText: 'Captain' }).click()
+  const told = `document.body.innerText.split('The Harness app writes this').length - 1`
+  await until(() => inGuest(app, told), 60_000, 'the note of the app')
+  await page.waitForTimeout(10_000)
+  await shoot(app, 'captain-told.png')
+  check('the app tells the captain one time that the chat ended', (await inGuest(app, told)) === 1)
+  await inGuest(app, `setTimeout(() => [...document.querySelectorAll('a[href*="' + ${JSON.stringify(encodeURIComponent(order.id))} + '"]')].pop().click(), 50) && true`)
+  const linked = await until(async () => (await page.locator('.mw-project-row[aria-current]').innerText()).includes('beacon') && (await page.locator(`.mw-session[data-thread="${order.id}"][aria-current]`).innerText()), 30_000, 'the chat of the link').catch(() => '')
+  check('a link of the captain opens the chat in its project', /from the captain/.test(linked), linked.replace(/\s+/g, ' '))
 } catch (err) {
   check('the check ran to the end', false, err?.message ?? String(err))
   if (app) await shoot(app, 'failure.png').catch(() => undefined)

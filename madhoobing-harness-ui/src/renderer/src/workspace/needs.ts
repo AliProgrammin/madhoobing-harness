@@ -6,6 +6,7 @@ import { needsYou, type Need, type NeedKind } from '@shared/needs'
 import type { T3Thread } from '@shared/t3'
 import { useStore } from '../store'
 import { askForPlan, openChat, openPane, openPlan, openQuestionPage, useChats } from './chats'
+import { projectOf, useCaptain } from './Captain'
 import { answerT3, loadT3, t3Active, useT3, waitOf } from './t3'
 
 export const NEED_ICON: Record<NeedKind, string> = {
@@ -44,7 +45,9 @@ export function useThreads(): T3Thread[] {
 }
 
 export function useNeeds(): Need[] {
-  const projects = useStore((s) => s.projects)
+  const list = useStore((s) => s.projects)
+  const captain = useCaptain()
+  const projects = useMemo(() => (captain ? [captain, ...list] : list), [captain?.path, list])
   const states = useStore((s) => s.states)
   const views = useChats((s) => s.views)
   const threads = useThreads()
@@ -87,7 +90,7 @@ export function answersOf(need: Need): { id: string; label: string; run: () => u
 export async function openNeed(need: Need): Promise<void> {
   const store = useStore.getState()
   const id = need.projectId
-  if (!store.projects.some((p) => p.id === id)) return
+  if (!projectOf(id)) return
   if (need.chat) return openChat(id, need.chat)
   if (id !== store.openId) await store.open(id)
   if (need.kind === 'plan') return openPlan(id)

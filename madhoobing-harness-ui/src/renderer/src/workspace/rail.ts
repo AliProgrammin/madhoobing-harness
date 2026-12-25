@@ -2,6 +2,7 @@
 // chat or a project in it.
 import { create } from 'zustand'
 import { chatsShown, foldRail, moveId, newsAfter, railFrom, railWidth, type Rail } from '@shared/rail'
+import { CAPTAIN } from '@shared/captain'
 import { isFolded } from '@shared/parts'
 import type { T3Thread } from '@shared/t3'
 import { useStore } from '../store'
@@ -110,7 +111,9 @@ export function stepChat(by: 1 | -1): void {
   const { projects, openId } = useStore.getState()
   const { snap } = useT3.getState()
   const now = openId ? shownThread(snap, openId)?.id : undefined
+  const captain = shownThread(snap, CAPTAIN)
   const order = projects.flatMap((p) => listed(threadsOf(snap, p.id), now ?? null).map((t) => ({ projectId: p.id, id: t.id })))
+  if (captain) order.unshift({ projectId: CAPTAIN, id: captain.id })
   if (!order.length) return
   const next = order[(Math.max(0, order.findIndex((o) => o.id === now)) + by + order.length) % order.length]
   openChat(next.projectId, `t3:${next.id}`)

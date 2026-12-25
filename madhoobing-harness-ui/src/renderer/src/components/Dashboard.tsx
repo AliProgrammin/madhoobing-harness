@@ -9,6 +9,7 @@ import { AgentIcon, ProjectIcon } from '../marks'
 import { GROUPS, agentsNow, groupsOf, rank, summary, workNow, type AgentNow, type Group } from '../home'
 import { openChat, openPane, useChats } from '../workspace/chats'
 import { useRail } from '../workspace/rail'
+import { openCaptain, useCaptain, useCaptainState } from '../workspace/Captain'
 import { NEED_ICON, answersOf, openNeed, useChatState, useNeeds, useThreads } from '../workspace/needs'
 import { NEED_LABEL, type Need, type NeedKind } from '@shared/needs'
 import type { Project, ProjectState, UninstallPlan } from '@shared/types'
@@ -255,6 +256,22 @@ function Lane({ project, state, agents, needs }: { project: Project; state?: Pro
   )
 }
 
+/** The captain, above the projects. */
+function CaptainLane(): React.JSX.Element | null {
+  const captain = useCaptain()
+  const st = useCaptainState()
+  if (!captain) return null
+  return (
+    <div className="lane">
+      <div className="lane-head lane-captain" tabIndex={-1} onClick={() => void openCaptain()} {...menuProps(captain.id)}>
+        <ProjectIcon id={captain.id} size={24} />
+        <button className="lane-name">Captain</button>
+        <span className="lane-now" data-state={st?.dot}>{st ? st.text : 'Tell it what you want, and it sends the work to the right projects.'}</span>
+      </div>
+    </div>
+  )
+}
+
 export function Dashboard(): React.JSX.Element {
   const { projects, states, view, set, addProject, scanProjects } = useStore()
   const needs = useNeeds()
@@ -313,6 +330,7 @@ export function Dashboard(): React.JSX.Element {
         </header>
         {view === 'lanes' ? (
           <div className="lanes">
+            <CaptainLane />
             {[...rows].sort((a, b) => rank(a.state, a.agents) - rank(b.state, b.agents)).map((r) => <Lane key={r.p.id} project={r.p} state={r.state} agents={r.agents} needs={r.needs} />)}
           </div>
         ) : (

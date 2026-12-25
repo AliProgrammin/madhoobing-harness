@@ -345,10 +345,11 @@ async function remind(root, host, data) {
   if (event === 'SessionEnd') { fs.rmSync(memo,{force:true}); return clear() }
   if (event === 'UserPromptSubmit') {
     const dir = path.join(root,'.harness/slices'), before = JSON.stringify(seen), prompt = String(data.prompt ?? '')
-    // The end of a background task is no message of the user.
+    // The end of a background task is no message of the user. Another agent can give work, and it can never start a plan.
+    const agent = /^\s*\[T3 Code: [^\]]*not (?:the|from the) user\b/.test(prompt)
     if (!/^\s*(?:\[SYSTEM|<task-notification)/.test(prompt)) {
-      const waiting = stat(dir)?.isDirectory() ? fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => f.slice(0,-3)).filter(name => sliceFacts(root,name)?.word === 'needs you') : []
-      Object.assign(seen,{files:[],made:[],go:goWords.test(prompt),brought:[...new Set([...seen.brought,...waiting])]})
+      const waiting = !agent && stat(dir)?.isDirectory() ? fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => f.slice(0,-3)).filter(name => sliceFacts(root,name)?.word === 'needs you') : []
+      Object.assign(seen,{files:[],made:[],go:!agent && goWords.test(prompt),brought:[...new Set([...seen.brought,...waiting])]})
     }
     const note = [unreadNote(root),cleanNote(root,seen)].filter(Boolean).join('\n\n')
     if (JSON.stringify(seen) !== before) write(memo,seen)

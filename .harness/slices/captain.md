@@ -1,6 +1,6 @@
 # One captain gives out the work of all projects
 
-**Status** ready - a step of the plan in project-list
+**Status** done - 2026-12-25, a step of the plan in project-list
 **Plan** agreed - the user said start on 2026-12-25
 
 **Outcome** The user writes one message. The captain sends each part to its project and tells the user when it is done. It does nothing more.
@@ -19,21 +19,29 @@ Tried on 2026-12-25 with the chat server 0.1.16, on a separate data folder with 
 - Plans and questions stay under "Needs you" and open from their own project.
 - It lives in its own small folder with its own memory, and it searches graphify for people, meetings and decisions.
 
-## Open points for the build
+## How it works
 
-- The server wakes the captain only for the first run, "best effort". The app must also tell it when one of its chats ends again later.
-- The plan guard opens when a message says "start" or "go". A message of the captain must never open it. Only the page or the user does. Hold this with a test.
-- Codex as captain is not tried.
+- `src/shared/captain.ts` has its rules, which chats are its orders and what it hears. `src/core/captain.ts` makes its folder `captain/` in the data folder of the app. Its `docs/MEMORY.md` there is its own.
+- The app looks who sent the last message of each chat. A chat of the captain says "from the captain". When one ends, also a second time or after a restart, the app writes one short note to the captain. T3 Code lets a client send this only as a message of the user, so its first line says who wrote it.
+- The rules alone did not hold a small model: it did the work in its own folder. So Claude Code asks `.claude/guard.mjs` first, which allows only its memory and `graphify query`. Codex has only the rules, and held them in 14 of 14 tries.
+- T3 Code marks each message of an agent. The plan guard of the harness reads that mark, so "start" from the captain opens nothing.
 
 ## Acceptance examples
 
-| Action | Expected | Observed |
+| Action | Expected | Observed on 2026-12-25, in the built app with real models |
 | --- | --- | --- |
-| Give one order for two projects | One chat starts in each, marked "From the captain" | True on a separate server, without the mark |
-| A chat of the captain has a plan or a question | It shows under "Needs you", as for each other chat | |
-| The captain writes "start" to a chat with an open plan | The plan guard stays closed | |
-| Stop the app while a chat works, then open it | The captain knows its open orders | |
+| Give one order for two projects | One chat starts in each, marked "from the captain" | True with Claude Haiku, Claude Sonnet and Codex. One message has both results |
+| A chat of the captain has a plan or a question | It shows under "Needs you", as for each other chat | True: "Plan with 5 decisions", and the chat says "Has a plan for you" |
+| The captain writes "start" to a chat with an open plan | The plan guard stays closed | The captain refused and named the page. A test of the harness holds the guard |
+| Stop the app while a chat works, then open it | The captain knows its open orders | True, also when no project opens: the work went on, and the captain gave the result |
+| Click a chat in an answer of the captain | It opens in its own project | True. Before, the app took the link for a file |
+
+`test/captain.test.ts`, `test/project-list.test.tsx` and step 9 of `scripts/t3-chat-check.mjs` hold this.
+
+Checked on 2026-12-25: 447 of 447 tests, all eight screen checks, and 58 of 60 with real agents. The two others read old words of the list and are corrected. Their next run is in the last step of project-list.
+
+Found on the way and repaired: a click on Answer moved the user back to the Browser tab one second later, also when they had gone on to another tab. Now the app says "The question page is ready" there.
 
 ## Next
 
-Build it after the step before it.
+Nothing. The use by a tester comes with the last step of project-list.

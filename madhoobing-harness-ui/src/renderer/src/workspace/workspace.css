@@ -26,6 +26,14 @@
 .mw-rail{display:flex;flex-direction:column;flex:none;width:clamp(208px,16.4vw,278px);max-width:40%;background:var(--mw-rail);
   min-height:0;overflow:hidden;position:relative}
 .mw-rail-body{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto;padding:11px 9px 6px}
+/* The captain, above the list. */
+.mw .mw-captain{flex:none;width:100%;display:flex;align-items:center;gap:9px;padding:7px 9px;font-weight:610;font-size:13px;line-height:1.35;color:var(--mw-secondary)}
+.mw .mw-captain[aria-current]{background:var(--mw-tint);color:var(--mw-fg)}
+.mw-captain small{display:block;font-weight:440;font-size:11px;color:var(--mw-muted)}
+.mw-captain small[data-status=new]{color:var(--mw-green)}
+.mw-captain small[data-status=waiting]{color:var(--mw-amber)}
+.mw-captain small[data-status=failed]{color:var(--mw-red)}
+.mw-captain+.mw-label{margin-top:9px;padding-top:11px;border-top:1px solid var(--mw-line);border-radius:0}
 .mw .mw-label{flex:none;display:flex;align-items:center;gap:4px;font-size:11px;text-transform:uppercase;
   letter-spacing:1px;font-weight:650;color:var(--mw-muted);padding:4px 6px 4px 3px;margin-bottom:3px;line-height:1.5}
 .mw-label .mw-counter{margin-left:auto}
@@ -141,6 +149,7 @@
 .mw-session-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .mw-session-text small{display:block;font-weight:440;font-size:11px;line-height:1.45}
 .mw .mw-session-text small[data-new]{color:var(--mw-green)}
+.mw-session-text small b{font-weight:600;color:var(--mw-accent)}
 .mw-session-dot,.mw-state-dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--mw-muted)}
 [data-status=working]>.mw-state-dot,.mw-session-dot[data-status=working],.mw-session-dot[data-status=starting],[data-status=starting]>.mw-state-dot{background:var(--mw-accent)}
 [data-status=waiting]>.mw-state-dot,.mw-session-dot[data-status=waiting]{background:var(--mw-amber)}

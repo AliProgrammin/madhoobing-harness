@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Project, ProjectState } from '@shared/types'
 import type { ToolId } from '@shared/layout'
+import { CAPTAIN } from '@shared/captain'
 
 export type View = 'lanes' | 'board'
 
@@ -207,6 +208,7 @@ export const useStore = create<State>((set, get) => ({
   },
 
   refresh: async (id) => {
+    if (id === CAPTAIN) return
     if (refreshing.has(id)) {
       refreshAgain.add(id)
       return refreshing.get(id)

@@ -114,6 +114,8 @@ export interface T3Thread {
   /** The last message or answer. A rename does not count. */
   updatedAt: string
   wait: T3Wait | null
+  /** The captain sent the work of this thread. */
+  captain?: true
 }
 
 /** A thread that the user archived. */
@@ -129,6 +131,8 @@ export interface T3Snapshot {
   agents: T3Agent[]
   /** F169: the folders that the user added to the chats of each project, by Harness project id. */
   folders: Record<string, T3Folder[]>
+  /** The folder of the captain, once it is there. */
+  captain: string | null
 }
 
 /** F169: a folder that the user added to the chats of a project. The agent of each T3 Code
@@ -240,6 +244,9 @@ export interface ShellThread {
   /** Each provider that ran in the thread. */
   providerInstanceHistory?: string[]
   latestUserMessageAt?: string | null
+  /** The last message that the user wrote. A message of another agent does not count. */
+  latestUserAuthoredMessageAt?: string | null
+  latestRunId?: string | null
   latestRunCompletedAt?: string | null
   /** A title that T3 Code makes now, and the result of the last one. */
   titleRegeneration?: unknown
@@ -610,10 +617,10 @@ export function oldTokens(sessions: unknown): string[] {
 }
 
 /** CSS that Harness puts into the T3 Code page: the rail of Harness lists the threads, so the
- *  T3 Code sidebar hides. Brittle: it names the `data-slot` attributes of T3 Code 0.1.16, which
+ *  T3 Code sidebar hides, with its button. Brittle: it names the `data-slot` attributes of T3 Code 0.1.16, which
  *  are not a public API. When they change, the sidebar shows again and nothing else breaks. */
 export const T3_PAGE_CSS = `
-[data-slot="sidebar"],[data-slot="sidebar-gap"],[data-slot="sidebar-container"],[data-slot="sidebar-rail"]{display:none !important}
+[data-slot="sidebar"],[data-slot="sidebar-gap"],[data-slot="sidebar-container"],[data-slot="sidebar-rail"],[data-slot="sidebar-trigger"]{display:none !important}
 `
 
 /* ── file links in a reply ─────────────────────────────────────────────── */

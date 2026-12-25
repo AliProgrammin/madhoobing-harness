@@ -43,6 +43,7 @@ import { FoldAll, ProjectList } from './ProjectList'
 import { setWidth, stepChat, useRail } from './rail'
 import { foldersOf, loadT3, showFolder, shownThread, startT3, t3Active, useT3 } from './t3'
 import { useNeeds } from './needs'
+import { CAPTAIN } from '@shared/captain'
 import './workspace.css'
 
 /** The bar at the bottom: the branch of the project, what waits on the user, the folder of
@@ -210,6 +211,9 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     if (!web && !useT3.getState().snap) void loadT3()
   }, [web])
 
+  // The captain only talks, so its chat has no tools beside it.
+  const solo = project.id === CAPTAIN
+
   // T3 Code installs and starts when the chat is T3 Code; each new project becomes a project of
   // T3 Code.
   useEffect(() => {
@@ -285,6 +289,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'Backquote') {
         e.preventDefault()
         e.stopPropagation()
+        if (solo) return
         const { s, key, now } = stage()
         if (s.parts.chatTab === 'terminal') return showChat()
         const open = now.terminal === 'closed' || isFolded(s.parts, 'stage')
@@ -293,7 +298,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         useChats.setState({ focus: 'chat' })
         return
       }
-      if (!mod || e.altKey || e.shiftKey) return
+      if (!mod || e.altKey || e.shiftKey || solo) return
       if (e.key === '\\') {
         e.preventDefault()
         e.stopPropagation()
@@ -321,6 +326,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       const open = (id: 'files' | 'changes'): boolean => onStage(now, id) && !isFolded(s.parts, 'stage')
       const k = e.key.toLowerCase()
       if (mod && k === 'p') useStore.getState().set('palette', true)
+      else if (solo) return false
       else if (mod && e.shiftKey && k === 'f') {
         reveal(project.id, 'files')
         showSide(tool, 'search')
@@ -352,7 +358,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       const tool = /^Digit([1-4])$/.exec(e.code)?.[1]
       const typing = e.target instanceof Element && !!e.target.closest('input,textarea,select,[contenteditable],.xterm')
       if (e.altKey && !e.metaKey && !e.ctrlKey && tool) {
-        if (typing) return
+        if (typing || solo) return
         e.preventDefault()
         reveal(project.id, TOOL_KEYS[Number(tool) - 1])
       } else if (!typing && !mod && !e.altKey && e.key === '?') {
@@ -381,7 +387,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       window.removeEventListener('keydown', onCapture, true)
       window.removeEventListener('keydown', onKey)
     }
-  }, [projects, project.id, toolProject.id, mac, t3on])
+  }, [projects, project.id, toolProject.id, mac, t3on, solo])
 
   useEffect(() => {
     const hold = (e: KeyboardEvent): void => setHolding(mac ? e.metaKey : e.ctrlKey)
@@ -472,6 +478,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           railWidth={width}
           onRailWidth={setWidth}
           chats={!web}
+          solo={solo}
           waiting={needs.length}
           focus={focus}
           onFocus={setFocus}

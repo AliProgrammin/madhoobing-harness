@@ -125,6 +125,7 @@ export function Stage({
   railWidth,
   onRailWidth,
   chats = true,
+  solo = false,
   waiting,
   focus,
   onFocus,
@@ -143,6 +144,8 @@ export function Stage({
   onRailWidth: (px: number) => void
   /** False when no chat can run here: that part then has the terminal only. */
   chats?: boolean
+  /** True for a chat that has no tools beside it. The choice of the user for the parts stays. */
+  solo?: boolean
   /** How many things wait on the user: the strip of the folded projects shows it. */
   waiting: number
   focus: PanelId
@@ -168,8 +171,8 @@ export function Stage({
   const stage = useRef<HTMLDivElement>(null)
   const [stack, setStack] = useState(false)
   const [moving, setMoving] = useState<{ id: PartId; target: PartId | null; side: 'before' | 'after' } | null>(null)
-  const folded = (id: PartId): boolean => isFolded(parts, id)
-  const inChat = parts.chatTab === 'terminal'
+  const folded = (id: PartId): boolean => (solo && id !== 'rail' ? id === 'stage' : isFolded(parts, id))
+  const inChat = !solo && parts.chatTab === 'terminal'
   const drawer = !inChat && layout.terminal === 'open'
   /** True when a panel can be seen. */
   const visible = (id: PanelId): boolean => {
@@ -331,7 +334,8 @@ export function Stage({
         {folded('chat') && strip('chat')}
         <header className="mw-panehead" hidden={folded('chat')} onPointerDown={startMove('chat')}>
           {grip('chat')}
-          <div className="mw-stage-tabs" role="tablist" aria-label="Chat or terminal">
+          {solo && <span className="mw-pane-title">Chat</span>}
+          <div className="mw-stage-tabs" role="tablist" aria-label="Chat or terminal" hidden={solo}>
             {(chats ? (['chat', 'terminal'] as const) : (['terminal'] as const)).map((t) => (
               <button
                 key={t}
@@ -348,7 +352,7 @@ export function Stage({
               </button>
             ))}
           </div>
-          <span className="mw-pane-tools">{fold('chat')}</span>
+          {!solo && <span className="mw-pane-tools">{fold('chat')}</span>}
         </header>
         {/* The page of T3 Code keeps its size behind the Terminal: a page with no size draws its text
             at a wrong width when it shows again. */}
@@ -371,7 +375,7 @@ export function Stage({
         />
       )}
 
-      <div className="mw-stage" ref={stage} {...part('stage')} style={{ order: place('stage'), flexGrow: alone ? 1 : 1 - chatShare }}>
+      <div className="mw-stage" ref={stage} hidden={solo} {...part('stage')} style={{ order: place('stage'), flexGrow: alone ? 1 : 1 - chatShare }}>
         {folded('stage') && strip('stage')}
         <div className="mw-panes" hidden={folded('stage')}>
           {pinned && (
