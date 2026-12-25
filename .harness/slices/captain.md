@@ -2,6 +2,7 @@
 
 **Status** done - 2026-12-25, a step of the plan in project-list
 **Plan** agreed - the user said start on 2026-12-25
+**User test** passed on 2026-12-25 - Codex (gpt-6.1-terra), 2 of the 8 journeys of project-list, nothing open
 
 **Outcome** The user writes one message. The captain sends each part to its project and tells the user when it is done. It does nothing more.
 
@@ -38,10 +39,10 @@ Tried on 2026-12-25 with the chat server 0.1.16, on a separate data folder with 
 
 `test/captain.test.ts`, `test/project-list.test.tsx` and step 9 of `scripts/t3-chat-check.mjs` hold this.
 
-Checked on 2026-12-25: 447 of 447 tests, all eight screen checks, and 58 of 60 with real agents. The two others read old words of the list and are corrected. Their next run is in the last step of project-list.
+The results of the checks are in project-list.
 
 Found on the way and repaired: a click on Answer moved the user back to the Browser tab one second later, also when they had gone on to another tab. Now the app says "The question page is ready" there.
 
 ## Next
 
-Nothing. The use by a tester comes with the last step of project-list.
+Nothing.

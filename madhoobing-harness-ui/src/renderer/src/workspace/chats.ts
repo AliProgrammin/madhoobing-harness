@@ -281,6 +281,16 @@ export const useChats = create<ChatState>((set, get) => ({
   },
 }))
 
+// A project opens some seconds before its first T3 Code thread is there. A tool that the user opened in
+// that time, such as a question page, stays when the thread comes.
+useT3.subscribe(({ snap }, before) => {
+  if (!snap || snap === before.snap) return
+  for (const id of new Set(snap.threads.flatMap((t) => t.projectId ?? []))) {
+    const { [`t3:${id}`]: early, ...layouts } = useChats.getState().layouts
+    if (early) useChats.setState({ layouts: { [`t3:${shownThread(snap, id)!.id}`]: early, ...layouts } })
+  }
+})
+
 const layoutTimers = new Map<string, ReturnType<typeof setTimeout>>()
 /** When each command of the agent started, by tool id, for the head of the Terminal. */
 const runStarts = new Map<string, number>()

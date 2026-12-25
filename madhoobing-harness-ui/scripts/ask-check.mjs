@@ -76,7 +76,7 @@ const status = async (dir, id) => /^\*\*Status\*\* (.*)$/m.exec(await text(dir, 
 
 let app
 try {
-  app = await electron.launch({ ...(BIN ? { executablePath: BIN, args: [] } : { args: [ROOT] }), env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud } })
+  app = await electron.launch({ ...(BIN ? { executablePath: BIN, args: [] } : { args: [ROOT] }), env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BROWSER: 'none' } })
   const page = await app.firstWindow()
   page.setDefaultTimeout(15_000)
   const errors = []

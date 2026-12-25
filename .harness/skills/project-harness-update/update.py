@@ -14,7 +14,7 @@ TEST = '.harness/test/harness.test.mjs'
 trial = '--try' in sys.argv
 subject = 'lean-harness: ' + (os.environ.get('SUBJECT') or 'the current harness files')
 names = [a for a in sys.argv[1:] if not a.startswith('--')] or [p.parent.parent.name for p in sorted(PROJECTS.glob('*/.harness/setup.mjs'))]
-env = {**os.environ, 'NO_BROWSER': '1', 'INTERROGATOR_BIN': '/usr/bin/false'}
+env = {**os.environ, 'INTERROGATOR_BIN': '/usr/bin/false'}
 
 
 def run(cmd, cwd):

@@ -1,6 +1,6 @@
 # The app 0.8.1 brings the harness that cleans up and keeps a review page open
 
-**Status** done - The harness is in 12 projects, and the app 0.8.1 is built. Its install waits for a word of the user.
+**Status** done - The harness is in 12 projects. The app 0.9.0 took the place of 0.8.1 on 2026-12-25.
 
 **Plan** agreed - the user said start on 2026-12-25, on the report page. The user wants agents that start in a project to "understand and remove dead code, or at least in the plan say something about it"
 

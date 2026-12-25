@@ -1,7 +1,8 @@
 # An old project or folder moves into the harness, with its notes in order
 
-**Status** done - 2026-12-25. The tester comes with the last step of project-list
+**Status** done - 2026-12-25, a step of the plan in project-list
 **Plan** agreed - the user said start on 2026-12-25
+**User test** passed on 2026-12-25 - Codex (gpt-6.1-terra), 1 of the 8 journeys of project-list. The yes on the page came from outside the tester, nothing else is open
 
 **Outcome** The user picks an old folder. After one page with before and after, its rules, decisions and open work are in the places of the harness, and no file is lost.
 

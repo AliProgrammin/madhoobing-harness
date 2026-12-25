@@ -75,7 +75,9 @@ const OPENCODE = hasCli('opencode')
 /** The OpenCode processes of this Mac. The ones that the check started must stop with it. */
 const openCodePids = () => {
   try {
-    return execFileSync('pgrep', ['-f', 'opencode'], { encoding: 'utf8' }).trim().split('\n').filter(Boolean)
+    // The program itself, not each command line that has its name.
+    const rows = execFileSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8' }).split('\n').map((r) => /^\s*(\d+)\s+(\S+)/.exec(r))
+    return rows.filter((m) => m && path.basename(m[2]) === 'opencode').map((m) => m[1])
   } catch {
     return []
   }
@@ -245,7 +247,7 @@ async function throughOnboarding(app) {
 async function launch() {
   // F168: a scratch state folder of OpenCode, whose last model is an OpenAI model of the login of
   // OpenCode. Harness starts a new OpenCode thread on the last model of OpenCode.
-  const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, HARNESS_NOTIFY_LOG: NOTES, XDG_STATE_HOME: ocState } })
+  const app = await electron.launch({ args: [ROOT], env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BROWSER: 'none', HARNESS_NOTIFY_LOG: NOTES, XDG_STATE_HOME: ocState } })
   // The lines of the T3 Code part of the main process, for a failure.
   const log = (d) => String(d).split('\n').filter((l) => l.includes('[t3]')).forEach((l) => console.log(`     main: ${l}`))
   app.process().stdout?.on('data', log)
@@ -662,7 +664,7 @@ try {
   await fs.writeFile(settingsFile, JSON.stringify({ ...JSON.parse(readFileSync(settingsFile, 'utf8')), defaultRuntimeMode: 'full-access' }, null, 2))
   ;({ app } = await launch())
   page = await app.firstWindow()
-  await page.locator('.lane', { hasText: 'Captain' }).click()
+  await page.locator('.lane-captain').click()
   await until(() => composer(app), 120_000, 'the composer of the captain')
   await page.waitForTimeout(1500)
   const captainDir = path.join(ud, 'captain')
@@ -684,7 +686,7 @@ try {
   check('the captain wrote no file of its own', files() === ownFiles, files())
   await until(async () => (await orders()).every((t) => t.status === 'completed'), TURN, 'the end in beacon')
   await page.waitForTimeout(6000)
-  await page.locator('.lane', { hasText: 'Captain' }).click()
+  await page.locator('.lane-captain').click()
   const told = `document.body.innerText.split('The Harness app writes this').length - 1`
   await until(() => inGuest(app, told), 60_000, 'the note of the app')
   await page.waitForTimeout(10_000)

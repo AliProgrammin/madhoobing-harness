@@ -1,7 +1,8 @@
 # One captain for all projects, and a project list that folds
 
-**Status** working - Steps 1 to 4 of 7 are done. Now graphify, then check and install, then clean up
+**Status** working - Steps 1 to 5 and the checks are done. Now the install of 0.10.0
 **Plan** agreed - the user said start on 2026-12-25
+**User test** passed on 2026-12-25 - Codex (gpt-6.1-terra), 8 journeys, nothing open
 **Rounds** 3 of 3
 
 **Outcome** Ali says one time what he wants, and the right projects start to work. He points at a part of a deck or a sheet, and it changes in front of him.
@@ -66,8 +67,24 @@ The other parts have their own slices: [captain](captain.md), [adopt](adopt.md) 
 | Archive a chat that works | Not possible | True: the menu line is gray and says why |
 | Press Cmd+2 while you type in the chat | The second project opens | True: the page of the chat gives the key to the app |
 
+## Checks on 2026-12-25
+
+| What | Result |
+| --- | --- |
+| Types, lint and tests of the app | Clean, 449 passed |
+| The eight screen checks (`npm run check`) | 307 of 307 steps |
+| The chat with real agents (`npm run check:agents`) | 64 of 64 steps |
+| A tester that did not build it, 8 journeys in the built app | All right: chats, captain, sheet, deck and letter, plan page, old notes, videos and changes, small and large window |
+| Pictures at 1080, 1440 and 1720 px | Right |
+
+The tester and the checks found these, and all are repaired:
+
+- A plan page that opened from the home page went back to the Work tab when the first chat started.
+- Text that a person typed while a file was saved counted as saved. Now each save waits for the one before it.
+- The gaps of the Office server, in [office-files](office-files.md).
+
+**A mistake of the check:** a test copy opened the plan of a made-up project, "old-bakery", in the browser of the user, and it was answered there. The switch `NO_BROWSER` does nothing. All checks use `INTERROGATOR_BROWSER=none` now.
+
 ## Next
 
-Steps 1 to 4 are committed. Step 5 is in the graphify project, in its own slice. Step 1 is built in `src/shared/rail.ts`, `src/renderer/src/workspace/rail.ts` and `ProjectList.tsx`.
-
-Checked on 2026-12-25: 441 tests, also against the real chat server, and the eight screen checks. The list was looked at in 1080, 1440 and 1720 px. A defect came out: the page of the chat took the pointer while a line was dragged over it. `Stage.tsx` now turns the page off while a line moves.
+Install 0.10.0 with `scripts/install-app.mjs`. Then the captain gets the place of the graph in its own memory. The old Inbox is gone, with a copy in `.harness/state/inbox-backup/`. The old app 0.8.0 stays in `dist/backup/`.

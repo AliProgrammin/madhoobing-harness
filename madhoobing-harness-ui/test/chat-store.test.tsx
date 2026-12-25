@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultParts } from '../src/shared/parts'
 import { Workspace } from '../src/renderer/src/workspace/Workspace'
 import { defaultLayout, pinTab, showTool } from '../src/shared/layout'
-import { openInChanges, openTarget, useChats } from '../src/renderer/src/workspace/chats'
+import { layoutOf, openInChanges, openTarget, reveal, shownKey, useChats } from '../src/renderer/src/workspace/chats'
 import { Search } from '../src/renderer/src/workspace/Search'
 import { useStore } from '../src/renderer/src/store'
 import { useT3 } from '../src/renderer/src/workspace/t3'
@@ -546,12 +546,19 @@ describe('the new workspace', () => {
     expect(container.querySelector('.t3-chat .t3-wait')?.textContent).toContain('Starting a chat in Beacon')
     expect(container.querySelector('.t3-chat button')).toBeNull()
 
+    // The user opens a page while the chat starts.
+    await act(async () => reveal('beacon', 'browser'))
     // The main process pushes the new thread: the composer of T3 Code shows, with no click.
     const fresh: T3Thread = { id: 'th-auto', projectId: 'beacon', title: 'New thread', status: 'idle', agent: 'Claude', updatedAt: '2026-12-15T11:00:00Z', wait: null }
     const snap = t3snap()
     await act(async () => useT3.getState().apply({ ...snap, threads: [fresh, ...snap.threads], current: { beacon: 'th-auto' } }))
     await act(async () => new Promise((r) => setTimeout(r, 0)))
     expect(container.querySelector('[data-panel-frame="chat"] webview')?.getAttribute('src')).toBe('http://127.0.0.1:4555/env1/th-auto')
+    // That page stays, and the next chat of the project starts with its own tools.
+    const tab = (): string => layoutOf(useChats.getState(), shownKey(useChats.getState(), 'beacon')).tab
+    expect(tab()).toBe('browser')
+    await act(async () => useT3.getState().apply({ ...snap, threads: [{ ...fresh, id: 'th-2' }, fresh, ...snap.threads], current: { beacon: 'th-2' } }))
+    expect(tab()).toBe('work')
     expect(calls.filter((c) => c.startsWith('t3:ensure'))).toEqual(['t3:ensure:beacon'])
     expect(calls.some((c) => c.startsWith('t3:create'))).toBe(false)
   })

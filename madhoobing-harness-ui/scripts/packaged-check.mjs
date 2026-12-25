@@ -43,7 +43,7 @@ try {
   app = await electron.launch({
     executablePath: path.join(bundle, 'Contents/MacOS/Harness'),
     args: [],
-    env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BIN: '/usr/bin/false', NO_BROWSER: '1' },
+    env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BIN: '/usr/bin/false', INTERROGATOR_BROWSER: 'none' },
   })
   const page = await app.firstWindow()
   page.setDefaultTimeout(20_000)

@@ -19,7 +19,7 @@ process.on('message', (m) => {
 })
 process.on('disconnect', () => process.exit(0))
 fs.appendFileSync(log, JSON.stringify({ start: process.env.AIWS_EMBED, port: process.env.PORT }) + '\\n')
-process.send({ ready: true, port: 4567 })
+process.send({ ready: true, port: 4567, key: 'k1' })
 `
 let root: string
 let user: string
@@ -48,7 +48,7 @@ afterEach(() => {
 it('starts one server, and names a folder only when a file of it opens', async () => {
   const one = project('one'), two = project('two')
   const [a, b] = await Promise.all([open(one, 'a.pptx'), open(one, 'a.pptx')])
-  expect(a.url).toBe(`http://127.0.0.1:4567/?file=${encodeURIComponent(path.join(one.path, 'a.pptx'))}`)
+  expect(a.url).toBe(`http://127.0.0.1:4567/?key=k1&file=${encodeURIComponent(path.join(one.path, 'a.pptx'))}`)
   expect(b.url).toBe(a.url)
   await open(two, 'a.pptx')
   expect(told()).toEqual([{ start: '1', port: '0' }, { folders: [one.path] }, { folders: [one.path, two.path] }])

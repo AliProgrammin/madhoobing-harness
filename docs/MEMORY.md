@@ -4,7 +4,7 @@ Keep only decisions that change future work. One decision per line with the reas
 
 - This repository is public (user, 2026-12-09). Never commit a secret, a company plan or a customer name. GitHub starts with one clean commit of 2026-12-25. The local branches `full-history-2026-12-25` and `public-history-2026-12-25` and the tag `old-harness` have such names: never push them.
 - No lock-in (user, 2026-12-24): a clone of a project has the full harness. The app only shows it, so no feature of the harness may need the app. Nothing is installed for the whole computer.
-- 2026-12-24: one harness for each kind of project. The old types Market, Finance and People are gone, because `docs/` grows with what a project needs.
+- One harness for each kind of project, because `docs/` grows with what a project needs.
 - The source of the harness is the template folder `Harness Studies/Harness-Features`, with its own Git. `npm run embed` copies it to `resources/lean`. A change by hand in the copy is lost.
 - A new harness goes to every project, also while an agent works there (user, 2026-12-24), because only harness files change. Skill: `project-harness-update`.
 - Replace the installed app only when the user said so for that work, with a backup, no working chat and no open review page. A page that an older harness opened ends with the app. Skill: `project-release`.
@@ -12,13 +12,12 @@ Keep only decisions that change future work. One decision per line with the reas
 - Look (user): dark only. Projects, chat and tools are three parts that the user moves and folds, and the app never changes a part by itself. Home has "Needs you" on the left and one row for each project on the right. No number on the Dock icon.
 - Agents in the chat run with full access and no question before a command (user, 2026-12-22).
 - T3 Code is the chat: one fixed version that only moves forward, in the app's own data. `~/.t3` is never touched. Its protocol is not public, so a contract test guards it. A message goes only to the provider that the user picked, also for a title. The app's own chat is the reserve.
+- The captain only sends work to projects (user, 2026-12-25). It has its own folder in the data of the app, and a guard, because the rules alone did not hold a small model.
+- The Office view is a built copy of the user's own private editor, outside Git. Without the copy the app shows plain files.
 - The web version serves project files and previews from their own addresses with a token in the path, so a project page cannot act as the app.
 - Interrogator is our own copy in a private repository (`plannotator/`). It runs from a built copy in `~/.local/share`, never from the work folder, because a build there hid two wrong imports. Never push to the original project.
-- A project has one open review page, and new requests join it. An HTML mock is always its own full page. The agent picks the fields of each question. All live streams of a page go through `openSharedEventSource`, because a browser allows six connections for one address.
-- 2026-12-25: a review page never ends by itself. It has its own process, so it stays when its tab sleeps, its chat ends or the app stops.
-- 2026-12-25 (user): an agent that starts in a project knows what is left over there, and each plan has a clean-up step.
-- 2026-12-24: few checks that use the built app as a person does, in place of 53 scripts. Add a step to one of them before you write a new script.
-- Browser tests never use Brave (user, 2026-12-22).
+- A project has one open review page, and new requests join it. An HTML mock is always its own full page. The agent picks the fields of each question. It has its own process and never ends by itself, so it stays when its tab, chat or app stops. All live streams of a page go through `openSharedEventSource`, because a browser allows six connections for one address.
+- Few checks that use the built app as a person does, not many scripts: add a step to one of them first. Never in Brave (user, 2026-12-22).
 - The user lets the agent trust the Codex hooks of the harness projects. Run `trust-codex-hooks.mjs --yes` after an update that changes `.codex/hooks.json`, with `CODEX_HOME` not set.
 - Never touch the user's own Orbit folder, `~/Documents/Projects/orbit`.
-- Lesson (2026-12-24): a new row or button passed its test but was not visible at the window size of the user. Look at a picture at 1080, 1440 and 1720 px before you say that a screen works.
+- Lesson (2026-12-24): a new row or button passed its test but was not visible at the window size of the user. Look at a picture at 1080, 1440 and 1720 px, and at a page of 415 px as in the app, before you say that a screen works.

@@ -491,10 +491,19 @@ export function replaceText(s: Session, d: Doc, text: string): void {
 
 export const viewDoc = (v: EditorView): string | undefined => (v.dom as HTMLElement & { harnessPath?: string }).harnessPath
 
-/** Write the tab's text to disk. A file an agent wrote since it was read asks first. */
-export async function save(s: Session, path: string, force = false): Promise<void> {
+const saves = new WeakMap<Doc, Promise<void>>()
+/** Write the tab's text to disk. A file an agent wrote since it was read asks first. A second save waits for
+ *  the first one, else it takes the write of the first one for a change by another program. */
+export function save(s: Session, path: string, force = false): Promise<void> {
   const d = s.docs.get(path)
-  if (!d?.state || !d.editable) return
+  if (!d) return Promise.resolve()
+  const next = (saves.get(d) ?? Promise.resolve()).then(() => writeTab(s, d, path, force))
+  saves.set(d, next.catch(() => undefined))
+  return next
+}
+
+async function writeTab(s: Session, d: Doc, path: string, force: boolean): Promise<void> {
+  if (!d.state || !d.editable) return
   if (!force && d.stamp !== null) {
     const st = await window.harness.files.stamps(s.id, [path])
     const now = st.ok ? st.data[path] : null
@@ -513,11 +522,11 @@ export async function save(s: Session, path: string, force = false): Promise<voi
       return
     }
   }
-  const text = textOf(d.state)
-  const r = await window.harness.files.write(s.id, path, text)
+  const { doc } = d.state
+  const r = await window.harness.files.write(s.id, path, textOf(d.state))
   if (!r.ok) return saveFailed(s, d, r.error)
-  d.saved = d.state.doc
-  d.dirty = false
+  d.saved = doc
+  d.dirty = !d.state.doc.eq(doc) // the person can type while the file is written
   d.notice = null
   const st = await window.harness.files.stamps(s.id, [path])
   d.stamp = st.ok ? (st.data[path] ?? null) : null

@@ -18,6 +18,8 @@ import { host } from './host.js'
 interface Server {
   child: ChildProcess
   port: number
+  /** The server answers only a page that has it. */
+  key: string
   folders: string[]
 }
 let server: Promise<Server> | null = null
@@ -92,8 +94,8 @@ async function start(built: string): Promise<Server> {
     server = null
     host().send('office:stopped')
   })
-  const { port } = await said<{ port: number }>(child, 'port')
-  return { child, port, folders: [] }
+  const { port, key } = await said<{ port: number; key: string }>(child, 'port')
+  return { child, port, key, folders: [] }
 }
 
 /** The built copy, or null when this app has none. */
@@ -119,5 +121,5 @@ export async function open(project: Project, rel: string): Promise<OfficePage> {
     s.child.send({ folders: s.folders })
     await heard
   }
-  return { url: `http://127.0.0.1:${s.port}/?file=${encodeURIComponent(file)}`, tool: `"${data('office')}"` }
+  return { url: `http://127.0.0.1:${s.port}/?key=${s.key}&file=${encodeURIComponent(file)}`, tool: `"${data('office')}"` }
 }

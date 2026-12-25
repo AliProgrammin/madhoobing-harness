@@ -9,6 +9,7 @@ Facts only. The method is in the verify skill, and it wins when two lines differ
 - **In a browser:** `npm run web -- --projects <folder> --port 8080`. The first visit asks for the token in `~/.harness-ui/setup-token`. The keys there use Ctrl, not Cmd.
 - **Test data:** `makeFixture()` in `scripts/_fixture.mjs` makes a project with slices, pictures and one commit. Each `scripts/*-check.mjs` shows one part of the app in use. `CHECK_SHOTS=<folder>` keeps pictures.
 - **Real agents cost quota.** For a check that lets an agent write, set both `HARNESS_CLAUDE_BIN` and `HARNESS_CODEX_BIN` to a small stand-in script. Set `INTERROGATOR_BIN=/usr/bin/false` when no review page may open.
+- **An agent in a chat opens its review page in the browser of the user**, also from a test copy. Always start the copy with `INTERROGATOR_BROWSER=none`. On 2026-12-25 the user got a plan of a made-up project and answered it, because `NO_BROWSER` does nothing.
 - **No second download:** `HARNESS_T3_BIN` names the installed T3 Code, in `~/Library/Application Support/madhoobing-harness-ui/t3/runtime/`.
 - **Breaks easily:** a window of 1080 px, a file that another program changes while it is open, a project folder that is gone, a page that closes itself, a paste of a picture in the terminal, and a second chat of the same project.
 - **Paste in the terminal:** send it to `.xterm-helper-textarea`. A test that sends it to the box around it passes and proves nothing.

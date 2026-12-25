@@ -27,6 +27,6 @@ The work folder is `plannotator/`. The user's copy is a built folder in `~/.loca
 
 1. Commit in `plannotator/` with its tests green.
 2. Make a **new** folder: `git -C plannotator worktree add ~/.local/share/interrogator-<n> <commit>`. In it run `bun install`, `bun run build:review`, then `bun run build:hook`. The hook build takes the page of the review build, so the order matters.
-3. Start one plan from the new folder with `NO_BROWSER=1`, and look at a picture of the page.
+3. Start one plan from the new folder with `INTERROGATOR_BROWSER=none`, and look at a picture of the page.
 4. Point `~/.local/bin/interrogator` to the new folder, and change the version number in it.
 5. Remove the older folder only when no page runs from it. An open page reads its files from there, and a page without its files loses the answers.

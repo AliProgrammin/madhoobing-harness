@@ -119,7 +119,7 @@ export async function dataFolder(...fixtures) {
 export async function openApp(ud, env = {}) {
   const app = await electron.launch({
     args: [ROOT],
-    env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BIN: '/usr/bin/false', NO_BROWSER: '1', HARNESS_OFFICE: '', ...env },
+    env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BIN: '/usr/bin/false', INTERROGATOR_BROWSER: 'none', HARNESS_OFFICE: '', ...env },
   })
   const page = await app.firstWindow()
   page.setDefaultTimeout(15_000)
