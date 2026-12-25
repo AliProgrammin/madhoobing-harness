@@ -1,50 +1,39 @@
 # The best design skill, a faster browser tool, and results that you are proud of
 
-**Status** working - Step 1, the contest
+**Status** working - All projects have the new skills. The app with them is in its last checks
 **Plan** agreed - the user said start on 2026-12-25
-**Rounds** 1 of 3
+**User test** not needed - no screen of the app changed. Claude and Codex were tried in a fresh project, and each opened the right skill
 
 **Outcome** Agents in all projects make better screens and finish sooner, and each change is proven before it goes in.
 
-## Plan
+## What won
 
-You asked for three things on 25 December: a contest of four design skills, a look at the browser tool of Vercel, and a rule that makes an agent aim for a great result. This is one plan for all three. You are needed one time in the middle, for your ranking.
+- **Claude designs with `impeccable`.** The user ranked its page best. In [design-contest](design-contest.md) are the numbers.
+- **Codex keeps `frontend-design`.** With Codex it made better pages than the winner: 86.0 against 81.7 of 100, on average of three builds each.
+- **Each agent drives a page with `agent-browser`**, about a third faster than before: [browser-tool](browser-tool.md).
+- **The rule for great results stays out**, because it cost 13 percent more time for equal results: [proud-result](proud-result.md).
 
-1. **The contest.** Five projects get the same request: build the look and feel of a platform, with no function. Four projects have one design skill each: the one of Anthropic, ui-ux-pro-max, impeccable and taste-skill. The fifth has none, so we see if a skill helps at all. The agent gets no hint. It finds the skill in the `AGENTS.md` of its project, as in real work.
-2. **The scores.** Claude and Codex each build with every skill, two times, because one good page can be luck. Then I measure each result: time, tokens, how fast the page loads, contrast, faults in the browser, a small phone, and pages with no data or with an error. Claude and Codex rank all of them without the names.
-3. **Your ranking.** You get one page with five designs, A to E, at full size. You click on what you like or not, and put them in order. After that you see the names and all numbers, so that a name does not change your view.
-4. **The rule for great results.** An agent with the rules of today and an agent with the new rule do the same tasks. The rule goes in only when its results are better. The text is below.
-5. **The browser tool.** On a small shop page it needed 20 seconds and our tool 34, both with the right answer 3 of 3 times. I try the hard cases now: many pages, a sign-in, and Codex. It takes the place of our tool only when it is right as often and faster.
-6. **All projects get what won.** The harness, the 12 projects and the app get it together, with one update.
-7. **Clean up.** The test projects, the copies of the skills and the tool that lost go. The numbers stay in this file.
+## The answers of the user, 2026-12-25
 
-**The new rule for all agents:**
+- Best: B, which is `impeccable`. Second: C, which is `frontend-design`. Both were built by Claude.
+- Not for a customer: no skill, `taste-skill`, `ui-ux-pro-max`.
+- The winner brings its own program: take its text only, and prove it. "If not proven we might have to take the full thing."
 
-> **Make the result something the user is proud to show.** The plan decides how much you build. Inside it, finish the thing. "Minimum" is about code, never about the result.
->
-> - **It fits the whole.** Before you build, look at how the product does the nearest thing. Use the same words, places and behavior. If the new part makes an old one strange or double, solve that in the plan.
-> - **It is complete.** A person who sees it for the first time reaches the result without help, also with no data, while it loads and when it fails.
-> - **Its tests matter.** Write the test that fails when the user would be hurt. One of those is worth more than ten that repeat the code.
+## Decided by the agent, with rules written before the builds
 
-"Build the minimum" becomes "Write the minimum code", so that the two rules agree.
+1. The short text was not proven with Claude: 79 and 78 points, against 90, 90 and 87 for the full skill. So the full skill went in.
+2. A version with fewer steps was not proven either: 85 and 82, against 92, 88 and 83.
+3. Codex keeps the older skill when it is at least 3 points better in three builds. It was 4.3 points better.
 
-**I decided:**
+## How the winner is in the harness
 
-- Steps 4 and 5 run beside the contest, because they do not need you.
-- Two of the skills bring their own programs. I read these first. They run only in their test project, and nothing is installed for the whole computer.
-- If the winner needs such a program or a check at the end of each turn, your ranking page says what that costs in each project. You decide there.
-- Your global rules for Codex say "Use Brave for every browser step". Later you said that tests may not use Brave. I change the line to: "Use Brave for a website where I am signed in. Tests use the browser that Playwright installs."
-
-**Costs money or cannot be undone:** I buy nothing, and no skill may call a paid service. The contest is 20 builds on your Claude and Codex plans. I do one first. If it uses more than 3 dollars of the plan, each skill builds one time and not two. Everything can go back with Git.
-
-## Questions
-
-**What do the agents build in the contest?** The user answered on 2026-12-25: "A made-up platform for boat trips: the public page, the booking and the day of the owner".
-
-**How much longer may an agent work when the result is better?** The user answered on 2026-12-25: "Up to a quarter longer - A task of 20 minutes takes 25 at most. If the rule needs more, I make it shorter and test it again.".
-
-**May a new version of the app go in while a review page is open?** The user answered on 2026-12-25: "Yes, when no agent works in the app - You get each version at once. The app is away for some seconds, also when you read a page in it at that moment." The note: "we need to release new things". Version 0.10.0 went in at once.
+- All text of the maker stays. Only the start of its program, the places of its files and the page for questions differ. Its live page, its hooks, its account, its paid pictures and the way that starts from a picture of the whole page are out.
+- `run.mjs` loads one fixed version of its program into `.harness/state` and checks its fingerprint. Nothing goes in the home folder, and nothing about the project goes out.
+- One build with this final version got 91 of 100, against 88, 85 and 78 for the version of the maker in the same judging. That is one build, so it shows "as good", not "better".
+- Found in the last try: on a slow network the first command waited without a word until the agent stopped it. `load.mjs` now loads both programs in a process of its own, and the command says after a minute that the agent can go on.
+- For a newer version: `project-harness-update` shows it.
 
 ## Next
 
-After the start: write the request for the agents and one run of the contest. The facts that are known are in [browser-tool](browser-tool.md), [design-contest](design-contest.md) and [proud-result](proud-result.md).
+1. Install the app with the new harness, and look at it one time.
+2. Clean up the test projects and the copies of the skills.

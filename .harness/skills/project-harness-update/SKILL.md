@@ -21,4 +21,6 @@ The source is the template folder, `~/Documents/Harness Studies/Harness-Features
 5. When `.codex/hooks.json` changed, run `env -u CODEX_HOME node scripts/trust-codex-hooks.mjs --yes` in `madhoobing-harness-ui`. The user allowed it for the projects in the list of the app. Each other project needs a new yes.
 6. Run `npm run embed` in `madhoobing-harness-ui`, run `npm test`, and commit the copy.
 
+A newer version of the design skill: `impeccable.py` in this folder brings the text of its maker into the template, and its first lines show the steps. Try one build in a fresh project before all projects get it.
+
 Done: the script prints no `NOT COMMITTED` and no `ERROR`, and `npm run embed` leaves `git status` clean. The installed app gets the copy with the next `project-release`.

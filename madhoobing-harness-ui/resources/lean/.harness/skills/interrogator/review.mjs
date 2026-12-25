@@ -483,7 +483,7 @@ async function serve(bin,folder,docs,{title,kind,port:address,tabs,note,shown,ad
   process.off('SIGTERM',stop)
   if (fs.existsSync(path.join(folder,'replaced'))) replaced()
   if (more && !failure && !fs.existsSync(result)) return {more}
-  if (failure || !session || !fs.existsSync(result)) throw Object.assign(Error(failure || 'No verified response for this document.'),{final:interrupted || !!session})
+  if (failure || !session || !fs.existsSync(result)) throw Object.assign(Error(failure || !session && output.trim().split('\n').at(-1) || 'No verified response for this document.'),{final:interrupted || !!session})
   return {code}
 }
 

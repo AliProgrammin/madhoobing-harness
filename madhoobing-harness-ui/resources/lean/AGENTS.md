@@ -47,8 +47,9 @@ Each skill is a folder in `.harness/skills/`. Open its `SKILL.md` before the wor
 - `adopt` - put the old notes, rules, tasks and folders of an old project in order
 - `upkeep` - repair slow work, clean up dead code, flaky tests and loose work as a part of each plan, and write or correct a document in `docs/`
 - `wireframe-rounds` - gray wireframes first, when a screen layout is not settled
-- `frontend-design` - a new screen design or a redesign, also as a proposal, but not a small change
-- `playwright-cli` - drive a page in the browser that Playwright installs, never in Brave
+- `impeccable` - in Claude Code: a new screen design or a redesign, also as a proposal, and to check or polish a screen, but not a small change
+- `frontend-design` - the same in each other agent
+- `agent-browser` - drive a page in a clean browser with no window, never in Brave
 - `architecture-diagrams` - a diagram of a system
 - `technical-writing` - a guide, a reference or a readme
 - `unslop` - copy that other people read

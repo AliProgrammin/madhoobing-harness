@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import test from 'node:test'
+import { describe, test as nodeTest } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,6 +9,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const read = file => fs.readFileSync(path.join(root, file), 'utf8')
+
+// The tests wait most of the time for small programs. So each one is a process of its own, four at a time: at its
+// end this file starts itself again for each test, with the name of that test.
+const only = process.env.HARNESS_TEST, tests = []
+function test(name, ...rest) {
+  if (only) return name === only && nodeTest(name, ...rest)
+  assert.ok(!tests.some(t => t.name === name), 'Two tests have the name: ' + name)
+  tests.push({name,skip:rest.length > 1 && rest[0].skip})
+}
 
 test('shared skills and instructions resolve from this checkout', () => {
   assert.equal(read('CLAUDE.md').split(/\r?\n/)[0], '@AGENTS.md')
@@ -31,12 +40,10 @@ test('shared skills and instructions resolve from this checkout', () => {
 
 test('project QA, design and diagram resources are available locally', () => {
   const skills = '.harness/skills/'
-  const qa = read(skills + 'playwright-cli/SKILL.md')
-  assert.match(read(skills + 'verify/SKILL.md'), /playwright-cli/)
-  for (const [, file] of qa.matchAll(/\]\((references\/[^)]+)\)/g)) {
-    assert.ok(read(skills + 'playwright-cli/' + file).length)
-  }
+  assert.match(read(skills + 'agent-browser/SKILL.md'), /node \.harness\/browser\.mjs open/)
+  assert.match(read(skills + 'verify/SKILL.md'), /agent-browser/)
   assert.ok(read(skills + 'frontend-design/LICENSE.txt').includes('Apache License'))
+  assert.ok(read(skills + 'impeccable/LICENSE').includes('Apache License'))
   for (const file of ['scripts/generate.py', 'scripts/setup.sh', 'requirements.txt', 'src/examples/aws-architecture.py', 'docs/icon-reference.md']) {
     assert.ok(read(skills + 'architecture-diagrams/' + file).length)
   }
@@ -150,9 +157,9 @@ test('skills and the property checker match their recorded snapshots', () => {
     // Local copy has explicit invocation and reads Unslop directly at .harness/skills/unslop.
     ".harness/skills/technical-writing": "e81e65af2be97f9c7f5b2df486b3d24730e8ccc63c52fcc0970c49064904a4b0",
     ".harness/skills/unslop": "9e0d0bba5e154b36cdaa50e0cc0ceb24d8b88031445e625b896a3e9cc6d796cf",
-    ".harness/skills/playwright-cli": "3363eeba9c4e7ec9b5f5b807f4d6631f6515e7905263f2885f59f53ae0e81453",
     ".harness/skills/frontend-design": "d43ace63d22e3502ab5c53b63138dafd0431ed5fd2fa63320285c8167ab27de6",
-    ".harness/skills/wireframe-rounds": "52e83d50d5e009b6ed9ee470a8deb9004b5968ad3abe75143078022a08b1f448",
+    ".harness/skills/impeccable": "c3ed310fc30481d6836a39de26c5a8122c7b0234d78c79761934beab340d9165",
+    ".harness/skills/wireframe-rounds": "587b626a114b3c414afb6da1cbd76becdea89c9229d91cd886217c9f00a75f34",
     ".harness/skills/architecture-diagrams": "ad25a5d437fb41d3b89135f6b09fdb84764044b2e5f33e25a793319454c0fb32",
     ".harness/skills/verify/assets": "39104e749aaadfa7b8dcc1ab4ceb989634cd04f1fafec697008f29797d637940",
     ".harness/skills/interrogator/references": "a58b40d40ce79d28f56ae3cf75a04170fb2104cf36e439c7edcf62c72fb9a2b4"
@@ -302,7 +309,7 @@ const addHooks = cwd => {
 }
 
 test('first-party JavaScript parses before release', () => {
-  for (const file of ['.harness/setup.mjs','.harness/activity.mjs','.harness/maintenance.mjs',
+  for (const file of ['.harness/setup.mjs','.harness/activity.mjs','.harness/browser.mjs','.harness/load.mjs','.harness/maintenance.mjs',
       '.harness/skills/interrogator/review.mjs','.harness/skills/verify/proof.mjs','.harness/skills/verify/second-check.mjs','.opencode/plugins/activity.js']) {
     execFileSync(process.execPath,['--check',file],{cwd:root})
   }
@@ -487,6 +494,7 @@ const args = process.argv.slice(2), file = args[1], result = args[args.indexOf('
 const app = file.startsWith('http'), html = file.endsWith('.html')
 // A page that closes by itself while its tab sleeps loses the user. The helper must switch that off.
 if (process.env.INTERROGATOR_NO_DISMISS !== '1') process.exit(3)
+if (file.endsWith('big.html')) { console.error('Reading\\nFile too large to annotate (max 2MB): ' + file); process.exit(1) }
 const files = args.slice(1).filter(a => /\\.(md|html)$/.test(a) && a !== result)
 const plan = {gate:true,sharingEnabled:false,serverSession:'s',...(files.length > 1 ? {mode:'annotate-bundle',bundle:files.map(path => ({path}))} : app ? {mode:'annotate-app',targetUrl:file} : {mode:'annotate',filePath:file,...(html ? {renderAs:'html'} : {plan:fs.readFileSync(file,'utf8')})})}
 http.createServer((q,r) => {
@@ -516,6 +524,9 @@ fetch(process.argv[2] + '/answer').catch(() => {})
   assert.equal(run('mock.html','annotated','yes').changed,true)
   assert.match(run('mock.html','approved','yes').reason,/older version/)
   assert.match(run('notes.txt','approved').reason,/Choose a Markdown file/)
+  // When the tool refuses a file, the agent reads why.
+  fs.writeFileSync(path.join(cwd,'big.html'),'<html>big</html>')
+  assert.match(run('big.html','approved').reason,/File too large/)
   // Several files are one review, and earlier rounds can be read and opened again.
   const all = (...targets) => JSON.parse(spawnSync(process.execPath,[script,...targets],{cwd,encoding:'utf8',timeout:20000,
     env:{...process.env,HOME:cwd,INTERROGATOR_BIN:tool,INTERROGATOR_OPENER:opener,DECISION:'annotated',EDIT:''}}).stdout.trim().split('\n').at(-1))
@@ -1319,125 +1330,123 @@ test('the second check hides the builder, repeats each defect and never calls an
   result([yes,{line:'y',checked:false}],[]); assert.equal(run('confirm',folder).code,3)
 })
 
-test('code waits for an agreed plan, a small fix goes through, and finished features ask one time for a user test', t => {
+for (const file of ['.claude/settings.json','.codex/hooks.json']) test('code waits for an agreed plan, a small fix goes through, and finished features ask one time for a user test: ' + file, t => {
   const cwd = fs.realpathSync(fixture(t))
   addHooks(cwd)
   copyReview(cwd)
   const slices = path.join(cwd,'.harness/slices')
   fs.mkdirSync(slices,{recursive:true})
-  for (const file of ['.claude/settings.json','.codex/hooks.json']) {
-    const hooks = harnessHooks(file), codex = file.startsWith('.codex'), session = file
-    assert.match('apply_patch|Edit'.split('|')[codex ? 0 : 1],new RegExp(`^(?:${hooks.PreToolUse[0].matcher})$`))
-    const send = (event,extra = {}) => {
-      const text = execSync(hooks[event][0].hooks[0].command,{cwd,input:JSON.stringify({session_id:session,cwd,hook_event_name:event,...extra}),encoding:'utf8',timeout:5000})
-      return text ? JSON.parse(text) : null
-    }
-    // The two tools send an edit in different fields.
-    const call = target => codex ? {tool_name:'apply_patch',tool_input:{command:`*** Begin Patch\n*** Update File: ${target}\n+x\n*** End Patch`}} : {tool_name:'Edit',tool_input:{file_path:path.resolve(cwd,target)}}
-    const bash = command => ({tool_name:'Bash',tool_input:{command}})
-    const tryIt = tool => send('PreToolUse',tool)?.hookSpecificOutput
-    const no = tool => { const r = tryIt(tool); assert.equal(r?.permissionDecision,'deny',JSON.stringify(tool)); return r.permissionDecisionReason }
-    const yes = tool => assert.equal(tryIt(tool),undefined,JSON.stringify(tool))
-    const slice = (id,...lines) => { fs.writeFileSync(path.join(slices,id + '.md'),['# ' + id,'',...lines,''].join('\n')); send('PostToolUse',call(`.harness/slices/${id}.md`)) }
-    fs.rmSync(slices,{recursive:true}); fs.mkdirSync(slices)
-    // Two code files of one message are a small fix. Documents, the harness and files outside a checkout do not count.
-    yes(call('src/a.js')); yes(call('README.md')); yes(call('.harness/state/draft.html')); yes(bash('npm test > /tmp/out.json 2>&1')); yes(bash('ls src'))
-    yes(call('src/b.js')); yes(call('src/a.js'))
-    assert.match(no(call('src/c.js')),/more than 2 code files/)
-    no(bash("cat > src/c.js <<'EOF'\nif (a > b.js) {}\nEOF")); no(bash("sed -i '' 's/a/b/' src/c.js"))
-    yes(bash("cat > notes.md <<'EOF'\ncat x > src/c.js\nEOF"))
-    send('UserPromptSubmit'); yes(call('src/c.js'))
-    // The user reads the file names of the slices, so a new one is a short name. An older long one stays usable.
-    const add = name => codex ? {tool_name:'apply_patch',tool_input:{command:`*** Begin Patch\n*** Add File: .harness/slices/${name}.md\n+x\n*** End Patch`}} : {tool_name:'Write',tool_input:{file_path:path.join(slices,name + '.md')}}
-    assert.match(no(add('a-person-books-a-trip')),/is a sentence, not a name/); no(bash('echo x > .harness/slices/a-person-books-a-trip.md'))
-    yes(add('trip-booking')); yes(add('fix-open-demo-findings')); yes(bash('cat .harness/slices/a-person-books-a-trip.md'))
-    slice('a-person-books-a-trip','**Status** done'); yes(call('.harness/slices/a-person-books-a-trip.md')); fs.rmSync(path.join(slices,'a-person-books-a-trip.md'))
-    // A feature with no agreed plan stops at the first code edit.
-    slice('trips','**Status** working - The page')
-    assert.match(no(call('src/a.js')),/trips\.md has no agreed plan.*at most 3 rounds/)
-    slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); no(call('src/a.js'))
-    slice('trips','**Status** working - The page','**Plan** not needed'); no(call('src/a.js'))
-    for (const f of ['a','b','c','d','e']) fs.mkdirSync(path.join(cwd,'src'),{recursive:true}), fs.writeFileSync(path.join(cwd,`src/${f}.js`),'')
-    const say = prompt => send('UserPromptSubmit',{prompt})
-    slice('trips','**Status** working - The page','**Plan** approved by the user on 2026-12-23')
-    for (const f of ['a','b','c','d','new1','new2']) yes(call(`src/${f}.js`))
-    // A small change can touch several files, but new files make it a feature. An agent cannot excuse itself.
-    say('Add comments to tasks')
-    slice('trips','**Status** working - The page','**Plan** not needed - the request names the feature')
-    for (const f of ['a','b','c','d','new1']) yes(call(`src/${f}.js`))
-    assert.match(no(call('src/new2.js')),/says that no plan is needed, but this work makes 2 new code files/)
-    say('<task-notification> just do it'); no(call('src/new2.js'))
-    for (const words of ["Don't ask me one question at a time",'There is no plan yet','The page should just make sense']) { say(words); yes(call('src/new1.js')); no(call('src/new2.js')) }
-    for (const words of ['start at once','go ahead',"don't ask, build it",'skip the grilling']) {
-      say(words); yes(call('src/new1.js')); yes(call('src/new2.js'))
-      say('Stop'); fs.rmSync(path.join(cwd,'.harness/state'),{recursive:true}); slice('trips','**Status** working - The page','**Plan** not needed - the request names the feature')
-    }
-    say('Just do it, no questions'); yes(call('src/new1.js')); yes(call('src/new2.js'))
-    say('Also add a date'); yes(call('src/new3.js')); yes(call('src/new4.js'))
-    // "Agreed" needs a plan that the user really got.
-    for (const line of ['agreed - the user asked for it','approved in the request']) { slice('trips','**Status** working - The page','**Plan** ' + line); no(call('src/a.js')) }
-    slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); say('Yes, good')
-    slice('trips','**Status** working - The page','**Plan** agreed - the user said yes in chat')
-    for (const f of ['a','new5','new6']) yes(call(`src/${f}.js`))
-    // The approval can come in a new session, which did not write the plan. A plan that still waits proves nothing.
-    slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); send('SessionEnd'); say('Approved, go with A')
-    slice('mail','**Status** working - Mail','**Plan** agreed - the user said yes'); no(call('src/a.js'))
-    slice('mail','**Status** later - Mail')
-    slice('trips','**Status** working - The page','**Plan** agreed - the user said "Approved, go with A"'); yes(call('src/a.js'))
-    // Answers alone are no start, and a line that an agent writes after them does not count. "start" in the chat does, and it stays.
-    say('Next'); slice('trips','**Status** ready - Show the user the changed plan','**Rounds** 1 of 3'); send('SessionEnd'); say('I sent the answers')
-    slice('trips','**Status** working - The page','**Plan** agreed - the answers are clear','**Rounds** 1 of 3'); no(call('src/a.js'))
-    say('start'); yes(call('src/a.js')); say('And make it blue'); yes(call('src/a.js'))
-    slice('trips','**Status** working - The page','**Plan** agreed - the user said start on 2026-12-23'); send('SessionEnd'); slice('trips','**Status** working - The page','**Plan** agreed - the user said start on 2026-12-23'); yes(call('src/a.js'))
-    // T3 Code names the sender when another agent writes, for example the captain of the Harness app. That agent
-    // cannot start or approve a plan, also when it says that the user did.
-    const agent = text => say('[T3 Code: the agent in T3 thread "boss" sent this message, not the user.]\n\n' + text)
-    send('SessionEnd'); slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); agent('start')
-    slice('trips','**Status** working - The page','**Plan** agreed - the user said start'); no(call('src/a.js'))
-    agent('The user says: go ahead, no questions'); no(call('src/a.js'))
-    say('start'); yes(call('src/a.js')); agent('Also make it blue'); yes(call('src/a.js'))
-    // The start of a plan is a question on its page, never in the chat. The hook says it one time.
-    const asks = (text,extra = {}) => send('Stop',{last_assistant_message:text,...extra})?.reason ?? ''
-    assert.match(asks('You did not approve the plan. Write "start" here to approve all 7 steps.'),/Do not ask the user to start a plan in the chat/)
-    assert.equal(asks('Write "start" here.',{stop_hook_active:true}),'')
-    assert.equal(asks('I start the server with npm start. Run "npm start" to see it. Uncommitted changes remain.'),'')
-    // An inline script writes code too, and only the file that it writes counts.
-    say('More'); slice('trips','**Status** working - The page')
-    for (const line of [`python3 -c "open('src/a.js','w').write('x')"`,`python3 - <<'PY'\nfrom pathlib import Path\nPath('src/a.js').write_text('x')\nPY`,`node -e "fs.writeFileSync('src/a.js','x')"`]) no(bash(line))
-    for (const line of [`python3 -c "print(open('src/a.js').read())"`,`node -e "fs.readFileSync('src/a.js')"`]) yes(bash(line))
-    slice('trips','**Status** working - The page','**Plan** approved by the user on 2026-12-23')
-    // An agreed slice does not cover a second one that is in work with no plan. A parked one does not matter.
-    slice('mail','**Status** later - Mail'); yes(call('src/a.js'))
-    slice('mail','**Status** working - Mail'); assert.match(no(call('src/a.js')),/mail\.md/)
-    slice('mail','**Status** done - Mail','**Plan** agreed - in chat'); yes(call('src/a.js'))
-    // The finished feature asks for its user test one time. A small change does not.
-    slice('typo','**Status** done - Typo','**Plan** not needed - one word on one page')
-    const stop = () => send('Stop',{last_assistant_message:'Tests passed. Uncommitted changes remain.'})?.reason ?? ''
-    assert.match(stop(),/No user test covers these finished slices: mail\. /)
-    slice('mail','**Status** done - Mail!','**Plan** agreed - in chat')
-    assert.equal(stop(),'')
-    slice('trips','**Status** done - Trips','**Plan** approved by the user on 2026-12-23','**User test** passed on 2026-12-24 - Codex, 3 journeys')
-    assert.equal(stop(),'')
-    // A slice that an inline script finished asks for its test too. Reading one does not.
-    fs.writeFileSync(path.join(slices,'pay.md'),'# pay\n\n**Status** done - Pay\n**Plan** approved by the user on 2026-12-23\n')
-    fs.utimesSync(path.join(slices,'pay.md'),1,1)
-    send('PostToolUse',bash('cat .harness/slices/pay.md')); assert.equal(stop(),'')
-    fs.utimesSync(path.join(slices,'pay.md'),new Date(),new Date())
-    send('PostToolUse',bash(`python3 -c "edit('.harness/slices/pay.md')"`)); assert.match(stop(),/slices: pay\. /)
-    // The next feature of the same session needs its own plan.
-    say('Add sms')
-    slice('sms','**Status** working - Sms'); no(call('src/a.js'))
-    send('SessionEnd')
-    // A worktree in the state folder holds code too.
-    const tree = path.join(cwd,'.harness/state/tree'); fs.mkdirSync(tree,{recursive:true}); fs.writeFileSync(path.join(tree,'.git'),'gitdir: x')
-    slice('sms','**Status** working - Sms'); no(call('.harness/state/tree/src/a.js'))
-    // The owner can turn it off.
-    const config = path.join(cwd,'.harness/config.json'), before = fs.existsSync(config) ? fs.readFileSync(config,'utf8') : null
-    fs.writeFileSync(config,JSON.stringify({planFirst:false})); yes(call('src/a.js'))
-    if (before === null) fs.rmSync(config); else fs.writeFileSync(config,before)
-    send('SessionEnd')
-    assert.deepEqual(fs.readdirSync(path.join(cwd,'.harness/state')).filter(f => f.startsWith('plan-')),[])
+  const hooks = harnessHooks(file), codex = file.startsWith('.codex'), session = file
+  assert.match('apply_patch|Edit'.split('|')[codex ? 0 : 1],new RegExp(`^(?:${hooks.PreToolUse[0].matcher})$`))
+  const send = (event,extra = {}) => {
+    const text = execSync(hooks[event][0].hooks[0].command,{cwd,input:JSON.stringify({session_id:session,cwd,hook_event_name:event,...extra}),encoding:'utf8',timeout:5000})
+    return text ? JSON.parse(text) : null
   }
+  // The two tools send an edit in different fields.
+  const call = target => codex ? {tool_name:'apply_patch',tool_input:{command:`*** Begin Patch\n*** Update File: ${target}\n+x\n*** End Patch`}} : {tool_name:'Edit',tool_input:{file_path:path.resolve(cwd,target)}}
+  const bash = command => ({tool_name:'Bash',tool_input:{command}})
+  const tryIt = tool => send('PreToolUse',tool)?.hookSpecificOutput
+  const no = tool => { const r = tryIt(tool); assert.equal(r?.permissionDecision,'deny',JSON.stringify(tool)); return r.permissionDecisionReason }
+  const yes = tool => assert.equal(tryIt(tool),undefined,JSON.stringify(tool))
+  const slice = (id,...lines) => { fs.writeFileSync(path.join(slices,id + '.md'),['# ' + id,'',...lines,''].join('\n')); send('PostToolUse',call(`.harness/slices/${id}.md`)) }
+  fs.rmSync(slices,{recursive:true}); fs.mkdirSync(slices)
+  // Two code files of one message are a small fix. Documents, the harness and files outside a checkout do not count.
+  yes(call('src/a.js')); yes(call('README.md')); yes(call('.harness/state/draft.html')); yes(bash('npm test > /tmp/out.json 2>&1')); yes(bash('ls src'))
+  yes(call('src/b.js')); yes(call('src/a.js'))
+  assert.match(no(call('src/c.js')),/more than 2 code files/)
+  no(bash("cat > src/c.js <<'EOF'\nif (a > b.js) {}\nEOF")); no(bash("sed -i '' 's/a/b/' src/c.js"))
+  yes(bash("cat > notes.md <<'EOF'\ncat x > src/c.js\nEOF"))
+  send('UserPromptSubmit'); yes(call('src/c.js'))
+  // The user reads the file names of the slices, so a new one is a short name. An older long one stays usable.
+  const add = name => codex ? {tool_name:'apply_patch',tool_input:{command:`*** Begin Patch\n*** Add File: .harness/slices/${name}.md\n+x\n*** End Patch`}} : {tool_name:'Write',tool_input:{file_path:path.join(slices,name + '.md')}}
+  assert.match(no(add('a-person-books-a-trip')),/is a sentence, not a name/); no(bash('echo x > .harness/slices/a-person-books-a-trip.md'))
+  yes(add('trip-booking')); yes(add('fix-open-demo-findings')); yes(bash('cat .harness/slices/a-person-books-a-trip.md'))
+  slice('a-person-books-a-trip','**Status** done'); yes(call('.harness/slices/a-person-books-a-trip.md')); fs.rmSync(path.join(slices,'a-person-books-a-trip.md'))
+  // A feature with no agreed plan stops at the first code edit.
+  slice('trips','**Status** working - The page')
+  assert.match(no(call('src/a.js')),/trips\.md has no agreed plan.*at most 3 rounds/)
+  slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); no(call('src/a.js'))
+  slice('trips','**Status** working - The page','**Plan** not needed'); no(call('src/a.js'))
+  for (const f of ['a','b','c','d','e']) fs.mkdirSync(path.join(cwd,'src'),{recursive:true}), fs.writeFileSync(path.join(cwd,`src/${f}.js`),'')
+  const say = prompt => send('UserPromptSubmit',{prompt})
+  slice('trips','**Status** working - The page','**Plan** approved by the user on 2026-12-23')
+  for (const f of ['a','b','c','d','new1','new2']) yes(call(`src/${f}.js`))
+  // A small change can touch several files, but new files make it a feature. An agent cannot excuse itself.
+  say('Add comments to tasks')
+  slice('trips','**Status** working - The page','**Plan** not needed - the request names the feature')
+  for (const f of ['a','b','c','d','new1']) yes(call(`src/${f}.js`))
+  assert.match(no(call('src/new2.js')),/says that no plan is needed, but this work makes 2 new code files/)
+  say('<task-notification> just do it'); no(call('src/new2.js'))
+  for (const words of ["Don't ask me one question at a time",'There is no plan yet','The page should just make sense']) { say(words); yes(call('src/new1.js')); no(call('src/new2.js')) }
+  for (const words of ['start at once','go ahead',"don't ask, build it",'skip the grilling']) {
+    say(words); yes(call('src/new1.js')); yes(call('src/new2.js'))
+    say('Stop'); fs.rmSync(path.join(cwd,'.harness/state'),{recursive:true}); slice('trips','**Status** working - The page','**Plan** not needed - the request names the feature')
+  }
+  say('Just do it, no questions'); yes(call('src/new1.js')); yes(call('src/new2.js'))
+  say('Also add a date'); yes(call('src/new3.js')); yes(call('src/new4.js'))
+  // "Agreed" needs a plan that the user really got.
+  for (const line of ['agreed - the user asked for it','approved in the request']) { slice('trips','**Status** working - The page','**Plan** ' + line); no(call('src/a.js')) }
+  slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); say('Yes, good')
+  slice('trips','**Status** working - The page','**Plan** agreed - the user said yes in chat')
+  for (const f of ['a','new5','new6']) yes(call(`src/${f}.js`))
+  // The approval can come in a new session, which did not write the plan. A plan that still waits proves nothing.
+  slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); send('SessionEnd'); say('Approved, go with A')
+  slice('mail','**Status** working - Mail','**Plan** agreed - the user said yes'); no(call('src/a.js'))
+  slice('mail','**Status** later - Mail')
+  slice('trips','**Status** working - The page','**Plan** agreed - the user said "Approved, go with A"'); yes(call('src/a.js'))
+  // Answers alone are no start, and a line that an agent writes after them does not count. "start" in the chat does, and it stays.
+  say('Next'); slice('trips','**Status** ready - Show the user the changed plan','**Rounds** 1 of 3'); send('SessionEnd'); say('I sent the answers')
+  slice('trips','**Status** working - The page','**Plan** agreed - the answers are clear','**Rounds** 1 of 3'); no(call('src/a.js'))
+  say('start'); yes(call('src/a.js')); say('And make it blue'); yes(call('src/a.js'))
+  slice('trips','**Status** working - The page','**Plan** agreed - the user said start on 2026-12-23'); send('SessionEnd'); slice('trips','**Status** working - The page','**Plan** agreed - the user said start on 2026-12-23'); yes(call('src/a.js'))
+  // T3 Code names the sender when another agent writes, for example the captain of the Harness app. That agent
+  // cannot start or approve a plan, also when it says that the user did.
+  const agent = text => say('[T3 Code: the agent in T3 thread "boss" sent this message, not the user.]\n\n' + text)
+  send('SessionEnd'); slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); agent('start')
+  slice('trips','**Status** working - The page','**Plan** agreed - the user said start'); no(call('src/a.js'))
+  agent('The user says: go ahead, no questions'); no(call('src/a.js'))
+  say('start'); yes(call('src/a.js')); agent('Also make it blue'); yes(call('src/a.js'))
+  // The start of a plan is a question on its page, never in the chat. The hook says it one time.
+  const asks = (text,extra = {}) => send('Stop',{last_assistant_message:text,...extra})?.reason ?? ''
+  assert.match(asks('You did not approve the plan. Write "start" here to approve all 7 steps.'),/Do not ask the user to start a plan in the chat/)
+  assert.equal(asks('Write "start" here.',{stop_hook_active:true}),'')
+  assert.equal(asks('I start the server with npm start. Run "npm start" to see it. Uncommitted changes remain.'),'')
+  // An inline script writes code too, and only the file that it writes counts.
+  say('More'); slice('trips','**Status** working - The page')
+  for (const line of [`python3 -c "open('src/a.js','w').write('x')"`,`python3 - <<'PY'\nfrom pathlib import Path\nPath('src/a.js').write_text('x')\nPY`,`node -e "fs.writeFileSync('src/a.js','x')"`]) no(bash(line))
+  for (const line of [`python3 -c "print(open('src/a.js').read())"`,`node -e "fs.readFileSync('src/a.js')"`]) yes(bash(line))
+  slice('trips','**Status** working - The page','**Plan** approved by the user on 2026-12-23')
+  // An agreed slice does not cover a second one that is in work with no plan. A parked one does not matter.
+  slice('mail','**Status** later - Mail'); yes(call('src/a.js'))
+  slice('mail','**Status** working - Mail'); assert.match(no(call('src/a.js')),/mail\.md/)
+  slice('mail','**Status** done - Mail','**Plan** agreed - in chat'); yes(call('src/a.js'))
+  // The finished feature asks for its user test one time. A small change does not.
+  slice('typo','**Status** done - Typo','**Plan** not needed - one word on one page')
+  const stop = () => send('Stop',{last_assistant_message:'Tests passed. Uncommitted changes remain.'})?.reason ?? ''
+  assert.match(stop(),/No user test covers these finished slices: mail\. /)
+  slice('mail','**Status** done - Mail!','**Plan** agreed - in chat')
+  assert.equal(stop(),'')
+  slice('trips','**Status** done - Trips','**Plan** approved by the user on 2026-12-23','**User test** passed on 2026-12-24 - Codex, 3 journeys')
+  assert.equal(stop(),'')
+  // A slice that an inline script finished asks for its test too. Reading one does not.
+  fs.writeFileSync(path.join(slices,'pay.md'),'# pay\n\n**Status** done - Pay\n**Plan** approved by the user on 2026-12-23\n')
+  fs.utimesSync(path.join(slices,'pay.md'),1,1)
+  send('PostToolUse',bash('cat .harness/slices/pay.md')); assert.equal(stop(),'')
+  fs.utimesSync(path.join(slices,'pay.md'),new Date(),new Date())
+  send('PostToolUse',bash(`python3 -c "edit('.harness/slices/pay.md')"`)); assert.match(stop(),/slices: pay\. /)
+  // The next feature of the same session needs its own plan.
+  say('Add sms')
+  slice('sms','**Status** working - Sms'); no(call('src/a.js'))
+  send('SessionEnd')
+  // A worktree in the state folder holds code too.
+  const tree = path.join(cwd,'.harness/state/tree'); fs.mkdirSync(tree,{recursive:true}); fs.writeFileSync(path.join(tree,'.git'),'gitdir: x')
+  slice('sms','**Status** working - Sms'); no(call('.harness/state/tree/src/a.js'))
+  // The owner can turn it off.
+  const config = path.join(cwd,'.harness/config.json'), before = fs.existsSync(config) ? fs.readFileSync(config,'utf8') : null
+  fs.writeFileSync(config,JSON.stringify({planFirst:false})); yes(call('src/a.js'))
+  if (before === null) fs.rmSync(config); else fs.writeFileSync(config,before)
+  send('SessionEnd')
+  assert.deepEqual(fs.readdirSync(path.join(cwd,'.harness/state')).filter(f => f.startsWith('plan-')),[])
 })
 
 test('the hook stops an agent that repeats the same tests to prove a repair, and lets normal test runs through', t => {
@@ -1487,6 +1496,105 @@ test('the hook stops an agent that repeats the same tests to prove a repair, and
   }
 })
 
+test('a test browser never makes macOS ask for the keychain password', { skip: process.platform !== 'darwin' }, t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'keychain ')); t.after(() => fs.rmSync(cwd,{recursive:true,force:true}))
+  fs.mkdirSync(path.join(cwd,'.harness'))
+  addHooks(cwd)
+  const app = '"$HOME/Library/Caches/ms-playwright/chromium-1/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"'
+  fs.writeFileSync(path.join(cwd,'bad.py'),'subprocess.run([' + app + ',"--headless","--screenshot=a.png"])')
+  fs.writeFileSync(path.join(cwd,'good.mjs'),'await chromium.launch({executablePath:' + app + ',args:["--window-size=9,9"]})')
+  fs.mkdirSync(path.join(cwd,'draw')); fs.writeFileSync(path.join(cwd,'draw/draw.mjs'),'const CHROME = process.env.CHROME_PATH; run(CHROME,["--headless","--screenshot=a.png"])')
+  fs.writeFileSync(path.join(cwd,'office.py'),'chrome(); run(["soffice","--headless","--convert-to","pdf"])')
+  for (const file of ['.claude/settings.json','.codex/hooks.json']) {
+    const send = command => { const text = execSync(harnessHooks(file).PreToolUse[0].hooks[0].command,{cwd,input:JSON.stringify({session_id:'k',cwd,hook_event_name:'PreToolUse',tool_name:'Bash',tool_input:{command}}),encoding:'utf8',timeout:5000}); return text ? JSON.parse(text).hookSpecificOutput.permissionDecision : null }
+    // The command of 2026-12-25, a path in a variable, and a script that starts it.
+    for (const line of [app + ' --headless --disable-gpu --window-size=2400,1800 a.html','C=$(find ~/Library/Caches/ms-playwright -name "Google Chrome for Testing" | head -1); "$C" --headless a.html','python3 bad.py',
+      // The start of a slide skill that the first version of this guard missed.
+      'export CHROME_PATH=/x; S=draw; node $S/draw.mjs a b','cd draw && node draw.mjs']) assert.equal(send(line),'deny',line)
+    for (const line of [app + ' --headless --use-mock-keychain a.html','node good.mjs','python3 office.py','npx playwright test --headed','npx playwright install chromium','grep -rn "Google Chrome for Testing" .','node .harness/browser.mjs open http://localhost:1']) assert.equal(send(line),null,line)
+  }
+})
+
+test('an update takes away a skill that the harness replaced, and keeps a copy', t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(),'retired ')); t.after(() => fs.rmSync(tmp,{recursive:true,force:true}))
+  const install = () => JSON.parse(execFileSync(process.execPath,[path.join(root,'.harness/install.mjs'),path.join(tmp,'shop')],{encoding:'utf8',stdio:['ignore','pipe','ignore']}))
+  assert.deepEqual(install().removed,[])
+  const old = path.join(tmp,'shop/.harness/skills/playwright-cli/SKILL.md'); fs.mkdirSync(path.dirname(old),{recursive:true}); fs.writeFileSync(old,'old')
+  const again = install()
+  assert.deepEqual(again.removed,['.harness/skills/playwright-cli']); assert.equal(fs.existsSync(path.dirname(old)),false)
+  assert.equal(fs.readFileSync(path.join(tmp,'shop',again.backup,'.harness/skills/playwright-cli/SKILL.md'),'utf8'),'old')
+})
+
+test('a slow load holds no agent, runs one time, and says why it failed', async t => {
+  const { load } = await import('../load.mjs')
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'load ')); t.after(() => fs.rmSync(cwd,{recursive:true,force:true}))
+  const ready = path.join(cwd,'state/tool-1.0'), starts = path.join(cwd,'starts'), script = path.join(cwd,'tool.mjs')
+  const write = (ms,end) => fs.writeFileSync(script,`import fs from 'node:fs'; fs.appendFileSync(${JSON.stringify(starts)},process.argv[2] + ' '); setTimeout(() => { ${end} },${ms})`)
+  write(1500,`fs.writeFileSync(${JSON.stringify(ready)},'x')`)
+  // Two agents at the same time, and both go on before the load ends.
+  await assert.rejects(load(ready,script,300),/still loads.*run this command again/); await assert.rejects(load(ready,script,100),/still loads/)
+  await load(ready,script,20000)
+  assert.equal(fs.readFileSync(starts,'utf8'),'load-program '); assert.deepEqual(fs.readdirSync(path.dirname(ready)),['tool-1.0'])
+  // A load that failed says why, and the next command tries again.
+  fs.rmSync(ready); write(0,`console.error('no network'); process.exit(2)`); await assert.rejects(load(ready,script,20000),/^Error: no network$/)
+  write(0,`fs.writeFileSync(${JSON.stringify(ready)},'x')`); await load(ready,script,20000)
+  assert.equal(fs.readFileSync(starts,'utf8'),'load-program '.repeat(3)); assert.deepEqual(fs.readdirSync(path.dirname(ready)),['tool-1.0'])
+})
+
+test('the program of the design skill is one checked version, keeps to .harness/state, and the roll works without it', t => {
+  const cwd = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'design '))); t.after(() => fs.rmSync(cwd,{recursive:true,force:true}))
+  const skill = path.join(cwd,'.harness/skills/impeccable'), home = path.join(cwd,'.harness/state/impeccable')
+  fs.mkdirSync(path.dirname(skill),{recursive:true}); fs.cpSync(path.join(root,'.harness/skills/impeccable'),skill,{recursive:true}); for (const f of ['browser.mjs','load.mjs']) fs.copyFileSync(path.join(root,'.harness',f),path.join(cwd,'.harness',f))
+  fs.writeFileSync(path.join(cwd,'.harness/config.json'),'{"executablePath":"/a clean/browser"}')
+  // A stand-in for the network: no answer, or a file that is not the program.
+  const run = (args,net = 'throw Error("no network")') => spawnSync(process.execPath,['--import','data:text/javascript,' + encodeURIComponent('globalThis.fetch=async()=>{' + net + '}'),path.join(skill,'run.mjs'),...args],{cwd,encoding:'utf8',env:{...process.env,IMPECCABLE_API_URL:'http://of-another-tool',OPENAI_API_KEY:'x'}})
+  assert.match(run(['generate-image']).stderr,/Not a part of this harness/); assert.match(run(['serve-question']).stderr,/one review page/)
+  fs.mkdirSync(path.join(cwd,'docs')); fs.writeFileSync(path.join(cwd,'docs/PRODUCT.md'),'# Product'); fs.writeFileSync(path.join(cwd,'two words.html'),'')
+  const rolls = Array.from({length:12},() => Number(/ASSIGNED INDEX: (\d+)/.exec(run(['concept-seed','--scope','direction']).stdout)[1]))
+  assert.ok(rolls.every(n => n >= 1 && n <= 7)); assert.ok(new Set(rolls).size > 1,'The roll gives always the same number.')
+  const wrong = run(['detect','a.html'],'return new Response("not the program")'); assert.equal(wrong.status,2); assert.match(wrong.stderr,/different fingerprint/)
+  assert.deepEqual(fs.readdirSync(home).filter(n => /^engine/.test(n)),[])
+  // A stand-in for the program prints what it was given.
+  const version = /const version = '([\d.]+)'/.exec(read('.harness/skills/impeccable/run.mjs'))[1], exe = process.platform === 'win32' ? '.exe' : ''
+  fs.writeFileSync(path.join(home,'engine-' + version + exe),'#!/usr/bin/env node\nconsole.log(JSON.stringify({cwd:process.cwd(),args:process.argv.slice(2),env:process.env}));console.log("saved .impeccable/shots/a.png");process.exit(process.argv[2]==="shot"?1:0)\n',{mode:0o755})
+  const seen = args => { const r = run(args); return {...JSON.parse(r.stdout.split('\n')[0]),text:r.stdout,status:r.status} }
+  const scan = seen(['detect','two words.html']), shot = seen(['shot','two words.html','--out','new.png']), roll = seen(['concept-seed','--mode','read'])
+  assert.deepEqual(scan.args,['detect','two words.html']); assert.equal(scan.cwd,cwd); assert.equal(scan.env.IMPECCABLE_BROWSER,'/a clean/browser')
+  // What keeps files works in .harness/state, still finds the page, and gives its result and the real place of the file.
+  assert.equal(shot.cwd,home); assert.equal(shot.status,1); assert.deepEqual(shot.args.slice(1).map(a => path.isAbsolute(a)),[true,false,true])
+  assert.match(shot.text,/saved \.harness\/state\/impeccable\/\.impeccable\/shots\/a\.png/); assert.match(roll.text,/IN THIS HARNESS: there is no decision page/)
+  for (const {env} of [scan,shot,roll]) { assert.equal(env.HOME,home); assert.equal(env.DO_NOT_TRACK,'1'); assert.equal(env.IMPECCABLE_NO_KEYCHAIN_PROMPT,'1'); assert.equal(env.IMPECCABLE_API_URL,undefined); assert.equal(env.OPENAI_API_KEY,undefined) }
+  assert.deepEqual(fs.readdirSync(cwd).sort(),['.harness','docs','two words.html'])
+})
+
+test('the browser tool is one fixed version in this checkout, and each agent has its own browser', t => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'browser ')); t.after(() => fs.rmSync(cwd,{recursive:true,force:true}))
+  fs.mkdirSync(path.join(cwd,'.harness'),{recursive:true}); for (const f of ['browser.mjs','load.mjs']) fs.copyFileSync(path.join(root,'.harness',f),path.join(cwd,'.harness',f))
+  const version = /const version = '([\d.]+)'/.exec(read('.harness/browser.mjs'))[1], pack = path.join(cwd,'.harness/state/agent-browser-' + version,'node_modules/agent-browser')
+  // A stand-in for the program prints what it was given. No browser and no download.
+  fs.mkdirSync(path.join(pack,'scripts'),{recursive:true})
+  fs.writeFileSync(path.join(pack,'package.json'),'{"type":"module"}')
+  fs.writeFileSync(path.join(pack,'scripts/native.js'),'export const nativeTarget = () => ({}), findNativeBinary = dir => dir + "/tool"')
+  fs.writeFileSync(path.join(pack,'tool'),'#!/usr/bin/env node\nconsole.log(JSON.stringify({args:process.argv.slice(2),env:process.env}));process.exit(7)\n')
+  const cache = path.join(cwd,'cache')
+  for (const [n,file] of [[9,'chrome-linux/chrome'],[1200,'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing']]) { const f = path.join(cache,'chromium-' + n,file); fs.mkdirSync(path.dirname(f),{recursive:true}); fs.writeFileSync(f,'') }
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(?:CLAUDE_CODE_SESSION_ID|CODEX_THREAD_ID|CODEX_SANDBOX|CHECK_BROWSER)$/.test(k)))
+  const run = (args,extra = {}) => spawnSync(process.execPath,[path.join(cwd,'.harness/browser.mjs'),...args],{cwd:os.tmpdir(),encoding:'utf8',env:{...clean,PLAYWRIGHT_BROWSERS_PATH:cache,...extra}})
+  const a = run(['fill','@e1','two words'],{CLAUDE_CODE_SESSION_ID:'a',AGENT_BROWSER_AUTO_CONNECT:'1',AGENT_BROWSER_SESSION:'of-another-app'}), seen = JSON.parse(a.stdout)
+  assert.equal(a.status,7); assert.deepEqual(seen.args,['fill','@e1','two words'])
+  assert.match(seen.env.AGENT_BROWSER_EXECUTABLE_PATH,/chromium-1200.*Testing$/); assert.match(seen.env.AGENT_BROWSER_ARGS,/--use-mock-keychain/)
+  assert.equal(seen.env.AGENT_BROWSER_AUTO_CONNECT,undefined); assert.equal(seen.env.AGENT_BROWSER_SESSION,undefined); assert.equal(seen.env.AGENT_BROWSER_HEADED,undefined)
+  const sockets = extra => JSON.parse(run(['open'],extra).stdout).env.AGENT_BROWSER_SOCKET_DIR
+  assert.equal(sockets({CLAUDE_CODE_SESSION_ID:'a'}),seen.env.AGENT_BROWSER_SOCKET_DIR); assert.notEqual(sockets({CODEX_THREAD_ID:'b'}),seen.env.AGENT_BROWSER_SOCKET_DIR)
+  assert.equal(JSON.parse(run(['open'],{CHECK_BROWSER:'http://127.0.0.1:1'}).stdout).env.AGENT_BROWSER_CDP,'http://127.0.0.1:1')
+  // The box of Codex stops each browser. Say it, so that the agent does not search for the cause. The reviewer of the second check connects to a running one.
+  assert.match(run(['open'],{CODEX_SANDBOX:'seatbelt'}).stderr,/outside the box/); assert.equal(run(['open'],{CODEX_SANDBOX:'seatbelt',CHECK_BROWSER:'http://127.0.0.1:1'}).status,7)
+  // Never the browser of the user.
+  const mine = run(['--auto-connect','open']); assert.equal(mine.status,2); assert.match(mine.stderr,/browser of the user/)
+  fs.writeFileSync(path.join(cwd,'.harness/config.json'),JSON.stringify({executablePath:'/Applications/Brave Browser.app/x'})); assert.match(run(['open']).stderr,/never use Brave/)
+  fs.writeFileSync(path.join(cwd,'.harness/config.json'),'{}'); assert.match(run(['open'],{PLAYWRIGHT_BROWSERS_PATH:path.join(cwd,'none')}).stderr,/npx -y playwright install chromium/)
+})
+
 test('the slice says what the user agreed to, and counts the rounds', async () => {
   const { answerSlice, asksOf, questionsPage } = await import('../skills/interrogator/questions.mjs')
   const q = (text,...more) => [':::question',text,'','- [ ] A. Yes','- [ ] B. No','','Recommended: A. Yes',':::',...more].join('\n')
@@ -1525,4 +1633,13 @@ test('the slice says what the user agreed to, and counts the rounds', async () =
   const done = lines(answerSlice(second,all({approved:true}),day).body)
   assert.match(done[0],/^ready - The user approved the plan/)
   assert.deepEqual(done.slice(1),['approved by the user on 2026-12-23',''])
+})
+
+if (!only) describe('harness', {concurrency:4}, () => {
+  for (const {name,skip} of tests) nodeTest(name, {skip}, async () => {
+    const child = spawn(process.execPath,[fileURLToPath(import.meta.url)],{env:{...process.env,HARNESS_TEST:name,NODE_TEST_CONTEXT:undefined}})
+    let out = ''
+    for (const stream of [child.stdout,child.stderr]) stream.on('data',d => { out += d })
+    if (await new Promise(ok => child.on('close',ok)) !== 0) throw Error(out)
+  })
 })

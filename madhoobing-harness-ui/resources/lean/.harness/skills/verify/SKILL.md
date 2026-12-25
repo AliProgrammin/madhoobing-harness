@@ -14,13 +14,13 @@ Start with the acceptance example in the request or the feature note. State what
 | Prose or a small config | Check links, parse config or run its validator | Confirm the reader or consumer sees the intended result |
 | Logic, CLI or API | Relevant lint, type checks and focused tests | Call the public interface with valid and invalid inputs. Check output, exit code and side effects |
 | Database or permissions | Schema and migration checks in a disposable database | Read back from a fresh session. Exercise the denied case and check that no state leaked or changed |
-| Web UI | Relevant static checks and component tests | Use playwright-cli with the project browser. Interact, submit, reload and inspect the result at the affected sizes |
+| Web UI | Relevant static checks and component tests | Use the agent-browser skill. Interact, submit, reload and inspect the result at the affected sizes |
 | Native app or OS interaction | Build and run relevant tests | Use agent-desktop on the intended window. Inspect accessibility state, perform the action, inspect again and confirm the persisted effect |
 | Shared contracts or high-risk changes | Check callers and compatibility | Expand regression coverage, test recovery and isolate an independent acceptance scenario |
 
 `node --test .harness/test/harness.test.mjs` checks the harness itself. Use the application's own commands for application behavior. For a bug, demonstrate the failure first where practical. A test that also passes with the bug present needs a better assertion.
 
-Before web QA run node .harness/setup.mjs. Use --config=.harness/state/playwright.json with playwright-cli open. Use an isolated session. For desktop work, check agent-desktop status and identify the correct window. If access is missing, report precisely what remains unchecked. Never claim a web test covered the native shell.
+For desktop work, check agent-desktop status and identify the correct window. If access is missing, report precisely what remains unchecked. Never claim a web test covered the native shell.
 
 ## Try the failure most likely to matter
 

@@ -193,7 +193,7 @@ A mock is always its own full page of the review. In a `.md` file, or in the `##
 
 Write each mock as one complete HTML file that works alone: styles and scripts inside, real text, and buttons that respond. Never give a picture of a page when the page itself can open. For a mock with no decision, open the HTML file alone.
 
-Before you open an HTML page, look at it yourself with playwright-cli. Fix errors first, because the user's attention is for decisions. Give repeated parts an `id`, so that a comment names one part.
+Before you open an HTML page, look at it yourself with the agent-browser skill. Fix errors first, because the user's attention is for decisions. Give repeated parts an `id`, so that a comment names one part.
 
 Run this from the project root. It opens the page in the user's browser and prints `ready` with the address.
 

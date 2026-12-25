@@ -37,7 +37,7 @@ all 3 as "too much and too alike". Then gray wireframes settled the same app in 
 
 ## Second stop - The real designs
 
-1. Make 2 or 3 directions of the agreed layout with the `frontend-design` skill. Each one has its own
+1. Make 2 or 3 directions of the agreed layout with the design skill that AGENTS.md names for you. Each one has its own
    idea, so that the user has a real choice.
 2. If subagents make them, give each one the pain points, the agreed wireframe, the reference app and
    its own folder. Do not give a long feature list: one detailed brief makes them give the same answer.

@@ -1,7 +1,8 @@
 # Agents drive a page with a faster browser tool
 
-**Status** working - a step of the plan in better-results
+**Status** done - All projects have it since 2026-12-25
 **Plan** agreed - the user said start on 2026-12-25
+**User test** not needed - no screen changed, and both agents did two tasks with it
 
 **Outcome** An agent that tries a page finishes sooner, and the checks stay as good as today.
 
