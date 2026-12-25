@@ -24,6 +24,21 @@ The same small shop page, the same task: two items in the cart, a form, an order
 - The tests of the app use the Playwright library and stay. Only the skill of the agents changes.
 - Its skill sets itself above each other browser tool and asks for an install for the whole computer. The harness needs its own short text in place of it.
 
-## Next
+## The hard task, measured on 2026-12-25
 
-Not measured: a long task with many pages, a page behind a sign-in, and Codex. Try these with both tools before the switch.
+An office of a boat company: a sign-in, 60 bookings on several pages, a wrong link, a file to send, a file to load, a second tab, an error page and a button that does not exist. 13 results to get right. Three runs with each tool, and every run had 13 of 13.
+
+| Median of three | playwright-cli | agent-browser |
+| --- | --- | --- |
+| Claude Sonnet | 142 s | 92 s |
+| Codex, everyday model | 159 s | 86 s |
+| Tokens that Codex read | 818,000 | 453,000 |
+
+A shorter text for playwright-cli did not help: 92 to 261 s. So agent-browser takes its place.
+
+## How it is in the harness
+
+- `node .harness/browser.mjs <command>` starts it. The first command downloads version 0.45.1 into `.harness/state` of the project (22 MB, 4 seconds), so nothing is installed for the whole computer. Each later command costs 0.04 s.
+- Each chat has its own browser. A forgotten one ends after 20 minutes. `--auto-connect`, which takes over the browser of the user, is refused.
+- The second check gives this browser to the reviewer.
+- A hook refuses to start a test browser in a way that makes macOS ask for the keychain password. The user saw that window on 2026-12-25 and never wants to see it again.

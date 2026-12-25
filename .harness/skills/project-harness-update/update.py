@@ -50,9 +50,11 @@ def update(name):
         if code or 'error' in (result := json.loads(out)):
             return print(name, 'ERROR', (err or out).strip()[:500])
         after = own(project)
-        changed = [k for k in before.keys() | after.keys() if before.get(k) != after.get(k) and k != '.harness/local/USER.md']
-        written = [w for w in result['written'] if not w.startswith(('.harness/local/', '.harness/state/'))]
-        theirs = [w for w in written if w in dirty]
+        # A skill that a newer harness replaced goes away, and its copy is in the backup folder.
+        gone = result.get('removed', [])
+        changed = [k for k in before.keys() | after.keys() if before.get(k) != after.get(k) and k != '.harness/local/USER.md' and not k.startswith(tuple(g + '/' for g in gone))]
+        written = gone + [w for w in result['written'] if not w.startswith(('.harness/local/', '.harness/state/'))]
+        theirs = [d for d in dirty if any(d == w or d.startswith(w + '/') for w in written)]
         code, out, _ = run(['node', '--test', TEST], project)
         print(name, result['mode'], '| written', len(written), '| own things changed:', changed, '| was already changed:', theirs,
               '| tests', code, re.findall(r'^# (?:pass|fail) \d+', out, re.M))
