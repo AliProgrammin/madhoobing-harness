@@ -46,8 +46,9 @@ node .harness/install.mjs ~/projects/shop
 | --- | --- |
 | Is missing or empty | A new project with the rules, the skills, an empty memory and no slices |
 | Has code and no harness | The harness goes beside the code. The project's own rules move below `# Project rules` in `AGENTS.md`, and its own hooks stay. |
+| Has old notes, plans or rules in other places | The same. Then say "put my old notes in order" to an agent: it follows the adopt skill. |
 | Has this harness | The harness files are updated. Memory, slices, settings, project skills and project rules stay. |
-| Has the old harness in `.factory/` | Open tickets become slices, the project's own skills become `project-` skills, and the passwords go to `.harness/local/credentials.md`. The rest of `.factory/` goes to the backup folder, so one harness folder is left. An agent then finishes `.harness/slices/old-harness.md`. |
+| Has the old harness in `.factory/` | Open tickets become slices, the project's own skills become `project-` skills, and the passwords go to `.harness/local/credentials.md`. The rest of `.factory/` goes to the backup folder, so one harness folder is left. An agent then finishes `.harness/slices/old-notes.md`. |
 
 Add `--dry-run` to see the list of files first. The command never deletes a file. Each file that it replaces goes to `.harness/state/install-backup/`. Do not run it while an agent works in that folder. Then set `check` in `.harness/config.json` to the fast test command of the project, and run the self-check.
 
@@ -136,6 +137,7 @@ Only the owner of an unused managed worktree should release it. For example, `no
 | [Verify](skills/verify/SKILL.md) | Use finished features like a real user. Check the outcome, failure cases and sequences of actions. Includes the original property checker. |
 | [Technical Writing](skills/technical-writing/SKILL.md) | Write a guide, decision or reference. Invoke explicitly in Claude. |
 | [Unslop](skills/unslop/SKILL.md) | Edit reader-facing prose. Invoke explicitly in Claude. |
+| [Adopt](skills/adopt/SKILL.md) | Put an old project or folder in order: its notes, rules, decisions, tasks and folders. You see before and after on one page first, and nothing is deleted. |
 | [Upkeep](skills/upkeep/SKILL.md) | Clean up dead code, flaky tests and loose work as a step of each plan. Keep the documents in `docs/` true and small. |
 | [Textboxes](skills/textboxes/SKILL.md) | Explain something in text boxes. Only the user starts it, with `/textboxes`, or `$textboxes` in Codex. |
 

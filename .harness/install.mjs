@@ -200,7 +200,8 @@ function install(folder) {
   const unclear = has('.harness/slices') ? fs.readdirSync(at('.harness/slices')).filter(f => f.endsWith('.md') && f !== 'README.md' && !/^\*\*Status\*\* (?:ready|working|needs you|later|done)\b/m.test(text('.harness/slices/' + f))) : []
   if (unclear.length) done.next.push('Start the status line of these slices with ready, working, needs you, later or done: ' + unclear.join(', ') + '.')
   if (config.check == null) done.next.push('Set "check" in .harness/config.json to one fast test command when the project has one.')
-  if (mode === 'move') done.next.push('Ask an agent to finish .harness/slices/old-harness.md. It chooses the decisions that still matter.')
+  if (mode === 'move') done.next.push('Tell an agent: put my old notes in order. It finishes .harness/slices/old-notes.md and shows you a page before it moves a file.')
+  if (mode === 'add') done.next.push('Old notes or plans here? Tell an agent: put my old notes in order. It shows you a page before it moves a file.')
   if (done.backup) done.next.push('Look at the changes in Git. The replaced files are in ' + done.backup + '.')
 
   function moveOld() {
@@ -236,33 +237,26 @@ function install(folder) {
       if (has('.factory/' + dir)) for (const name of fs.readdirSync(at('.factory/' + dir)).filter(f => f.endsWith('.md')).sort()) open.push(read('.factory/' + dir + '/' + name,dir))
     const ids = new Set(open.map(o => o.id)), used = new Set()
     for (const item of open) {
-      // An old title is a sentence. Three words of it are a start, and the agent gives the real name in old-harness.md.
+      // An old title is a sentence. Three words of it are a start, and the agent gives the real name later.
       let name = item.title.toLowerCase().split(/[^a-z0-9]+/).filter(word => word && !/^(?:an?|the|and|or|of|to|in|on|at|by|for|from|with|as|is|are|its?|that|this|one|each|every)$/.test(word)).slice(0,3).join('-') || item.id.toLowerCase()
       if (used.has(name) || has('.harness/slices/' + name + '.md')) name += '-' + item.id.toLowerCase()
       used.add(name)
       done.slices.push(name)
       put('.harness/slices/' + name + '.md','# ' + item.title + '\n\n**Status** ' + status(item,ids) + '\n\n**From** ' + item.id + ' on the old board.\n\n' + item.body + '\n')
     }
-    put('.harness/slices/old-harness.md',`# Finish the move from the old harness
+    put('.harness/slices/old-notes.md',`# Put the old notes in order
 
-**Status** ready - The installer moved the files. The choices below need an agent.
+**Status** ready - The installer moved the open work and the passwords. The rest needs an agent.
 
-**Outcome** The project works with the new harness, and the older decisions that still matter are in the new memory.
+**Outcome** What is still true in the old notes has a place in this harness, and nothing is lost.
 
-## Steps
+Follow \`.harness/skills/adopt/SKILL.md\`. The installer did a part of it:
 
-The old folder is in \`${backup}/.factory/\`. Git ignores it, and nothing reads it.
-
-1. Read its \`memory.md\`. Put the decisions that change future work in \`docs/MEMORY.md\`, one line each with the reason. Stay below 4,000 characters.
-2. Read \`# Project rules\` in \`AGENTS.md\`. If it names \`.factory/project.md\`, copy the rules that still hold from the old folder and remove the ones that describe the old harness. Correct each path and command that is now wrong, also in \`README.md\`.
-3. Search the project for \`.factory\`, \`./factory\` and \`bin/factory.mjs\`. Correct each path. A file that the code still uses comes back from the old folder to a normal folder of the project, for example \`data/\`, never to \`.harness/\`. Passwords are now in \`.harness/local/credentials.md\`. Remove the lines about \`.factory\` from \`.gitignore\`.
-4. If a linter or a container build reads all files, exclude \`.harness/\` from it.
-5. Set \`check\` in \`.harness/config.json\` to one fast test command, and run it.
-6. Read each open slice. Rename its file to 1 to 3 words for the thing, as the user would say it, and correct the links to it. Correct a status that is wrong. A slice that is already done in the code gets \`done\`. Check the slices that wait for the user yourself where you can, and give the user the rest as one short list.
-7. Look for parked findings in \`milestones/\` of the old folder. Write one slice for the ones that still matter.
-8. Write \`docs/PRODUCT.md\` as the upkeep skill shows, or move the project's own one there.
-9. Run \`node --test .harness/test/harness.test.mjs\` and the tests of the project. Then ask the user on a review page if you may delete the old folder.
-${other.length ? '\nThese skills did not move, because the old guide does not name them as skills that this project wrote: ' + other.join(', ') + '. If the project needs one, copy it from \`' + backup + '/.claude/skills/\` to \`.harness/skills/project-<name>/\`.\n' : ''}`)
+- The old folder is in \`${backup}/.factory/\`. Git ignores it, and nothing reads it. It is a backup already, so copy nothing of it again.
+- Its notes are \`memory.md\` for decisions, \`project.md\` for rules and \`milestones/\` for parked findings. When \`AGENTS.md\` names \`.factory/project.md\`, copy the rules that still hold and leave out the ones about the old harness.
+- Search the project for \`.factory\`, \`./factory\` and \`bin/factory.mjs\`. A file that the code still uses comes back to a normal folder of the project, for example \`data/\`, never to \`.harness/\`. Remove the lines about \`.factory\` from \`.gitignore\`.
+- The open tasks are slices now, with a name from their old title. Rename each one to 1 to 3 words for the thing, as the user would say it, and correct the links to it and its status. What the code already does gets \`done\`. Try what waits for the user yourself where you can.
+${other.length ? '- These skills did not move, because the old guide does not name them as skills that this project wrote: ' + other.join(', ') + '. If the project needs one, copy it from \`' + backup + '/.claude/skills/\` to \`.harness/skills/project-<name>/\`.\n' : ''}`)
   }
 
   function worktrees() {
@@ -300,7 +294,7 @@ ${other.length ? '\nThese skills did not move, because the old guide does not na
     }
     let named = []
     try {
-      named = execFileSync('git',['grep','-lIE','--untracked','\\.factory|\\./factory|bin/factory','--',':!.factory',':!.harness/state',':!.harness/install.mjs',':!.harness/test',':!.harness/slices/old-harness.md',':!.harness/README.md',':!.harness/skills/verify'],{ cwd:folder, encoding:'utf8', stdio:['ignore','pipe','ignore'], maxBuffer:1e8 }).split('\n').filter(Boolean)
+      named = execFileSync('git',['grep','-lIE','--untracked','\\.factory|\\./factory|bin/factory','--',':!.factory',':!.harness/state',':!.harness/install.mjs',':!.harness/test',':!.harness/slices/old-notes.md',':!.harness/README.md',':!.harness/skills/verify'],{ cwd:folder, encoding:'utf8', stdio:['ignore','pipe','ignore'], maxBuffer:1e8 }).split('\n').filter(Boolean)
     } catch {}
     if (named.length) done.next.push('These files still name .factory, so correct them before you run them: ' + named.slice(0,20).join(', ') + (named.length > 20 ? ' and ' + (named.length - 20) + ' more' : '') + '.')
   }
