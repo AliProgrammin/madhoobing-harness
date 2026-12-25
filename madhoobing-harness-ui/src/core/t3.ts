@@ -35,10 +35,13 @@ import {
   T3_RELEASE_URL,
   T3_THEME_ID,
   T3_VERSION,
+  WORKING,
+  activeAt,
   agentOf,
   agentsFrom,
   answerCommand,
   applyShell,
+  archivedFrom,
   compareVersions,
   emptyShell,
   existingThread,
@@ -63,6 +66,7 @@ import {
   type Shell,
   type T3Folder,
   type T3Agent,
+  type T3Archived,
   type ShellThread,
   type T3Snapshot,
   type T3Status,
@@ -184,7 +188,7 @@ function threadOf(t: ShellThread): T3Thread {
     title: t.title || 'New thread',
     status: t.status,
     agent: agentOf(t.modelSelection?.instanceId ?? t.providerInstanceId),
-    updatedAt: t.updatedAt,
+    updatedAt: activeAt(t),
     wait: wait && t.pendingRuntimeRequest?.id === wait.requestId ? wait : null,
   }
 }
@@ -809,6 +813,37 @@ export function setCurrent(projectId: string, threadId: string): boolean {
   writeMemory()
   push()
   return true
+}
+
+/** The user names a chat. */
+export async function rename(threadId: string, title: string): Promise<boolean> {
+  const s = need(socket, 'T3 Code is not running.')
+  const name = String(title).replace(/\s+/g, ' ').trim().slice(0, 200)
+  if (!name) throw new Error('A chat needs a name.')
+  need(shell.threads.get(threadId), 'That chat is not there any more.')
+  // The name of the user stays: Harness makes no title for this thread any more.
+  titling.set(threadId, 'plain')
+  await s.call('orchestration.dispatchCommand', { type: 'thread.metadata.update', commandId: randomUUID(), threadId, title: name })
+  return true
+}
+
+/** Archive a chat, or put it back. The agent of an archived chat would stop, so a chat that works
+ *  is refused. */
+export async function archive(threadId: string, on: boolean): Promise<boolean> {
+  const s = need(socket, 'T3 Code is not running.')
+  if (on && WORKING.includes(need(shell.threads.get(threadId), 'That chat is not there any more.').status))
+    throw new Error('The agent works in this chat. Archive it when the agent is done.')
+  await s.call('orchestration.dispatchCommand', { type: on ? 'thread.archive' : 'thread.unarchive', commandId: randomUUID(), threadId })
+  const end = Date.now() + 5000
+  while (shell.threads.has(threadId) === on && Date.now() < end) await sleep(50)
+  return true
+}
+
+export async function archived(projectId: string): Promise<T3Archived[]> {
+  await start()
+  const s = need(socket, status.message ?? 'T3 Code is not running.')
+  const t3Project = t3ProjectOf(projectId)
+  return t3Project ? archivedFrom(await s.call('orchestration.getArchivedShellSnapshot', {}), t3Project) : []
 }
 
 /** The thread on the screen, or null. Its waits make no notification while the window is in

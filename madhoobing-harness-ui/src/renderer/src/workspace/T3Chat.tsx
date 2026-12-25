@@ -6,6 +6,7 @@
 // the project, with Add a folder.
 import { useEffect, useRef, useState } from 'react'
 import { CHAT_LABEL, T3_NOTE, chatFrom, folderOfFile, type ChatSetting, type T3Agent } from '@shared/t3'
+import type { PassedKey } from '@shared/rail'
 import type { Project } from '@shared/types'
 import { Icon } from '../icons'
 import { useStore } from '../store'
@@ -63,6 +64,7 @@ export function T3Chat({ project }: { project: Project }): React.JSX.Element {
     if (!el) return
     const onMessage = (e: Event): void => {
       const m = e as Event & { channel: string; args: unknown[] }
+      if (m.channel === 't3:key') return void window.dispatchEvent(new KeyboardEvent('keydown', { ...(m.args[0] as PassedKey), bubbles: true, cancelable: true }))
       const link = m.args?.[0] as { path?: string; line?: number | null } | undefined
       if (m.channel === 't3:file' && typeof link?.path === 'string') openLink(project.id, link.path, link.line ?? null)
     }

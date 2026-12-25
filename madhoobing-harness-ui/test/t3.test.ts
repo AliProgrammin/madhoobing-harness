@@ -12,6 +12,7 @@ import {
   agentsFrom,
   answerCommand,
   applyShell,
+  archivedFrom,
   chatFrom,
   compareVersions,
   emptyShell,
@@ -501,5 +502,14 @@ describe('the folders of a chat (F169)', () => {
     expect(folderOfFile(folders, '/tmp/notes/x.md')).toEqual({ id: 'folder-1', rel: 'x.md' })
     expect(folderOfFile(folders, '/work/atlas-old/a.ts')).toBeNull()
     expect(folderOfFile(folders, '/work/ledger/a.ts')).toBeNull()
+  })
+})
+
+describe('the archive', () => {
+  const row = (id: string, extra = {}) => ({ id, projectId: 'p', title: id, status: 'completed', providerInstanceId: 'codex', pendingRuntimeRequest: null, updatedAt: '2026-12-05', latestUserMessageAt: '2026-12-01', latestRunCompletedAt: '2026-12-02', archivedAt: '2026-12-05', ...extra })
+  it('lists the archived chats of one project, the last archived first, with no empty one', () => {
+    const raw = { threads: [row('a'), row('b', { archivedAt: '2026-12-06' }), row('other', { projectId: 'q' }), row('empty', { latestUserMessageAt: null }), row('gone', { deletedAt: '2026-12-07' })] }
+    expect(archivedFrom(raw, 'p')).toEqual([{ id: 'b', title: 'b', agent: 'Codex', updatedAt: '2026-12-02' }, { id: 'a', title: 'a', agent: 'Codex', updatedAt: '2026-12-02' }])
+    expect(archivedFrom(null, 'p')).toEqual([])
   })
 })

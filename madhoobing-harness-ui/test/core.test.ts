@@ -59,7 +59,7 @@ describe('the handler table', () => {
   it('carries every channel a host answers without Electron, and nothing Electron-only', () => {
     expect(Object.keys(handlers()).sort()).toEqual(
       [
-        'projects:list', 'projects:logo', 'projects:remove', 'projects:restore',
+        'projects:list', 'projects:logo', 'projects:remove', 'projects:order', 'projects:restore',
         'projects:plan', 'projects:init', 'projects:move', 'projects:create', 'project:state', 'questions:answer',
         'browser:outside', 'browser:setOutside',
         'git:commit', 'git:push', 'git:unpushed', 'git:writeLine',
@@ -110,5 +110,26 @@ describe('the handler table', () => {
       setHost(host)
       await fs.rm(atlas, { recursive: true, force: true })
     }
+  })
+})
+
+describe('the order of the projects', () => {
+  it('keeps the order of the user, and a project whose folder is not there now', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'order-'))
+    const dirs = ['one', 'two', 'three'].map((n) => path.join(root, `order-${n}`))
+    for (const d of dirs) {
+      await fs.mkdir(path.join(d, '.harness'), { recursive: true })
+      await fs.writeFile(path.join(d, '.harness', 'setup.mjs'), '')
+    }
+    const made = []
+    for (const d of dirs) made.push(await registry.add(d))
+    const [one, two, three] = made
+    await fs.rename(dirs[1], `${dirs[1]}-away`)
+    await registry.order([three.id, one.id])
+    const names = async () => (await registry.list()).map((p) => p.name).filter((n) => n.startsWith('order-'))
+    expect(await names()).toEqual(['order-three', 'order-one'])
+    await fs.rename(`${dirs[1]}-away`, dirs[1])
+    expect(await names()).toEqual(['order-three', 'order-one', 'order-two'])
+    for (const p of [one, two, three]) await registry.remove(p.id)
   })
 })

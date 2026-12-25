@@ -16,14 +16,32 @@ function idFor(dir: string): string {
   return crypto.createHash('sha1').update(path.resolve(dir)).digest('hex').slice(0, 10)
 }
 
-export async function list(): Promise<Project[]> {
+async function saved(): Promise<Project[]> {
   try {
     const raw = JSON.parse(await fs.readFile(file(), 'utf8'))
-    // A folder that moved or was deleted stops being listed rather than erroring later.
-    return (Array.isArray(raw) ? raw : []).filter((p: Project) => existsSync(p.path))
+    return Array.isArray(raw) ? raw : []
   } catch {
     return []
   }
+}
+
+export async function list(): Promise<Project[]> {
+  // A folder that moved or was deleted stops being listed rather than erroring later.
+  return (await saved()).filter((p) => existsSync(p.path))
+}
+
+/** The order of the user. A project that the list does not show now, such as one on a disk that is
+ *  not connected, stays after the project that it followed. */
+export async function order(ids: string[]): Promise<void> {
+  const all = await saved()
+  const wanted = Array.isArray(ids) ? ids : []
+  let last = -1
+  const place = new Map(all.map((p) => {
+    const at = wanted.indexOf(p.id)
+    if (at >= 0) last = at
+    return [p.id, at >= 0 ? at : last + 0.5]
+  }))
+  await save([...all].sort((a, b) => place.get(a.id)! - place.get(b.id)!))
 }
 
 async function save(projects: Project[]): Promise<void> {

@@ -369,6 +369,17 @@ export async function openPane(projectId: string, paneId?: string): Promise<void
   useChats.setState((x) => ({ termTab: { ...x.termTab, [projectId]: 'project' }, focus: 'terminal' }))
 }
 
+/** The chats of one project, in the order of the rail. */
+export function chatsOf(views: Record<string, ChatView>, projectId: string): ChatView[] {
+  return Object.values(views).filter((v) => v.projectId === projectId)
+}
+
+/** The chat that shows in a project: the last one the user opened, else the newest. */
+export function shownChat(views: Record<string, ChatView>, current: Record<string, string>, projectId: string): ChatView | null {
+  const own = chatsOf(views, projectId)
+  return own.find((v) => v.key === current[projectId]) ?? own[own.length - 1] ?? null
+}
+
 /** The key of the layout that shows in a project: its shown chat, else the project. */
 export function shownKey(s: Pick<ChatState, 'views' | 'current'>, projectId: string): string {
   // F175: with T3 Code in the chat column, each T3 Code thread has its own stage, for this run

@@ -505,7 +505,7 @@ describe('the new workspace', () => {
     expect(calls).toContain('t3:viewing:th1')
     // The rail lists the threads of the project, not the Harness chats.
     const rail = [...container.querySelectorAll('.mw-session[data-thread]')].map((e) => e.textContent)
-    expect(rail).toEqual(['Write the invoice PDFClaude · Waiting on you', 'Fix the totalsClaude · Ready'])
+    expect(rail).toEqual(['Write the invoice PDFWaiting on you', expect.stringMatching(/^Fix the totals.* ago$/)])
     expect(button('New Claude chat')).toBeUndefined()
     await act(async () => (container.querySelector('.mw-session[data-thread="th0"]') as HTMLButtonElement).click())
     expect(calls).toContain('t3:setCurrent:ledger:th0')
@@ -563,7 +563,7 @@ describe('the new workspace', () => {
     useT3.setState({ snap: { ...snap, threads: [opencode, ...snap.threads] } })
     await show(ledger)
     await act(async () => new Promise((r) => setTimeout(r, 0)))
-    expect(container.querySelector('.mw-session[data-thread="th-oc"]')?.textContent).toBe('Write helloOpenCode · Waiting on you')
+    expect(container.querySelector('.mw-session[data-thread="th-oc"]')?.textContent).toBe('Write helloWaiting on you')
 
     // New chat keeps the default agent; the arrow beside it opens the choice of agents.
     const pick = container.querySelector<HTMLButtonElement>('button[aria-label="Pick the agent of a new chat"]')!

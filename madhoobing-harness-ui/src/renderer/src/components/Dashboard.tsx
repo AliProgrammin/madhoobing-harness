@@ -1,13 +1,14 @@
 // The home page: what waits for the user on the left, and one row for each project on the right. Or one
 // board with the slices of all projects.
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { projectMenuProps } from './ProjectMenu'
+import { menuProps } from './ProjectMenu'
 import { useCover } from '../cover'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 import { AgentIcon, ProjectIcon } from '../marks'
 import { GROUPS, agentsNow, groupsOf, rank, summary, workNow, type AgentNow, type Group } from '../home'
-import { useChats } from '../workspace/chats'
+import { openChat, openPane, useChats } from '../workspace/chats'
+import { useRail } from '../workspace/rail'
 import { NEED_ICON, answersOf, openNeed, useChatState, useNeeds, useThreads } from '../workspace/needs'
 import { NEED_LABEL, type Need, type NeedKind } from '@shared/needs'
 import type { Project, ProjectState, UninstallPlan } from '@shared/types'
@@ -146,7 +147,7 @@ function NeedChip({ project, state, needs }: { project: Project; state?: Project
   )
 }
 
-const DOES: Record<AgentNow['state'], string> = { working: 'works on', waiting: 'waits for you in', failed: 'stopped by an error in' }
+const DOES: Record<AgentNow['state'], string> = { working: 'works on', waiting: 'waits for you in', failed: 'stopped by an error in', new: 'has a new answer in' }
 
 /** How many slices the preview of a project lists. */
 const PREVIEW = 5
@@ -165,17 +166,21 @@ function Lane({ project, state, agents, needs }: { project: Project; state?: Pro
 
   return (
     <div className="lane" data-open={isOpen}>
-      <div className="lane-head" tabIndex={-1} onClick={() => void open(project.id)} {...projectMenuProps(project.id)}>
+      <div className="lane-head" tabIndex={-1} onClick={() => void open(project.id)} {...menuProps(project.id)}>
         <ProjectIcon id={project.id} size={24} />
         {/* The click goes up to the row. The button is for the keyboard. */}
         <button className="lane-name" title={project.name}>{project.name}</button>
         <span className="lane-now">
           {first && (
-            <span className="lane-agent" data-state={first.state}>
+            <button className="lane-agent" data-state={first.state} title={`Open ${first.title}`} onClick={(e) => {
+              e.stopPropagation()
+              if (first.chat) openChat(project.id, first.chat)
+              else void open(project.id).then(() => openPane(project.id, first.pane))
+            }}>
               <AgentIcon agent={first.agent} />
-              <span title={first.title}>{first.agent} {DOES[first.state]} {first.title}</span>
+              <span>{first.agent} {DOES[first.state]} {first.title}</span>
               {agents.length > 1 && <i>and {agents.length - 1} more</i>}
-            </span>
+            </button>
           )}
           {!state?.old && (
             <span className="lane-work" title={now.title}>
@@ -255,6 +260,7 @@ export function Dashboard(): React.JSX.Element {
   const needs = useNeeds()
   const threads = useThreads()
   const views = useChats((s) => s.views)
+  const news = useRail((s) => s.news)
   useChatState()
 
   if (!projects.length)
@@ -281,14 +287,14 @@ export function Dashboard(): React.JSX.Element {
       </div>
     )
 
-  const rows = projects.map((p) => ({ p, state: states[p.id], agents: agentsNow(p.id, states[p.id], Object.values(views), threads), needs: needs.filter((n) => n.projectId === p.id) }))
+  const rows = projects.map((p) => ({ p, state: states[p.id], agents: agentsNow(p.id, states[p.id], Object.values(views), threads, news), needs: needs.filter((n) => n.projectId === p.id) }))
   const count = (g: Group): number => rows.reduce((n, r) => n + groupsOf(r.state)[g].length, 0)
-  const working = rows.reduce((n, r) => n + r.agents.filter((a) => a.state === 'working').length, 0)
+  const agentsIn = (state: AgentNow['state']): number => rows.reduce((n, r) => n + r.agents.filter((a) => a.state === state).length, 0)
 
   return (
     <div className="dash scroll" data-view={view}>
       <p className="dash-sum" role="status">
-        {summary(needs.length, working, count('In progress'), count('To do')).map((part, i) => (
+        {summary(needs.length, agentsIn('working'), count('In progress'), count('To do'), agentsIn('new')).map((part, i) => (
           <span key={i} data-wait={(i === 0 && needs.length > 0) || undefined}>{part}</span>
         ))}
       </p>

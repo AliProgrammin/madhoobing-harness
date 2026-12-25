@@ -111,9 +111,13 @@ export interface T3Thread {
   status: string
   /** The agent of the thread, as "Claude" or "Codex". */
   agent: string
+  /** The last message or answer. A rename does not count. */
   updatedAt: string
   wait: T3Wait | null
 }
+
+/** A thread that the user archived. */
+export type T3Archived = Pick<T3Thread, 'id' | 'title' | 'agent' | 'updatedAt'>
 
 /** What the main process pushes on each change. */
 export interface T3Snapshot {
@@ -236,6 +240,7 @@ export interface ShellThread {
   /** Each provider that ran in the thread. */
   providerInstanceHistory?: string[]
   latestUserMessageAt?: string | null
+  latestRunCompletedAt?: string | null
   /** A title that T3 Code makes now, and the result of the last one. */
   titleRegeneration?: unknown
   lastTitleRegeneration?: { status: string } | null
@@ -303,6 +308,22 @@ export function applyShell(shell: Shell, item: any): Shell {
     default:
       return shell
   }
+}
+
+/** The last message or answer of a thread. A thread with none has the time of its last change. */
+export const activeAt = (t: ShellThread): string => [t.latestUserMessageAt, t.latestRunCompletedAt].filter((x): x is string => !!x).sort().at(-1) ?? t.updatedAt
+
+/** The states of a thread whose agent works. */
+export const WORKING = ['queued', 'starting', 'running', 'waiting', 'preparing']
+
+/** The archived threads of one project, from `orchestration.getArchivedShellSnapshot`: the last
+ *  archived one first. A thread that never had a message does not show. */
+export function archivedFrom(raw: unknown, t3ProjectId: string): T3Archived[] {
+  const threads = (raw as { threads?: ShellThread[] } | null)?.threads
+  return (Array.isArray(threads) ? threads : [])
+    .filter((t) => t?.projectId === t3ProjectId && t.archivedAt && !t.deletedAt && t.latestUserMessageAt)
+    .sort((a, b) => String(b.archivedAt).localeCompare(String(a.archivedAt)))
+    .map((t) => ({ id: t.id, title: t.title, agent: agentOf(t.modelSelection?.instanceId ?? t.providerInstanceId), updatedAt: activeAt(t) }))
 }
 
 /** F177: the thread that a project opens with, when it has one: the thread that shows in the

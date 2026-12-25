@@ -342,6 +342,9 @@ function webHandlers(core: Record<string, Handler>, bases: Bases): Record<string
     't3:answer': noChat,
     't3:tell': noChat,
     't3:page': noChat,
+    't3:rename': noChat,
+    't3:archive': noChat,
+    't3:archived': noChat,
     't3:addFolder': noChat,
     't3:removeFolder': noChat,
   }

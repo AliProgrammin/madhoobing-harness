@@ -101,8 +101,12 @@ function Divider({
         el.setPointerCapture(e.pointerId)
         e.preventDefault()
         const uncover = cover()
+        // The page of the chat would take the pointer when the drag goes over it.
+        const desk = el.closest<HTMLElement>('.mw-desk')!
+        desk.dataset.sizing = 'true'
         el.onpointermove = (m) => onValue(share(el, axis === 'x' ? m.clientX : m.clientY))
         el.onlostpointercapture = () => {
+          delete desk.dataset.sizing
           el.onpointermove = null
           uncover()
         }
@@ -117,6 +121,9 @@ export function Stage({
   parts,
   onParts,
   rail,
+  railTools,
+  railWidth,
+  onRailWidth,
   chats = true,
   waiting,
   focus,
@@ -128,8 +135,12 @@ export function Stage({
   onLayout: (next: Layout) => void
   parts: Parts
   onParts: (next: Parts) => void
-  /** The projects and what needs the user. */
+  /** The projects and what needs the user, the buttons in its head, and its width in pixels: null
+   *  follows the window. */
   rail: React.ReactNode
+  railTools?: React.ReactNode
+  railWidth: number | null
+  onRailWidth: (px: number) => void
   /** False when no chat can run here: that part then has the terminal only. */
   chats?: boolean
   /** How many things wait on the user: the strip of the folded projects shows it. */
@@ -187,7 +198,7 @@ export function Stage({
   // The native browser view and the terminal follow the place of their slot.
   useEffect(() => {
     window.dispatchEvent(new Event('resize'))
-  }, [layout.tab, layout.pin, layout.terminal, parts, stack])
+  }, [layout.tab, layout.pin, layout.terminal, parts, stack, railWidth])
 
   const mounted = (id: PanelId): boolean => id === 'chat' || visible(id) || seen.has(id)
   /** True when the slot of a panel is in the page, also in a folded part. */
@@ -210,6 +221,15 @@ export function Stage({
   // The places leave a gap in the numbers for the line beside the chat.
   const place = (id: PartId): number => parts.order.indexOf(id) * 2 + 2
   const chatFirst = parts.order.indexOf('chat') < parts.order.indexOf('stage')
+  // The line of the list goes beside the next part. The line of the chat can be there: then it goes
+  // to the other side.
+  const chatLine = place('chat') + (chatFirst ? 1 : -1)
+  const railLast = parts.order.indexOf('rail') === 2
+  const railLine = railLast || (!alone && place('rail') + 1 === chatLine) ? place('rail') - 1 : place('rail') + 1
+  const railStart = railLine > place('rail')
+  /** The width of the desk, and the width of the list when the user did not set one (workspace.css). */
+  const deskWidth = desk.current?.offsetWidth || innerWidth
+  const railNow = railWidth ?? Math.min(278, Math.max(208, innerWidth * 0.164))
   const box = (id: PartId): DOMRect => desk.current!.querySelector(`[data-part="${id}"]`)!.getBoundingClientRect()
 
   /** What each part carries: its place, and the mark of a drag. */
@@ -277,15 +297,27 @@ export function Stage({
 
   return (
     <div className="mw-desk" ref={desk} data-dragging={moving ? true : undefined} data-split={pinned ? true : undefined} data-stack={stack || undefined}>
-      <aside className="mw-rail" aria-label="Projects and chats" {...part('rail')} style={{ order: place('rail') }}>
+      <aside className="mw-rail" aria-label="Projects and chats" {...part('rail')} style={{ order: place('rail'), width: folded('rail') ? undefined : (railWidth ?? undefined) }}>
         {folded('rail') && strip('rail')}
         <header className="mw-panehead" hidden={folded('rail')} onPointerDown={startMove('rail')}>
           {grip('rail')}
           <span className="mw-pane-title">Projects</span>
-          <span className="mw-pane-tools">{fold('rail')}</span>
+          <span className="mw-pane-tools">{railTools}{fold('rail')}</span>
         </header>
         <div className="mw-rail-body" hidden={folded('rail')}>{rail}</div>
       </aside>
+
+      {!folded('rail') && (
+        <Divider
+          axis="x"
+          label="Resize the projects"
+          order={railLine}
+          from={railStart ? 'start' : 'end'}
+          value={railNow / deskWidth}
+          measure={(x) => (railStart ? x - box('rail').left : box('rail').right - x) / deskWidth}
+          onValue={(v) => onRailWidth(v * deskWidth)}
+        />
+      )}
 
       <section
         className="mw-panel mw-chatpane"
@@ -328,7 +360,7 @@ export function Stage({
         <Divider
           axis="x"
           label="Resize the chat"
-          order={place('chat') + (chatFirst ? 1 : -1)}
+          order={chatLine}
           from={chatFirst ? 'start' : 'end'}
           value={chatShare}
           measure={(x) => {

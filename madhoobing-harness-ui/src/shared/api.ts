@@ -5,7 +5,7 @@ import type { CheckRun, DeletePlan, FileNode, InstallPlan, OfficeDoc, Pane, Proj
 import type { EditorChanges, Hunk, LineBlame, SeenFile, Unpushed } from './git.js'
 import type { ZoomMove } from './zoom.js'
 import type { AgentKind, ChatView, QuestionReply } from './chat.js'
-import type { T3Snapshot } from './t3.js'
+import type { T3Archived, T3Snapshot } from './t3.js'
 import type { Layout } from './layout.js'
 
 export type Res<T> = { ok: true; data: T } | { ok: false; error: string }
@@ -37,6 +37,8 @@ export function makeApi(call: Call, on: On, platform: string) {
       add: () => call<Project | null>('projects:add'),
       scan: () => call<Project[]>('projects:scan'),
       remove: (id: string) => call<void>('projects:remove', id),
+      /** The order of the list. */
+      order: (ids: string[]) => call<void>('projects:order', ids),
       /** Undo of a remove. */
       restore: (id: string) => call<Project>('projects:restore', id),
       deletePlan: (id: string) => call<DeletePlan>('projects:deletePlan', id),
@@ -220,6 +222,10 @@ export function makeApi(call: Call, on: On, platform: string) {
        *  started. Gives the thread. */
       tell: (projectId: string, text: string) => call<string>('t3:tell', projectId, text),
       page: (threadId: string) => call<string>('t3:page', threadId),
+      rename: (threadId: string, title: string) => call<boolean>('t3:rename', threadId, title),
+      /** Archive a chat, or put it back. A chat whose agent works is refused. */
+      archive: (threadId: string, on: boolean) => call<boolean>('t3:archive', threadId, on),
+      archived: (projectId: string) => call<T3Archived[]>('t3:archived', projectId),
       /** F169: add a folder to the chats of a project: another Harness project, or a folder that
        *  the user picks in the folder dialog ('pick'). */
       addFolder: (projectId: string, from: { project: string } | 'pick') => call<T3Snapshot>('t3:addFolder', projectId, from),

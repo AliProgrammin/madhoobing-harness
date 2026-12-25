@@ -35,6 +35,8 @@ export const ICON: Record<string, string> = {
   out:'<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5M21 12H9"/>',
   foldl:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="m16 10-2 2 2 2"/>',
   foldr:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/><path d="m8 10 2 2-2 2"/>',
+  foldall:'<path d="m7 4 5 5 5-5M7 20l5-5 5 5"/>',
+  openall:'<path d="m7 9 5-5 5 5M7 15l5 5 5-5"/>',
   review:'<path d="M9 5H6.5A2.5 2.5 0 0 0 4 7.5v12A2.5 2.5 0 0 0 6.5 22h11a2.5 2.5 0 0 0 2.5-2.5v-12A2.5 2.5 0 0 0 17.5 5H15"/><rect x="9" y="3" width="6" height="4" rx="1.2"/><path d="m9 14 2 2 4-4.5"/>',
   comment:'<path d="M21 12a8 8 0 0 1-8 8H5l-2 2 1-4.6A8 8 0 1 1 21 12Z"/>',
   expand:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',

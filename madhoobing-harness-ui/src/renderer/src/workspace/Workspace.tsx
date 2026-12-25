@@ -1,12 +1,12 @@
-// The workspace of a project: a rail with what needs you, the projects and the chats of each
-// project, the chat, and one stage (Stage.tsx, F173): Work, Files, Changes and Browser in tabs, a
+// The workspace of a project: the list with what needs you, the projects and their chats
+// (ProjectList.tsx), the chat, and one stage (Stage.tsx, F173): Work, Files, Changes and Browser in tabs, a
 // pin to split the stage, and the Terminal. The user folds and moves the three parts. Each chat
 // keeps its own stage. A chip in the chat names the tool that shows what the agent did.
 //
 // The rail switches like a messenger: a click, Cmd+1 to Cmd+9 for project 1 to 9, and
 // Ctrl+Tab or Ctrl+Shift+Tab for the next or the previous chat. A project opens on its last
-// chat, with the draft of that chat. The key of each project shows only while Cmd is held or
-// the pointer is on the row, so it does not look like a count. Cmd K finds a project, a chat,
+// chat, with the draft of that chat. The key of each project shows only while Cmd is held, so
+// it does not look like a count. The page of T3 Code passes these keys on. Cmd K finds a project, a chat,
 // a file or a folder (Search.tsx). The status bar shows the branch, what waits on the user,
 // the folder of the chat and its agent.
 //
@@ -19,8 +19,7 @@
 // panel of this workspace.
 import { useEffect, useRef, useState } from 'react'
 import type { Project } from '@shared/types'
-import { agentName, toolRunning, type ChatView, type ToolItem } from '@shared/chat'
-import { NEED_LABEL } from '@shared/needs'
+import { toolRunning, type ChatView, type ToolItem } from '@shared/chat'
 import { TOOL_KEYS, goBack, onStage, pinTab, setTerminal, unpin, type Layout, type PanelId } from '@shared/layout'
 import { foldPart, isFolded, type Parts } from '@shared/parts'
 import { useStore } from '../store'
@@ -30,35 +29,21 @@ import { ChangeCount, ChangesTool } from '../editor/Changes'
 import { toggleList } from '../editor/Review'
 import { toggleProblems } from '../editor/Problems'
 import { Icon } from '../icons'
-import { AgentIcon, ProjectIcon } from '../marks'
 import { FilesPanel } from '../components/FilesPanel'
 import { BrowserPanel } from '../components/BrowserPanel'
 import { ChatPanel } from './ChatPanel'
 import { TerminalPanel } from './TerminalPanel'
 import { MOD, Stage } from './Stage'
 import { WorkPanel } from './WorkPanel'
-import { NewThread, T3Chat, T3Fallback } from './T3Chat'
+import { T3Chat, T3Fallback } from './T3Chat'
 import { TryIt } from './TryIt'
-import { busy, layoutOf, openChat, reveal, runStartedAt, showChat, showTerminal, shownKey, statusText, useChats } from './chats'
+import { busy, chatsOf, layoutOf, openChat, reveal, runStartedAt, showChat, showTerminal, shownChat, shownKey, useChats } from './chats'
 import { toolState } from './Work'
-import { projectMenuProps } from '../components/ProjectMenu'
-import { foldersOf, loadT3, showFolder, shownThread, startT3, t3Active, threadStatus, threadsOf, useT3, waitOf } from './t3'
-import { NEED_ICON, answersOf, openNeed, useNeeds } from './needs'
+import { FoldAll, ProjectList } from './ProjectList'
+import { setWidth, stepChat, useRail } from './rail'
+import { foldersOf, loadT3, showFolder, shownThread, startT3, t3Active, useT3 } from './t3'
+import { useNeeds } from './needs'
 import './workspace.css'
-
-/** How many waits the rail lists before "Show all". */
-const NEEDS_SHOWN = 3
-
-/** The chats of one project, in the order of the rail. */
-export function chatsOf(views: Record<string, ChatView>, projectId: string): ChatView[] {
-  return Object.values(views).filter((v) => v.projectId === projectId)
-}
-
-/** The chat that shows in a project: the last one the user opened, else the newest. */
-export function shownChat(views: Record<string, ChatView>, current: Record<string, string>, projectId: string): ChatView | null {
-  const own = chatsOf(views, projectId)
-  return own.find((v) => v.key === current[projectId]) ?? own[own.length - 1] ?? null
-}
 
 /** The bar at the bottom: the branch of the project, what waits on the user, the folder of
  *  the chat, and its agent. */
@@ -146,6 +131,8 @@ function KeysLegend({ onClose }: { onClose: () => void }): React.JSX.Element {
     [`${mod}+.`, 'Hide or show the chat'],
     [`${mod}+L`, 'Go to the chat box'],
     [`${mod}+1 - ${mod}+9`, 'Open project 1 to 9'],
+    ['Ctrl+Tab', 'Go to the next chat. With Shift, to the one before.'],
+    [`${mod}+K`, 'Find a project, a chat, a file or a slice'],
   ]
   return (
     <div className="mw-legend" role="dialog" aria-label="Keys">
@@ -176,7 +163,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const [legend, setLegend] = useState(false)
   const legendRef = useRef(legend)
   legendRef.current = legend
-  const [allNeeds, setAllNeeds] = useState(false)
+  const width = useRail((s) => s.width)
   const { views, current, errors, layouts, focus, chatView, parts: chosen } = useChats()
   const web = window.harness.platform === 'web'
   // The chats run on the computer of the user. In a browser the agents work in the terminal.
@@ -185,8 +172,6 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
   const trying = useChats((s) => s.trying[project.id] ?? null)
   // F175: T3 Code in the chat column, when the setting says so and it can run here.
   const t3snap = useT3((s) => s.snap)
-  const t3answered = useT3((s) => s.answered)
-  const t3error = useT3((s) => s.error)
   const t3on = t3Active(chatView, t3snap)
   const t3wanted = !web && (chatView ?? t3snap?.status.defaultChat) === 't3'
   const t3thread = t3on ? shownThread(t3snap, project.id) : null
@@ -380,6 +365,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
         if (target.id !== useStore.getState().openId) void useStore.getState().open(target.id)
       } else if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
         e.preventDefault()
+        if (t3on) return stepChat(e.shiftKey ? -1 : 1)
         const { views: all, current: now } = useChats.getState()
         const order = projects.flatMap((p) => chatsOf(all, p.id))
         if (!order.length) return
@@ -395,7 +381,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
       window.removeEventListener('keydown', onCapture, true)
       window.removeEventListener('keydown', onKey)
     }
-  }, [projects, project.id, toolProject.id, mac])
+  }, [projects, project.id, toolProject.id, mac, t3on])
 
   useEffect(() => {
     const hold = (e: KeyboardEvent): void => setHolding(mac ? e.metaKey : e.ctrlKey)
@@ -473,133 +459,6 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     }
   }
 
-  const rail = (
-    <>
-        <div className="mw-label">
-          Needs you {needs.length > 0 && <span className="mw-counter" aria-label={`${needs.length} things wait on you`}>{needs.length}</span>}
-        </div>
-        {needs.length === 0 ? (
-          <p className="mw-quiet">No requests right now.</p>
-        ) : (
-          <div className="mw-needs" role="list">
-            {(allNeeds ? needs : needs.slice(0, NEEDS_SHOWN)).map((n) => {
-              // F175: the choices of a T3 Code wait answer it from here, as the thread does. The
-              // choices of a terminal question do too.
-              const answers = answersOf(n)
-              const item = (
-                <button key={n.id} role={answers.length ? undefined : 'listitem'} className="mw-need" data-kind={n.kind} onClick={() => void openNeed(n)}>
-                  <Icon name={NEED_ICON[n.kind]} size={14} />
-                  <span className="mw-need-text">
-                    <span className="mw-need-meta">{n.project} · {n.label ?? NEED_LABEL[n.kind]}</span>
-                    <b>{n.head}</b>
-                    <small>{n.why}</small>
-                    {n.choices.length > 0 && !answers.length && (
-                      <span className="mw-need-choices">
-                        {n.choices.slice(0, 4).map((c) => <span key={c} className="mw-chip">{c}</span>)}
-                        {n.choices.length > 4 && <span className="mw-chip">and {n.choices.length - 4} more</span>}
-                      </span>
-                    )}
-                  </span>
-                </button>
-              )
-              if (!answers.length) return item
-              return (
-                <div key={n.id} role="listitem" className="mw-need-item" data-kind={n.kind}>
-                  {item}
-                  <div className="mw-need-answer" role="group" aria-label={`Answer: ${n.head}`}>
-                    {answers.map((c) => (
-                      <button key={c.id} className="mw-chip" data-primary={c.id === 'accept' || undefined} onClick={() => void c.run()}>
-                        {c.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-            {needs.length > NEEDS_SHOWN && (
-              <button className="mw-needs-more" aria-expanded={allNeeds} onClick={() => setAllNeeds(!allNeeds)}>
-                {allNeeds ? 'Show fewer' : `Show ${needs.length - NEEDS_SHOWN} more`}
-              </button>
-            )}
-            {t3error && <p className="mw-error" role="alert">{t3error}</p>}
-          </div>
-        )}
-        <nav className="mw-projects">
-          {projects.map((p, i) => {
-            const own = chatsOf(views, p.id)
-            const open = p.id === project.id
-            const last = shownChat(views, current, p.id)
-            return (
-              <div key={p.id} className="mw-group">
-                <button
-                  className="mw-project"
-                  aria-current={open || undefined}
-                  title={i < 9 ? `${p.name} (${mac ? 'Cmd' : 'Ctrl'}+${i + 1})` : p.name}
-                  onClick={() => !open && void useStore.getState().open(p.id)}
-                  {...projectMenuProps(p.id)}
-                >
-                  <ProjectIcon id={p.id} />
-                  <span className="mw-project-name">{p.name}</span>
-                  {i < 9 && <kbd className="mw-key" aria-hidden="true">{mac ? '⌘' : 'Ctrl+'}{i + 1}</kbd>}
-                </button>
-                {t3on &&
-                  // A thread with no message is only an open composer: it shows while it is on the screen.
-                  threadsOf(t3snap, p.id).filter((t) => t.status !== 'idle' || (open && t.id === t3thread?.id)).map((t) => {
-                    const st = threadStatus(t, waitOf({ answered: t3answered }, t))
-                    return (
-                      <button
-                        key={t.id}
-                        className="mw-session"
-                        data-thread={t.id}
-                        aria-current={(open && t.id === t3thread?.id) || undefined}
-                        onClick={() => openChat(p.id, `t3:${t.id}`)}
-                      >
-                        <span className="mw-session-mark">
-                          <AgentIcon agent={t.agent} />
-                          <span className="mw-session-dot" data-status={st.dot} />
-                        </span>
-                        <span className="mw-session-text">
-                          {t.title}
-                          <small>{t.agent} · {st.text}</small>
-                        </span>
-                      </button>
-                    )
-                  })}
-                {open && t3on && <NewThread projectId={project.id} />}
-                {!t3on && own.map((c) => (
-                  <button
-                    key={c.key}
-                    className="mw-session"
-                    aria-current={(open && c.key === last?.key) || undefined}
-                    onClick={() => openChat(p.id, c.key)}
-                  >
-                    <span className="mw-session-mark">
-                      <AgentIcon agent={agentName(c)} />
-                      <span className="mw-session-dot" data-status={c.ask ? 'waiting' : c.status} />
-                    </span>
-                    <span className="mw-session-text">
-                      {c.title}
-                      <small>{statusText(c)}</small>
-                    </span>
-                  </button>
-                ))}
-                {open && own.length > 0 && !web && !t3on && (
-                  <>
-                    <button className="mw-session mw-new" onClick={() => void useChats.getState().create(project.id, 'claude')}>
-                      <Icon name="plus" size={13} /> New Claude chat
-                    </button>
-                    <button className="mw-session mw-new" onClick={() => void useChats.getState().create(project.id, 'codex')}>
-                      <Icon name="plus" size={13} /> New Codex chat
-                    </button>
-                  </>
-                )}
-              </div>
-            )
-          })}
-        </nav>
-    </>
-  )
-
   return (
     <div className="mw" data-keys={holding || undefined}>
       <main className="mw-main">
@@ -608,7 +467,10 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           onLayout={setLayout}
           parts={parts}
           onParts={useChats.getState().setParts}
-          rail={rail}
+          rail={<ProjectList project={project} needs={needs} t3on={t3on} />}
+          railTools={<FoldAll />}
+          railWidth={width}
+          onRailWidth={setWidth}
           chats={!web}
           waiting={needs.length}
           focus={focus}

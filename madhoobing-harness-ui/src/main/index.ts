@@ -22,7 +22,7 @@ import * as interrogator from '../core/interrogator.js'
 import * as chats from '../core/acp.js'
 import * as chatTerminal from '../core/chat-terminal.js'
 import * as t3 from '../core/t3.js'
-import { T3_PAGE_CSS } from '../shared/t3.js'
+import { T3_PAGE_CSS, WORKING } from '../shared/t3.js'
 import { MAX_PREVIEW_VIEWS, PreviewManager, failScript, failText, parseShowArgs } from '../shared/preview.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
@@ -214,7 +214,7 @@ function openWait(target: WaitTarget): void {
 
 /** A chat of this project works now, or waits for an answer. */
 const chatWorks = async (id: string): Promise<boolean> =>
-  t3.snapshot().threads.some((t) => t.projectId === id && ['queued', 'starting', 'running', 'waiting', 'preparing'].includes(t.status))
+  t3.snapshot().threads.some((t) => t.projectId === id && WORKING.includes(t.status))
   || (await chats.list()).some((c) => c.projectId === id && (c.status === 'working' || !!c.ask))
 
 /** Right-click on a web contents opens the menu core/menu.ts decides. Electron only knows
@@ -635,6 +635,9 @@ function electronHandlers(): Record<string, Handler> {
     't3:answer': (threadId: string, requestId: string, choiceId: string) => t3.answer(threadId, requestId, choiceId),
     't3:tell': (projectId: string, text: string) => t3.tell(projectId, String(text)),
     't3:page': (threadId: string) => t3Page(threadId),
+    't3:rename': (threadId: string, title: string) => t3.rename(threadId, title),
+    't3:archive': (threadId: string, on: boolean) => t3.archive(threadId, on === true),
+    't3:archived': (projectId: string) => t3.archived(projectId),
     // F169: add a folder to the chats of a project: another Harness project, by its id, or a
     // folder that the user picks in the folder dialog. The page never names a path itself.
     't3:addFolder': async (projectId: string, from: unknown) => {

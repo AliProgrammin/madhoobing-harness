@@ -132,6 +132,8 @@
 .fx .dlg-acts{display:flex;gap:8px;flex-wrap:wrap}
 .fx .dlg-acts .btn:last-child{margin-left:auto}
 .fx .sbar{flex:none;height:24px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 8px;border-top:1px solid var(--line);background:var(--surface);font:11px/1 var(--f-mono);color:var(--text-3);white-space:nowrap;overflow:hidden}
+/* With no file open and nothing to say, the bar is an empty strip. */
+.fx .sbar.no-doc:not(:has(.sb-i)){display:none}
 .fx .sb-left,.fx .sb-right{display:flex;align-items:center;gap:2px;min-width:0}
 .fx .sb-left{flex:1;overflow:hidden}
 .fx .sb-i{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 6px;border-radius:4px;color:var(--text-3);font:inherit}

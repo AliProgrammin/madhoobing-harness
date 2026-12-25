@@ -64,6 +64,7 @@ export function handlers(): Record<string, Handler> {
     'projects:logo': async (id: string) => projectLogo((await project(id)).path),
     'projects:remove': (id: string) => forget(id),
     'projects:restore': (id: string) => registry.restore(id),
+    'projects:order': (ids: string[]) => registry.order(ids),
     'browser:outside': () => registry.browserOutside(),
     'browser:setOutside': (on: boolean) => registry.setBrowserOutside(on),
     // What the harness would do in a folder, before the user agrees. Nothing is written.

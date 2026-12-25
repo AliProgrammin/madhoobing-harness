@@ -199,7 +199,7 @@ try {
   const item = (label) => menu.getByRole('menuitem', { name: label })
   const head = (name) => lane(name).locator('.lane-head')
   await head('beta').click({ button: 'right' })
-  check('a right-click opens the menu of the project, and no other menu', (await texts('.pmenu button')).join() === 'Open,Show in Finder,Remove from the list,Delete project...' && (await app.evaluate(() => globalThis.popups)) === 0)
+  check('a right-click opens the menu of the project, and no other menu', (await texts('.pmenu button')).join() === 'Open,Show in Finder,Move up,Move down,Remove from the list,Delete project...' && (await app.evaluate(() => globalThis.popups)) === 0)
   const before = JSON.parse(await fs.readFile(path.join(ud, 'projects.json'), 'utf8')).map((p) => p.name).join()
   await item('Remove from the list').click()
   await gone(lane('beta'))

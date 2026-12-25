@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { T3Socket } from '../src/core/t3-rpc'
-import { T3_THEME_ID, T3_VERSION, agentsFrom, applyShell, emptyShell, firstSettings, midnightTheme, oldTokens, projectFolders, scopeFlags, textAgentOf, trackCommand, untrackCommand, type Shell } from '../src/shared/t3'
+import { T3_THEME_ID, T3_VERSION, agentsFrom, applyShell, archivedFrom, emptyShell, firstSettings, midnightTheme, oldTokens, projectFolders, scopeFlags, textAgentOf, trackCommand, untrackCommand, type Shell } from '../src/shared/t3'
 
 const run = promisify(execFile)
 const BIN = process.env.HARNESS_T3_BIN ?? ''
@@ -171,6 +171,17 @@ describe.skipIf(!has)(`the T3 Code ${T3_VERSION} contract`, () => {
     // B089: Harness writes a plain title.
     await s.call('orchestration.dispatchCommand', { type: 'thread.metadata.update', commandId: randomUUID(), threadId, title: 'Create a file' })
     await until(() => shell.threads.get(threadId)?.title === 'Create a file', 'the plain title')
+
+    // The user archives a chat and takes it back: it leaves the list, the server names it among the
+    // archived ones, and it comes back with its title.
+    await s.call('orchestration.dispatchCommand', { type: 'thread.archive', commandId: randomUUID(), threadId })
+    await until(() => !shell.threads.has(threadId), 'the archive')
+    const kept = await s.call<any>('orchestration.getArchivedShellSnapshot', {})
+    const row = kept.threads.find((x: any) => x.id === threadId)
+    expect(row).toMatchObject({ projectId: p.id, title: 'Create a file', archivedAt: expect.any(String) })
+    expect(archivedFrom({ threads: [{ ...row, latestUserMessageAt: row.updatedAt }] }, p.id)).toEqual([{ id: threadId, title: 'Create a file', agent: 'Claude', updatedAt: row.updatedAt }])
+    await s.call('orchestration.dispatchCommand', { type: 'thread.unarchive', commandId: randomUUID(), threadId })
+    await until(() => shell.threads.get(threadId)?.title === 'Create a file', 'the thread to come back')
 
     // F169: a second folder of the project (T3 Code "tracked folders"). The project of the
     // thread gets the folder; the shell shows it; workspace.listFolders lists both; a removal

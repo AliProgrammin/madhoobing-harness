@@ -130,7 +130,10 @@ svg{display:block;flex:none}
 .lane-agent,.lane-work{min-width:0;display:flex;align-items:center;gap:7px;white-space:nowrap}
 .lane-agent>span:not(.agent-icon),.lane-work>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lane-agent i{flex:none;font-style:normal;color:var(--text-2)}
-.lane-agent[data-state="working"] .agent-icon{color:var(--work)}
+button.lane-agent{max-width:100%;color:inherit;font:inherit;text-align:left}
+button.lane-agent:hover>span:not(.agent-icon){text-decoration:underline;text-underline-offset:3px}
+.lane-agent[data-state="working"] .agent-icon{color:var(--accent)}
+.lane-agent[data-state="new"] .agent-icon{color:var(--work)}
 .lane-agent[data-state="waiting"] .agent-icon{color:var(--wait)}
 .lane-agent[data-state="failed"] .agent-icon{color:var(--fail)}
 .lane-work{color:var(--text-2);overflow:hidden;text-overflow:ellipsis}

@@ -1,15 +1,19 @@
-// Right-click on a project: open it, show it in Finder, take it off the list, or delete it.
+// Right-click on a project: open it, show it in Finder, see its archived chats, move it up or down,
+// take it off the list, or delete it. Right-click on a chat: rename it or archive it.
 // "Remove from the list" keeps the folder and has an Undo. "Delete" moves the folder to the Trash,
 // and first says what only that folder holds.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useCover } from '../cover'
 import { ProjectIcon } from '../marks'
 import { useStore } from '../store'
+import { archiveChat, moveProject, useRail } from '../workspace/rail'
+import { t3Active, threadStatus, useT3 } from '../workspace/t3'
+import { openChat, useChats } from '../workspace/chats'
 import type { DeletePlan, Project } from '../../../shared/types'
 import './project-menu.css'
 
-/** For the row of a project: a right-click, Shift+F10 or the menu key opens the menu. */
-export function projectMenuProps(id: string): Pick<React.HTMLAttributes<HTMLElement>, 'onContextMenu'> {
+/** For the row of a project or of a chat: a right-click, Shift+F10 or the menu key opens the menu. */
+export function menuProps(id: string, chat?: string): Pick<React.HTMLAttributes<HTMLElement>, 'onContextMenu'> {
   if (window.harness.platform === 'web') return {}
   return {
     onContextMenu: (e) => {
@@ -18,7 +22,7 @@ export function projectMenuProps(id: string): Pick<React.HTMLAttributes<HTMLElem
       const r = from.getBoundingClientRect()
       // The keyboard gives no place, so the menu opens under the row.
       const keys = e.clientX === 0 && e.clientY === 0
-      useStore.getState().set('projectMenu', { id, x: keys ? r.left + 24 : e.clientX, y: keys ? r.bottom : e.clientY, from })
+      useStore.getState().set('projectMenu', { id, chat, x: keys ? r.left + 24 : e.clientX, y: keys ? r.bottom : e.clientY, from })
     },
   }
 }
@@ -53,12 +57,48 @@ export function ProjectMenu(): React.JSX.Element | null {
   useCover(!!target || !!doomed)
   if (doomed) return <DeleteDialog key={doomed.id} project={doomed} />
   if (!menu || !target) return null
-  return <Items key={`${menu.id}:${menu.x}:${menu.y}`} project={target} menu={menu} />
+  return <Items key={`${menu.id}:${menu.chat}:${menu.x}:${menu.y}`} project={target} menu={menu} />
 }
 
-function Items({ project, menu }: { project: Project; menu: { x: number; y: number; from: HTMLElement } }): React.JSX.Element {
+interface Item {
+  label: string
+  danger?: boolean
+  line?: boolean
+  /** Why it cannot run now. */
+  off?: string
+  run: () => void
+}
+
+function chatItems(project: Project, id: string): Item[] {
+  const t = useT3.getState().snap?.threads.find((x) => x.id === id)
+  if (!t) return []
+  const works = ['working', 'waiting'].includes(threadStatus(t, t.wait).dot)
+  return [
+    { label: 'Open', run: () => openChat(project.id, `t3:${id}`) },
+    { label: 'Rename', run: () => useRail.setState({ renaming: id }) },
+    { label: 'Archive', line: true, off: works ? 'The agent works in this chat. Archive it when the agent is done.' : undefined, run: () => void archiveChat(project.id, t) },
+  ]
+}
+
+function projectItems(project: Project): Item[] {
+  const { set, open, projects } = useStore.getState()
+  const at = projects.findIndex((p) => p.id === project.id)
+  const [up, down] = [projects[at - 1], projects[at + 1]]
+  return [
+    { label: 'Open', run: () => void open(project.id) },
+    { label: window.harness.platform === 'darwin' ? 'Show in Finder' : 'Show the folder', run: () => void window.harness.projects.reveal(project.id) },
+    ...(t3Active(useChats.getState().chatView, useT3.getState().snap) ? [{ label: 'Archived chats', run: () => set('archivedOf', project.id) }] : []),
+    ...(up ? [{ label: 'Move up', line: true, run: () => void moveProject(project.id, up.id, 'before') }] : []),
+    ...(down ? [{ label: 'Move down', line: !up, run: () => void moveProject(project.id, down.id, 'after') }] : []),
+    { label: 'Remove from the list', line: true, run: () => void removeProject(project) },
+    { label: 'Delete project...', danger: true, run: () => set('deleting', project.id) },
+  ]
+}
+
+function Items({ project, menu }: { project: Project; menu: { chat?: string; x: number; y: number; from: HTMLElement } }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
-  const { set, open } = useStore.getState()
+  const { set } = useStore.getState()
+  const [items] = useState(() => (menu.chat ? chatItems(project, menu.chat) : projectItems(project)))
   const [at, setAt] = useState({ left: menu.x, top: menu.y })
   const close = (): void => set('projectMenu', null)
   useLayoutEffect(() => {
@@ -78,16 +118,10 @@ function Items({ project, menu }: { project: Project; menu: { x: number; y: numb
       removeEventListener('blur', close)
     }
   }, [])
-  const items: { label: string; danger?: boolean; line?: boolean; run: () => void }[] = [
-    { label: 'Open', run: () => void open(project.id) },
-    { label: window.harness.platform === 'darwin' ? 'Show in Finder' : 'Show the folder', run: () => void window.harness.projects.reveal(project.id) },
-    { label: 'Remove from the list', line: true, run: () => void removeProject(project) },
-    { label: 'Delete project...', danger: true, run: () => set('deleting', project.id) },
-  ]
   return (
     <div className="pmenu" role="menu" aria-label={project.name} ref={ref} style={at} onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => {
-        const all = [...ref.current!.querySelectorAll('button')]
+        const all = [...ref.current!.querySelectorAll<HTMLButtonElement>('button:enabled')]
         const i = all.indexOf(document.activeElement as HTMLButtonElement)
         if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault()
@@ -103,7 +137,7 @@ function Items({ project, menu }: { project: Project; menu: { x: number; y: numb
       {items.map((it) => (
         <React.Fragment key={it.label}>
           {it.line && <div className="pmenu-line" role="separator" />}
-          <button role="menuitem" data-danger={it.danger || undefined} onClick={() => {
+          <button role="menuitem" data-danger={it.danger || undefined} disabled={!!it.off} title={it.off} onClick={() => {
             close()
             it.run()
           }}>{it.label}</button>

@@ -178,11 +178,14 @@ describe('what the agents of a project do', () => {
     expect(agentsNow('one', state(), [], threads).map((a) => a.state)).toEqual(['waiting', 'working'])
     expect(agentsNow('one', state(), [], [thread('9', 'failed')]).map((a) => a.state)).toEqual(['failed'])
     expect(agentsNow('two', state(), [], threads)).toEqual([])
+    // A new answer comes before an agent that still works.
+    expect(agentsNow('one', state(), [], threads, ['1'])[1]).toEqual({ agent: 'Claude', chat: 't3:1', title: 'Chat 1', state: 'new' })
+    expect(summary(0, 1, 0, 0, 2)[1]).toBe('2 new answers')
   })
 
   it('counts an agent in a terminal, and not one at its prompt', () => {
     const panes = [{ id: 'p', title: 'claude', state: 'working', agent: 'claude', message: null }, { id: 'q', title: 'zsh', state: 'idle', agent: null, message: null }] as ProjectState['panes']
-    expect(agentsNow('one', state({ panes }), [], [])).toEqual([{ agent: 'Claude', title: 'claude', state: 'working' }])
+    expect(agentsNow('one', state({ panes }), [], [])).toEqual([{ agent: 'Claude', pane: 'p', title: 'claude', state: 'working' }])
   })
 
   it('names the next slice, and says when there is none', () => {

@@ -12,6 +12,8 @@ import { Workspace } from './workspace/Workspace'
 import { Search } from './workspace/Search'
 import { openTarget, questionsSent, useChats } from './workspace/chats'
 import { useT3 } from './workspace/t3'
+import { watchNews } from './workspace/rail'
+import { ArchivedChats } from './components/ArchivedChats'
 import type { HarnessApi } from '../../preload/index'
 
 declare global {
@@ -30,6 +32,7 @@ export function App(): React.JSX.Element {
   // The chats run in the main process and report each change: the Harness chats, and T3 Code.
   useEffect(() => window.harness.on('chat:changed', (view) => useChats.getState().apply(view)), [])
   useEffect(() => window.harness.on('t3:changed', (snap) => useT3.getState().apply(snap)), [])
+  useEffect(watchNews, [])
 
   useEffect(() => {
     document.documentElement.dataset.platform = window.harness.platform
@@ -162,6 +165,7 @@ export function App(): React.JSX.Element {
       {creating && <NewProject />}
       <AskView />
       <ProjectMenu />
+      <ArchivedChats />
       <MoveHarness />
       {toast && (
         <div className={`toast${toastWarn ? ' toast-warn' : ''}`} role={toastWarn ? 'alert' : 'status'}>

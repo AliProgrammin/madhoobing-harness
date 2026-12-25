@@ -1,5 +1,5 @@
 // The three parts of the workspace in the built app, with real clicks and a hidden window: fold,
-// drag, the Terminal tab of the chat, the pictures of the projects and the agents, the outline of
+// drag, the list of projects and its chats, the Terminal tab of the chat, the pictures of the projects and the agents, the outline of
 // a file, and T3 Code with full access.
 //
 // Run after `npx electron-vite build`: node scripts/parts-check.mjs
@@ -122,12 +122,35 @@ try {
   check('a drag moves the projects to the right end', (await order()) === 'stage chat rail', await order())
   await shot('4-moved')
   const before = await width('chat')
-  const line = await page.locator('.mw-desk > .mw-divider').boundingBox()
+  const line = await page.locator('[aria-label="Resize the chat"]').boundingBox()
   await page.mouse.move(line.x, 400)
   await page.mouse.down()
   await page.mouse.move(line.x - 120, 400, { steps: 5 })
   await page.mouse.up()
   check('the line still resizes the chat after a move', Math.abs((await width('chat')) - before - 120) < 8, `${before} to ${await width('chat')} px`)
+
+  // The list of projects: its width, its order and its folds.
+  const rail = await width('rail')
+  const pull = async (by) => {
+    const edge = await page.locator('[aria-label="Resize the projects"]').boundingBox()
+    await page.mouse.move(edge.x, 400)
+    await page.mouse.down()
+    await page.mouse.move(edge.x + by, 400, { steps: 5 })
+    await page.mouse.up()
+  }
+  // To the left the pointer goes over the page of the chat.
+  await pull(-90)
+  check('the line resizes the projects', Math.abs((await width('rail')) - rail - 90) < 4, `${rail} to ${await width('rail')} px`)
+  await pull(120)
+  const narrow = await width('rail')
+  const listed = async () => (await page.locator('.mw-project-name').allInnerTexts()).join(' ')
+  await page.locator('.mw-project-row', { hasText: 'museum' }).dragTo(page.locator('.mw-project-row', { hasText: 'clinic' }), { targetPosition: { x: 60, y: 3 } })
+  await page.waitForFunction(() => document.querySelectorAll('.mw-project-name')[1].textContent === 'museum').catch(() => undefined)
+  check('a drag moves a project in the list', (await listed()) === 'shop museum clinic', await listed())
+  await page.locator('[aria-label="Fold the chats of clinic"]').click()
+  const folds = () => page.locator('.mw-project-row > .mw-arrow').evaluateAll((els) => els.map((e) => e.getAttribute('aria-expanded')).join(' '))
+  check('a project folds', (await folds()) === 'true true false', await folds())
+  await shot('4-list')
 
   await page.locator('.mw-chatpane [role=tab]', { hasText: 'Terminal' }).click()
   await page.locator('.mw-chatpane .term-host .xterm-screen').waitFor()
@@ -148,6 +171,21 @@ try {
     const frame = Math.round((await page.locator('.t3-chat webview').boundingBox()).width)
     const inner = await inT3('window.innerWidth')
     check('the chat page has the width of its frame', Math.abs(inner - frame) < 3, `page ${inner}, frame ${frame}`)
+    // The keys of the app while the user types in the page of the chat.
+    const press = (keyCode, modifiers) => app.evaluate(({ webContents }, [k, m]) => {
+      const w = webContents.getAllWebContents().find((x) => x.getType() === 'webview')
+      w.focus()
+      for (const type of ['keyDown', 'keyUp']) w.sendInputEvent({ type, keyCode: k, modifiers: m })
+    }, [keyCode, modifiers])
+    await press('k', ['meta'])
+    await page.locator('.mw-search-input input').waitFor()
+    await page.keyboard.type('guide')
+    check('Cmd+K in the chat opens the search, and the text goes there', (await page.locator('.mw-search-input input').inputValue()) === 'guide', await page.locator('.mw-search-input input').inputValue())
+    await page.keyboard.press('Escape')
+    await press('2', ['meta'])
+    check('Cmd+2 in the chat opens the second project', await page.locator('.mw-project[aria-current="true"]', { hasText: 'museum' }).waitFor().then(() => true, () => false))
+    await page.locator('.mw-project', { hasText: 'shop' }).click()
+    await page.locator('.t3-chat webview').waitFor({ timeout: 40_000 })
   }
 
   await page.locator('.mw-stage-tab', { hasText: 'Files' }).click()
@@ -205,12 +243,31 @@ try {
     }
     await shot('7-full-access')
     check('the agent runs a command with no question', done && !asked, asked ? 'it asked' : done ? '' : 'no file in 45 s')
+
+    // The user names the chat, archives it, and takes it back.
+    const row = page.locator('.mw-session[data-thread]').first()
+    await page.waitForFunction(() => / ago|just now/.test(document.querySelector('.mw-session[data-thread]')?.textContent ?? ''), null, { timeout: 60_000 })
+    await row.focus()
+    await page.keyboard.press('F2')
+    await page.keyboard.type('Say hello')
+    await page.keyboard.press('Enter')
+    await page.locator('.mw-session', { hasText: 'Say hello' }).waitFor()
+    await page.locator('.mw-session', { hasText: 'Say hello' }).click({ button: 'right' })
+    await page.locator('.pmenu button', { hasText: 'Archive' }).click()
+    await page.locator('.mw-session', { hasText: 'Say hello' }).waitFor({ state: 'detached' })
+    await page.locator('.mw-project-row', { hasText: 'shop' }).click({ button: 'right' })
+    await page.locator('.pmenu button', { hasText: 'Archived chats' }).click()
+    await page.locator('.parch li', { hasText: 'Say hello' }).waitFor()
+    await shot('8-archive')
+    await page.locator('.parch button', { hasText: 'Put it back' }).click()
+    check('a chat takes a name, goes to the archive and comes back', await page.locator('.mw-session[aria-current]', { hasText: 'Say hello' }).waitFor().then(() => true, () => false))
   }
 
   await app.close()
   page = await launch()
   await openShop(page)
   check('the order stays after a restart', (await order()) === 'stage chat rail', await order())
+  check('the order, the width and the folds of the list stay too', (await listed()) === 'shop museum clinic' && (await width('rail')) === narrow && (await folds()) === 'true true false', `${await listed()}, ${await width('rail')} px, ${await folds()}`)
   check('no page error', errors.length === 0, errors.slice(0, 2).join(' | '))
 } catch (e) {
   check('the check ran to its end', false, e.message.split('\n').slice(0, 3).join(' '))

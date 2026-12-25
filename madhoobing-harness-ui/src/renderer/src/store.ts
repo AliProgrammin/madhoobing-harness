@@ -17,8 +17,10 @@ interface State {
   pendingTool: ToolId | null
   /** The question that the answer view shows: a slice, or the first one of the project. */
   asking: { projectId: string; item?: string; question?: string } | null
-  /** The right-click menu of a project, at the pointer. */
-  projectMenu: { id: string; x: number; y: number; from: HTMLElement } | null
+  /** The right-click menu of a project, or of one of its chats, at the pointer. */
+  projectMenu: { id: string; chat?: string; x: number; y: number; from: HTMLElement } | null
+  /** The project whose archived chats show. */
+  archivedOf: string | null
   /** The project that the user is about to delete. */
   deleting: string | null
   /** The project of the first harness that the user is about to move. */
@@ -90,6 +92,7 @@ export const useStore = create<State>((set, get) => ({
   pendingTool: null,
   asking: null,
   projectMenu: null,
+  archivedOf: null,
   deleting: null,
   moving: null,
   notifyFinished: false,

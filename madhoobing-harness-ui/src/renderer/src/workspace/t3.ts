@@ -2,7 +2,7 @@
 // server and pushes each change (`t3:changed`): the state of the install and the server, the
 // threads of each project with their waits, and the thread that shows in each project.
 import { create } from 'zustand'
-import type { ChatSetting, T3Folder, T3Snapshot, T3Thread, T3Wait } from '@shared/t3'
+import { WORKING, type ChatSetting, type T3Folder, type T3Snapshot, type T3Thread, type T3Wait } from '@shared/t3'
 import { useStore } from '../store'
 
 export interface T3Store {
@@ -186,7 +186,7 @@ export function showFolder(projectId: string, folderId: string | null): void {
 /** The state of a thread in words, for the rail. */
 export function threadStatus(t: T3Thread, wait: T3Wait | null): { dot: string; text: string } {
   if (wait) return { dot: 'waiting', text: 'Waiting on you' }
-  if (['queued', 'starting', 'running', 'waiting', 'preparing'].includes(t.status)) return { dot: 'working', text: 'Working' }
+  if (WORKING.includes(t.status)) return { dot: 'working', text: 'Working' }
   if (t.status === 'failed') return { dot: 'failed', text: 'Stopped by an error' }
   return { dot: 'ready', text: t.status === 'idle' ? 'No message yet' : 'Ready' }
 }
