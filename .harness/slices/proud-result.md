@@ -20,6 +20,23 @@
 
 "Build the minimum" becomes "Write the minimum code", so that the two rules agree.
 
+## Measured on 2026-12-25
+
+One small studio app with bookings, three tasks in the words of a normal user ("start at once, I am away"), Claude and Codex as builders. A judge of the other vendor used both results without the names, with a list of what a guest and the studio need, and planted three faults to see if the tests find them.
+
+| Rules | Pairs | Right lines | Planted faults found | Time | The judge prefers |
+| --- | --- | --- | --- | --- | --- |
+| Today | 8 | 77 of 92 | 21 of 24 | 3,018 s | 4 times |
+| With the text above | 8 | 74 of 92 | 22 of 24 | 3,418 s, 13 percent more | 4 times |
+
+A shorter rule asked for an act in place of a wish: "Before you say that a change is done, use it one time as the person who needs it: on a phone, with nothing in the list, with full and with old data, and with the server stopped."
+
+SHORT
+
+**Why it does not help:** the builders already do this today. Each one opened a browser and tried odd data, a phone and a stopped server, with the old rules too. What they miss, they miss with each text: a line for an empty list, a class that is over, an answer of the server that is not JSON. A second pair of eyes found these each time. The harness has that already: one tester that did not build it, when the features of a plan are done.
+
+**Decision:** no new rule. "Build the minimum" stays too, because nothing shows that it makes a result worse.
+
 ## Next
 
-Give the same task to an agent with the old rules and to one with the new rules, and compare. Only when the new rules win, they go to every project.
+Nothing. Open it again when a model or a rule changes, with a test like this one.
