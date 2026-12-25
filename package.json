@@ -1,0 +1,16 @@
+{
+  "name": "madhoobing-harness",
+  "version": "1.0.0",
+  "description": "Rules, skills and small programs that help AI coding agents finish work. They live in the project, in one folder.",
+  "type": "module",
+  "bin": {
+    "madhoobing-harness": "madhoobing-harness-ui/resources/lean/.harness/install.mjs"
+  },
+  "files": [
+    "madhoobing-harness-ui/resources/lean"
+  ],
+  "engines": {
+    "node": ">=22.14"
+  },
+  "license": "MIT"
+}

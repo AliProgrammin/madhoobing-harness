@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Refuses a commit that holds a file of .harness/local/: the passwords and the private notes of one person.
+# .gitignore keeps them out of a normal "git add". This also stops "git add -f". A secret in the Git history is a leak
+# that a later commit cannot undo. A deletion passes, because "git rm --cached <file>" is the repair.
+staged=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '^\.harness/local/')
+[ -z "$staged" ] && exit 0
+printf 'Refused: %s is private and never goes into Git. Run: git rm --cached %s\n' "$staged" "$staged" >&2
+exit 1

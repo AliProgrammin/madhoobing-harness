@@ -1,0 +1,103 @@
+{
+  "name": "madhoobing-harness-ui",
+  "version": "0.8.1",
+  "description": "The control surface for harness projects. You direct; agents build.",
+  "main": "out/main/index.js",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "prebuild": "npm run embed",
+    "build": "electron-vite build && npm run build:web",
+    "prebuild:web": "npm run embed",
+    "build:web": "node scripts/build-proof.mjs start && vite build -c vite.web.config.ts && vite build -c vite.server.config.ts && node scripts/build-proof.mjs finish",
+    "web": "npm run build:web && node out/server/index.mjs",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "lint": "oxlint --deny-warnings src scripts test",
+    "pretest": "npm run embed",
+    "test": "vitest run",
+    "check": "npm run build && node scripts/tour-check.mjs && node scripts/changes-check.mjs && node scripts/editor-check.mjs && node scripts/browser-check.mjs && node scripts/terminal-check.mjs && node scripts/parts-check.mjs && ASK_CLAUDE=0 node scripts/ask-check.mjs && node scripts/web-check.mjs",
+    "check:agents": "npm run build && node scripts/ask-check.mjs && node scripts/chat-check.mjs && node scripts/chat-check.mjs codex && node scripts/t3-chat-check.mjs",
+    "check:signing": "node scripts/signing-check.mjs",
+    "check:packaged": "node scripts/packaged-check.mjs",
+    "icon": "node scripts/make-icon.mjs",
+    "embed": "node scripts/embed-lean.mjs",
+    "predist": "npm run embed",
+    "dist": "npm run build && electron-builder --mac && node scripts/signing-check.mjs && node scripts/packaged-check.mjs"
+  },
+  "dependencies": {
+    "@agentclientprotocol/claude-agent-acp": "0.117.1",
+    "@agentclientprotocol/sdk": "2.14.0",
+    "mammoth": "^1.12.2",
+    "node-pty": "^1.1.0",
+    "ws": "^8.21.3",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@lezer/highlight": "^1.2.5",
+    "@types/node": "^22.10.5",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "dompurify": "^3.4.14",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^5.0.0",
+    "jsdom": "^30.0.1",
+    "marked": "^15.0.6",
+    "oxlint": "1.96.0",
+    "playwright": "^1.62.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.7",
+    "vite-node": "^6.0.0",
+    "vitest": "^5.1.2",
+    "zustand": "^5.0.3"
+  },
+  "build": {
+    "appId": "dev.madhoob.harness",
+    "productName": "Harness",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**/*",
+      "package.json",
+      "!**/*.map"
+    ],
+    "mac": {
+      "icon": "resources/icon.icns",
+      "category": "public.app-category.developer-tools",
+      "sign": "scripts/sign-mac.mjs",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ]
+    },
+    "extraResources": [
+      {
+        "from": "resources/lean",
+        "to": "lean"
+      }
+    ],
+    "asarUnpack": [
+      "**/node_modules/node-pty/**"
+    ],
+    "artifactName": "${productName}-${version}-${arch}.${ext}"
+  }
+}

@@ -1,0 +1,98 @@
+/* The Changes tab, as the user approved it on a mock. It shares the
+   lines of a change (.rv, .dl, .dh) with editor.css. */
+.fx.cg{--bg:var(--mw-code);container-type:inline-size;background:var(--mw-code)}
+.cg-body{flex:1;min-height:0;display:flex}
+.cg-left{width:298px;flex:none;display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);background:var(--mw-rail)}
+.cg-right{flex:1;min-width:0;min-height:0;position:relative;display:flex;flex-direction:column;container-type:inline-size}
+.cg-none{margin:auto;max-width:330px;padding:20px;text-align:center;color:var(--text-3);font-size:12.5px;line-height:1.5}
+.cg-none b,.cg .rv-none b{display:block;margin-bottom:4px;color:var(--text);font-size:15px}
+
+/* the commit box */
+.cg-save{flex:none;display:grid;gap:7px;padding:10px;border-bottom:1px solid var(--line)}
+.cg-msg{width:100%;min-height:56px;resize:vertical;padding:7px 9px;border:1px solid var(--mw-line2);border-radius:6px;background:var(--mw-bg);color:var(--text);font:13px/1.45 var(--f-sans)}
+.cg-msg:focus{outline:0;border-color:var(--accent)}
+.cg-r{display:flex;gap:6px;align-items:center}
+.cg-push{padding:8px 10px}
+.cg-r .btn{height:28px}
+.cg-r .btn-primary{flex:1;justify-content:center;background:var(--mw-accent);border-color:transparent;color:var(--mw-on-accent);font-weight:640}
+.cg-r .btn-primary:enabled:hover{filter:brightness(1.08)}
+
+/* the views and the list */
+.cg-views{flex:none;display:flex;flex-wrap:wrap;gap:2px;padding:8px 9px 3px}
+.cg-views button{padding:3px 6px;border-radius:5px;color:var(--text-3);font-size:12px;font-weight:540}
+.cg-views button:hover{color:var(--text)}
+.cg-views button[aria-pressed="true"]{background:var(--raised);color:var(--text)}
+.cg-sum{flex:none;display:flex;justify-content:space-between;gap:8px;padding:3px 12px 6px;color:var(--text-3);font-size:12px}
+.cg-sum button{color:var(--accent);white-space:nowrap}
+.cg-sum button:hover{text-decoration:underline}
+.cg-list{flex:1;min-height:0;overflow:auto;padding:0 6px 10px}
+.cg-list input[type=checkbox]{flex:none;width:14px;height:14px;margin:0;accent-color:var(--accent);cursor:pointer}
+.cg-title{height:34px;display:flex;align-items:flex-end;padding:0 7px 5px;color:var(--text-3);font-size:11.5px;font-weight:600}
+.cg-f,.cg-g{display:flex;align-items:center;gap:8px;padding-left:7px;border-radius:5px}
+.cg-f{height:28px}
+.cg-f.old{height:26px;padding-left:24px}
+.cg-g{height:30px;color:var(--text-2);font-size:12px}
+.cg-f:hover,.cg-g:hover,.cg-card:hover,.cg-commit:is(button):hover{background:var(--track)}
+.cg-f[aria-current],.cg-commit[aria-current]{background:var(--mw-tint)}
+.cg-open,.cg-g>button{flex:1;min-width:0;height:100%;display:flex;align-items:center;gap:7px;padding-right:7px;text-align:left;white-space:nowrap;font-size:12.5px}
+.cg-g>button{gap:6px;font-size:12px}
+.cg .n{overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.cg-g .n{font-weight:600;color:var(--text-2)}
+.cg .d{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-3);font-size:12px}
+.cg .d:has(>span){container-type:inline-size}
+.cg .d>span{display:block;overflow:hidden;text-overflow:ellipsis}
+@container (max-width:34px){.cg .d>span{visibility:hidden}}
+.cg-g small{color:var(--text-3);margin-left:auto}
+.cg-f[data-seen] .n{color:var(--text-3)}
+.cg .w{flex:none;width:48px;text-align:right;color:var(--text-3);font-size:11px}
+.cg .w[data-k=A]{color:var(--add-text)}
+.cg .w[data-k=D]{color:var(--del-text)}
+.cg .twist{flex:none;display:grid;place-items:center;color:var(--text-3)}
+.cg [aria-expanded=true]>.twist{transform:rotate(90deg)}
+.cg-card{display:flex;align-items:center;gap:8px;width:100%;height:44px;padding:0 7px;border-radius:5px;text-align:left}
+.cg-card .tx,.cg-commit{min-width:0;display:grid;gap:1px}
+.cg-card .tx{flex:1}
+.cg-card b,.cg-card .tx span,.cg-commit b,.cg-commit span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cg-card b,.cg-commit b{font-size:12.5px;font-weight:560;color:var(--text)}
+.cg-card .tx span,.cg-commit span{font-size:11.5px;color:var(--text-3)}
+.cg-commit{width:100%;padding:6px 8px;border-radius:5px;text-align:left}
+.cg-note{margin:0;padding:6px 8px;color:var(--text-3);font-size:12px}
+.cg-back{flex:none;display:grid;gap:3px;justify-items:start;padding:9px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.cg-back .btn-flat{display:inline-flex;align-items:center;gap:5px;color:var(--accent)}
+.cg-back b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.cg-back span{color:var(--text-3)}
+
+/* one bar over the change */
+.cg-bar{flex:none;display:flex;align-items:center;gap:7px;height:40px;padding:0 8px;border-bottom:1px solid var(--line);background:var(--surface);font-size:12.5px;white-space:nowrap}
+.cg-bar .nm{overflow:hidden;text-overflow:ellipsis;font-weight:640}
+.cg-bar .dr{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text-3)}
+.cg-bar .sp{flex:1}
+.cg-bar .cnt{color:var(--text-3);font-size:12px}
+.cg-bar .btn,.cg-bar .iconbtn,.cg-two{flex:none}
+.cg-bar .btn[aria-pressed="true"]{color:var(--add-text)}
+.cg-two{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.cg-two button{width:29px;height:24px;display:grid;place-items:center;color:var(--text-3)}
+.cg-two button[aria-pressed="true"]{background:var(--raised);color:var(--text)}
+.cg-two button:disabled{opacity:.4;cursor:default}
+.cg-of{flex:none;display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 12px;border-bottom:1px solid var(--line);background:var(--mw-head);color:var(--text-3);font-size:12px}
+.cg-of b,.cg-of span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cg-of b{color:var(--text-2);font-weight:560}
+.cg-of .btn-flat{flex:none;margin-left:auto;color:var(--accent)}
+.cg-of svg{flex:none}
+.cg .rv-none p{margin:12px 0 0}
+.cg .dh{gap:9px;background:#1d2027;color:var(--text-3)}
+.cg .dh[data-on]{box-shadow:inset 3px 0 var(--accent)}
+.cg .dh .btn{height:23px;margin-left:auto}
+.cg .dfold{padding-left:12px}
+.fx .menu-item.danger{color:var(--del-text)}
+.fx .menu-note{padding:7px 9px 6px;margin-bottom:4px;border-bottom:1px solid var(--line-soft);color:var(--text-3);font-size:11.5px;max-width:320px}
+
+/* The list keeps room for names; the bar gives up its folder, then its count. In a very narrow part
+   the list is on top of the change. */
+@container (max-width:860px){.cg-left{width:262px}}
+@container (max-width:560px){
+  .cg-body{flex-direction:column}
+  .cg-left{width:auto;max-height:46%;border-right:0;border-bottom:1px solid var(--line)}
+}
+@container (max-width:620px){.cg-bar .dr{display:none}}
+@container (max-width:470px){.cg-bar .cnt,.cg-two{display:none}}

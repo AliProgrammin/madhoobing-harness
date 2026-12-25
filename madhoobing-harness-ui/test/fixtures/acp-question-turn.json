@@ -1,0 +1,212 @@
+{
+ "about": "A real Claude question turn over ACP, recorded from @agentclientprotocol/claude-agent-acp 0.117.1 with the prompt: Ask me which accent color to use with your question tool. Offer Blue and Green. Then write the answer to color.txt and stop. The answer was Blue with the note \"a dark blue\". Paths are shortened to /project.",
+ "request": {
+  "mode": "form",
+  "sessionId": "0ce495ea-398d-42e4-99f1-9066e01a23a7",
+  "toolCallId": "toolu_01QKHEHaF14meWKMNwCHoV44",
+  "message": "Which accent color do you want to use?",
+  "requestedSchema": {
+   "type": "object",
+   "properties": {
+    "question_0": {
+     "type": "string",
+     "title": "Accent",
+     "oneOf": [
+      {
+       "const": "Blue",
+       "title": "Blue",
+       "description": "Use blue as the accent color."
+      },
+      {
+       "const": "Green",
+       "title": "Green",
+       "description": "Use green as the accent color."
+      }
+     ]
+    },
+    "question_0_custom": {
+     "type": "string",
+     "title": "Other",
+     "description": "Type your own answer, or add a note to the option you chose above (optional)."
+    }
+   }
+  }
+ },
+ "response": {
+  "action": "accept",
+  "content": {
+   "question_0": "Blue",
+   "question_0_custom": "a dark blue"
+  }
+ },
+ "updates": [
+  {
+   "toolCallId": "toolu_01QKHEHaF14meWKMNwCHoV44",
+   "sessionUpdate": "tool_call",
+   "name": "AskUserQuestion",
+   "rawInput": {},
+   "status": "pending",
+   "title": "Asking for your input",
+   "kind": "other",
+   "content": []
+  },
+  {
+   "toolCallId": "toolu_01QKHEHaF14meWKMNwCHoV44",
+   "sessionUpdate": "tool_call_update",
+   "rawInput": {
+    "questions": [
+     {
+      "question": "Which accent color do you want to use?",
+      "header": "Accent",
+      "multiSelect": false,
+      "options": [
+       {
+        "label": "Blue",
+        "description": "Use blue as the accent color."
+       },
+       {
+        "label": "Green",
+        "description": "Use green as the accent color."
+       }
+      ]
+     }
+    ]
+   },
+   "title": "Which accent color do you want to use?",
+   "content": [
+    {
+     "type": "content",
+     "content": {
+      "type": "text",
+      "text": "Which accent color do you want to use?"
+     }
+    }
+   ]
+  },
+  {
+   "toolCallId": "toolu_01QKHEHaF14meWKMNwCHoV44",
+   "sessionUpdate": "tool_call_update"
+  },
+  {
+   "toolCallId": "toolu_01QKHEHaF14meWKMNwCHoV44",
+   "sessionUpdate": "tool_call_update",
+   "status": "completed",
+   "rawOutput": "The user answered: \"Which accent color do you want to use?\"=\"Blue\" notes: a dark blue. Read the answers carefully \u2014 they may request clarification, changes, or that you not proceed \u2014 and follow what they actually say.",
+   "content": [
+    {
+     "type": "content",
+     "content": {
+      "type": "text",
+      "text": "The user answered: \"Which accent color do you want to use?\"=\"Blue\" notes: a dark blue. Read the answers carefully \u2014 they may request clarification, changes, or that you not proceed \u2014 and follow what they actually say."
+     }
+    }
+   ]
+  },
+  {
+   "toolCallId": "toolu_017eCu5DWv8dbiBoNA9ovNzV",
+   "sessionUpdate": "tool_call",
+   "name": "Write",
+   "rawInput": {},
+   "status": "pending",
+   "title": "Preparing file\u2026",
+   "kind": "edit",
+   "content": [],
+   "locations": []
+  },
+  {
+   "toolCallId": "toolu_017eCu5DWv8dbiBoNA9ovNzV",
+   "sessionUpdate": "tool_call_update",
+   "rawInput": {
+    "file_path": "/project/color.txt"
+   },
+   "title": "Write color.txt",
+   "locations": [
+    {
+     "path": "/project/color.txt"
+    }
+   ]
+  },
+  {
+   "toolCallId": "toolu_017eCu5DWv8dbiBoNA9ovNzV",
+   "sessionUpdate": "tool_call_update",
+   "rawInput": {
+    "file_path": "/project/color.txt",
+    "content": "Dark blue\n"
+   },
+   "content": [
+    {
+     "type": "diff",
+     "path": "/project/color.txt",
+     "oldText": null,
+     "newText": "Dark blue\n"
+    }
+   ]
+  },
+  {
+   "toolCallId": "toolu_017eCu5DWv8dbiBoNA9ovNzV",
+   "sessionUpdate": "tool_call_update"
+  },
+  {
+   "toolCallId": "toolu_017eCu5DWv8dbiBoNA9ovNzV",
+   "sessionUpdate": "tool_call_update",
+   "status": "completed",
+   "rawOutput": "File created successfully at: /project/color.txt (file state is current in your context \u2014 no need to Read it back)"
+  },
+  {
+   "sessionUpdate": "agent_message_chunk",
+   "content": {
+    "type": "text",
+    "text": "You pic"
+   },
+   "messageId": "msg_011Ci26t8zW23JcDswm6M53E"
+  },
+  {
+   "sessionUpdate": "agent_message_chunk",
+   "content": {
+    "type": "text",
+    "text": "ked Blue and added"
+   },
+   "messageId": "msg_011Ci26t8zW23JcDswm6M53E"
+  },
+  {
+   "sessionUpdate": "agent_message_chunk",
+   "content": {
+    "type": "text",
+    "text": " a"
+   },
+   "messageId": "msg_011Ci26t8zW23JcDswm6M53E"
+  },
+  {
+   "sessionUpdate": "agent_message_chunk",
+   "content": {
+    "type": "text",
+    "text": " note that it should be a dark"
+   },
+   "messageId": "msg_011Ci26t8zW23JcDswm6M53E"
+  },
+  {
+   "sessionUpdate": "agent_message_chunk",
+   "content": {
+    "type": "text",
+    "text": " blue, so I wrote"
+   },
+   "messageId": "msg_011Ci26t8zW23JcDswm6M53E"
+  },
+  {
+   "sessionUpdate": "agent_message_chunk",
+   "content": {
+    "type": "text",
+    "text": " \"Dark blue\" to"
+   },
+   "messageId": "msg_011Ci26t8zW23JcDswm6M53E"
+  },
+  {
+   "sessionUpdate": "agent_message_chunk",
+   "content": {
+    "type": "text",
+    "text": " `color.txt`."
+   },
+   "messageId": "msg_011Ci26t8zW23JcDswm6M53E"
+  }
+ ]
+}

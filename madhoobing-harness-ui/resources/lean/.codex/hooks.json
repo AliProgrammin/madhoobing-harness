@@ -1,0 +1,93 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "apply_patch|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostModelRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 130
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"const fs=require('node:fs'),p=require('node:path');for(let d=process.cwd();;d=p.dirname(d)){const h=p.join(d,'.harness');if(fs.existsSync(h)){import(require('node:url').pathToFileURL(p.join(h,'activity.mjs')).href).then(m=>m.receive('codex')).catch(()=>{});break}if(d===p.dirname(d))break}\"",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

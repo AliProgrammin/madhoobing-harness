@@ -1,0 +1,9 @@
+{
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-control-regex": "off",
+    "no-unused-expressions": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/prefer-string-starts-ends-with": "off"
+  }
+}

@@ -1,0 +1,11 @@
+# Private to this checkout
+/state/
+/local/
+
+# Share only feature notes, never their local attachments.
+/slices/*
+!/slices/*.md
+
+# Optional diagram tool
+/skills/architecture-diagrams/.venv/
+/skills/architecture-diagrams/**/__pycache__/

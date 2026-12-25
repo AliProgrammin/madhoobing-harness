@@ -1,0 +1,16 @@
+{
+  "browser": "chromium",
+  "executablePath": null,
+  "headless": true,
+  "model": null,
+  "reviewTool": "interrogator",
+  "storageLimitGB": 5,
+  "remind": true,
+  "check": "npm --prefix madhoobing-harness-ui run --silent lint",
+  "secondModel": true,
+  "planFirst": true,
+  "userTest": true,
+  "memoryLimitChars": 4000,
+  "profileLimitChars": 1400,
+  "documentLimitChars": 6000
+}

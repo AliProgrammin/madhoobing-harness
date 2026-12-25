@@ -1,0 +1,931 @@
+{
+ "about": "Real Claude turns over ACP, recorded from @agentclientprotocol/claude-agent-acp 0.117.1 with clientCapabilities._meta.terminal_output_delta = true, in a git folder with .claude/settings.json defaultMode \"default\". edit: Claude edits fruit.txt (pears to plums) after an allowed permission, then the permission for a command is refused. command: an allowed command that prints five ticks, one each second, with its live output. stop: a command that prints for 20 seconds; session/cancel after 14 seconds. Paths are shortened to /project. The toolResponse of _meta.claudeCode is cut.",
+ "edit": {
+  "prompt": "Edit fruit.txt: replace the line pears with plums. Then run this shell command: for i in 1 2 3; do echo tick $i; sleep 1; done. Then run: rm fruit.txt. Then stop and say done.",
+  "updates": [
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Read"
+     }
+    },
+    "toolCallId": "toolu_01G2xW44aFuwHxQDoejcccTU",
+    "sessionUpdate": "tool_call",
+    "name": "Read",
+    "rawInput": {},
+    "status": "pending",
+    "title": "Read File",
+    "kind": "read",
+    "content": [],
+    "locations": []
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Read"
+     }
+    },
+    "toolCallId": "toolu_01G2xW44aFuwHxQDoejcccTU",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "file_path": "/project/fruit.txt"
+    },
+    "title": "Read fruit.txt",
+    "locations": [
+     {
+      "path": "/project/fruit.txt",
+      "line": 1
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Read"
+     }
+    },
+    "toolCallId": "toolu_01G2xW44aFuwHxQDoejcccTU",
+    "sessionUpdate": "tool_call_update"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Read"
+     }
+    },
+    "toolCallId": "toolu_01G2xW44aFuwHxQDoejcccTU",
+    "sessionUpdate": "tool_call_update",
+    "status": "completed",
+    "rawOutput": "1\tapples\n2\tpears\n3\t",
+    "content": [
+     {
+      "type": "content",
+      "content": {
+       "type": "text",
+       "text": "```\n1\tapples\n2\tpears\n```"
+      }
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Edit"
+     }
+    },
+    "toolCallId": "toolu_013LmHQ2MJBhpshjfFUVGzvu",
+    "sessionUpdate": "tool_call",
+    "name": "Edit",
+    "rawInput": {},
+    "status": "pending",
+    "title": "Edit",
+    "kind": "edit",
+    "content": [],
+    "locations": []
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Edit"
+     }
+    },
+    "toolCallId": "toolu_013LmHQ2MJBhpshjfFUVGzvu",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "file_path": "/project/fruit.txt"
+    },
+    "title": "Edit fruit.txt",
+    "locations": [
+     {
+      "path": "/project/fruit.txt"
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Edit"
+     }
+    },
+    "toolCallId": "toolu_013LmHQ2MJBhpshjfFUVGzvu",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "file_path": "/project/fruit.txt",
+     "old_string": "pears"
+    }
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Edit"
+     }
+    },
+    "toolCallId": "toolu_013LmHQ2MJBhpshjfFUVGzvu",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "replace_all": false,
+     "file_path": "/project/fruit.txt",
+     "old_string": "pears",
+     "new_string": "plums"
+    },
+    "content": [
+     {
+      "type": "diff",
+      "path": "/project/fruit.txt",
+      "oldText": "pears",
+      "newText": "plums"
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Edit"
+     }
+    },
+    "toolCallId": "toolu_013LmHQ2MJBhpshjfFUVGzvu",
+    "sessionUpdate": "tool_call_update",
+    "content": [
+     {
+      "type": "diff",
+      "path": "/project/fruit.txt",
+      "oldText": "apples\npears",
+      "newText": "apples\nplums"
+     }
+    ],
+    "locations": [
+     {
+      "path": "/project/fruit.txt",
+      "line": 1
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Edit"
+     }
+    },
+    "toolCallId": "toolu_013LmHQ2MJBhpshjfFUVGzvu",
+    "sessionUpdate": "tool_call_update",
+    "status": "completed",
+    "rawOutput": "The file /project/fruit.txt has been updated successfully. (file state is current in your context — no need to Read it back)"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     },
+     "terminal_info": {
+      "terminal_id": "toolu_01H28MLLGCCrB5zMVQybJKRQ"
+     }
+    },
+    "toolCallId": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+    "sessionUpdate": "tool_call",
+    "name": "Bash",
+    "rawInput": {},
+    "status": "pending",
+    "title": "Terminal",
+    "kind": "execute",
+    "content": [
+     {
+      "type": "terminal",
+      "terminalId": "toolu_01H28MLLGCCrB5zMVQybJKRQ"
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     }
+    },
+    "toolCallId": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "command": "for i in 1 2 3; do echo tick $i; sleep 1; done"
+    },
+    "title": "for i in 1 2 3; do echo tick $i; sleep 1; done"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     }
+    },
+    "toolCallId": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "command": "for i in 1 2 3; do echo tick $i; sleep 1; done",
+     "description": "Print three ticks, one per second"
+    }
+   },
+   {
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+      "data": "User refused permission to run tool"
+     }
+    },
+    "toolCallId": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+    "sessionUpdate": "tool_call_update"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash",
+      "nonExecutionKind": "permission-rule"
+     },
+     "terminal_exit": {
+      "terminal_id": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+      "exit_code": null,
+      "signal": null
+     }
+    },
+    "toolCallId": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+    "sessionUpdate": "tool_call_update",
+    "status": "failed"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "I chang"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ed `pears` to `pl"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ums` in `fruit."
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "txt`. You"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " decl"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ined permission for"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " the tick loop, so it"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " did not run."
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "\n\nI stopped there"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " and did not run `rm f"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ruit.txt`,"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " because the step"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " before"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " it did not run"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": ". T"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ell me if you"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " want me to del"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ete the file an"
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "yway."
+    },
+    "messageId": "msg_011Ci2NiLhnvr6kSHM6Cf6t3"
+   }
+  ],
+  "permissions": [
+   {
+    "at": 8,
+    "params": {
+     "toolCall": {
+      "toolCallId": "toolu_013LmHQ2MJBhpshjfFUVGzvu",
+      "name": "Edit",
+      "status": "pending",
+      "rawInput": {
+       "file_path": "/project/fruit.txt",
+       "old_string": "pears",
+       "new_string": "plums",
+       "replace_all": false
+      },
+      "title": "Edit fruit.txt",
+      "kind": "edit",
+      "content": [
+       {
+        "type": "diff",
+        "path": "/project/fruit.txt",
+        "oldText": "pears",
+        "newText": "plums"
+       }
+      ],
+      "locations": [
+       {
+        "path": "/project/fruit.txt"
+       }
+      ]
+     },
+     "options": [
+      {
+       "optionId": "allow-once",
+       "name": "Yes",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "allow-with-updates",
+       "name": "Yes, allow all edits during this session",
+       "kind": "allow_always"
+      },
+      {
+       "optionId": "reject",
+       "name": "No",
+       "kind": "reject_once"
+      }
+     ]
+    }
+   },
+   {
+    "at": 13,
+    "params": {
+     "toolCall": {
+      "toolCallId": "toolu_01H28MLLGCCrB5zMVQybJKRQ",
+      "name": "Bash",
+      "status": "pending",
+      "rawInput": {
+       "command": "for i in 1 2 3; do echo tick $i; sleep 1; done",
+       "description": "Print three ticks, one per second"
+      },
+      "title": "for i in 1 2 3; do echo tick $i; sleep 1; done",
+      "kind": "execute",
+      "content": [
+       {
+        "type": "terminal",
+        "terminalId": "toolu_01H28MLLGCCrB5zMVQybJKRQ"
+       }
+      ]
+     },
+     "options": [
+      {
+       "optionId": "allow-once",
+       "name": "Yes",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject",
+       "name": "No",
+       "kind": "reject_once"
+      }
+     ]
+    }
+   }
+  ],
+  "answers": [
+   {
+    "outcome": {
+     "outcome": "selected",
+     "optionId": "allow-once"
+    }
+   },
+   {
+    "outcome": {
+     "outcome": "selected",
+     "optionId": "reject"
+    }
+   }
+  ],
+  "cancelAt": false,
+  "result": {
+   "stopReason": "end_turn"
+  }
+ },
+ "command": {
+  "prompt": "Run this shell command once, as it is: for i in 1 2 3 4 5; do echo tick $i; sleep 1; done. Then say done.",
+  "updates": [
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     },
+     "terminal_info": {
+      "terminal_id": "toolu_016dvjZ847dZiZaVSy1F2vzj"
+     }
+    },
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "sessionUpdate": "tool_call",
+    "name": "Bash",
+    "rawInput": {},
+    "status": "pending",
+    "title": "Terminal",
+    "kind": "execute",
+    "content": [
+     {
+      "type": "terminal",
+      "terminalId": "toolu_016dvjZ847dZiZaVSy1F2vzj"
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     }
+    },
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "command": "for i in 1 2 3 4 5; do echo tick $i; sleep 1; done"
+    },
+    "title": "for i in 1 2 3 4 5; do echo tick $i; sleep 1; done"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     }
+    },
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "command": "for i in 1 2 3 4 5; do echo tick $i; sleep 1; done",
+     "description": "Print five ticks, one per second"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+      "data": "tick 1\ntick 2\ntick 3\ntick 4\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+      "data": "tick 5\n"
+     }
+    }
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     }
+    },
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "sessionUpdate": "tool_call_update"
+   },
+   {
+    "_meta": {
+     "terminal_output": {
+      "terminal_id": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+      "data": "tick 1\ntick 2\ntick 3\ntick 4\ntick 5"
+     }
+    },
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "sessionUpdate": "tool_call_update"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     },
+     "terminal_exit": {
+      "terminal_id": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+      "exit_code": 0,
+      "signal": null
+     }
+    },
+    "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+    "sessionUpdate": "tool_call_update",
+    "status": "completed"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "I "
+    },
+    "messageId": "msg_011Ci2NjjWGVpKu9svmJbQM2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": "ran the command once. It printed"
+    },
+    "messageId": "msg_011Ci2NjjWGVpKu9svmJbQM2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " tick 1 to"
+    },
+    "messageId": "msg_011Ci2NjjWGVpKu9svmJbQM2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " tick 5,"
+    },
+    "messageId": "msg_011Ci2NjjWGVpKu9svmJbQM2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " one line"
+    },
+    "messageId": "msg_011Ci2NjjWGVpKu9svmJbQM2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " each"
+    },
+    "messageId": "msg_011Ci2NjjWGVpKu9svmJbQM2"
+   },
+   {
+    "sessionUpdate": "agent_message_chunk",
+    "content": {
+     "type": "text",
+     "text": " second.\n\nDone."
+    },
+    "messageId": "msg_011Ci2NjjWGVpKu9svmJbQM2"
+   }
+  ],
+  "permissions": [
+   {
+    "at": 3,
+    "params": {
+     "toolCall": {
+      "toolCallId": "toolu_016dvjZ847dZiZaVSy1F2vzj",
+      "name": "Bash",
+      "status": "pending",
+      "rawInput": {
+       "command": "for i in 1 2 3 4 5; do echo tick $i; sleep 1; done",
+       "description": "Print five ticks, one per second"
+      },
+      "title": "for i in 1 2 3 4 5; do echo tick $i; sleep 1; done",
+      "kind": "execute",
+      "content": [
+       {
+        "type": "terminal",
+        "terminalId": "toolu_016dvjZ847dZiZaVSy1F2vzj"
+       }
+      ]
+     },
+     "options": [
+      {
+       "optionId": "allow-once",
+       "name": "Yes",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject",
+       "name": "No",
+       "kind": "reject_once"
+      }
+     ]
+    }
+   }
+  ],
+  "answers": [
+   {
+    "outcome": {
+     "outcome": "selected",
+     "optionId": "allow-once"
+    }
+   }
+  ],
+  "cancelAt": false,
+  "result": {
+   "stopReason": "end_turn"
+  }
+ },
+ "stop": {
+  "prompt": "Run this shell command once, as it is: for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo wait $i; sleep 1; done. Then say done.",
+  "updates": [
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     },
+     "terminal_info": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf"
+     }
+    },
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "sessionUpdate": "tool_call",
+    "name": "Bash",
+    "rawInput": {},
+    "status": "pending",
+    "title": "Terminal",
+    "kind": "execute",
+    "content": [
+     {
+      "type": "terminal",
+      "terminalId": "toolu_013BjxoUFvU8pajFBG8y4uzf"
+     }
+    ]
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     }
+    },
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "command": "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo wait $i; sleep 1; done"
+    },
+    "title": "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo wait $i; sleep 1; done"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash"
+     }
+    },
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "sessionUpdate": "tool_call_update",
+    "rawInput": {
+     "command": "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo wait $i; sleep 1; done",
+     "description": "Print a counter 20 times, one second apart"
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 1\nwait 2\nwait 3\nwait 4\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 5\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 6\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 7\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 8\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 9\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 10\n"
+     }
+    }
+   },
+   {
+    "sessionUpdate": "tool_call_update",
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "wait 11\n"
+     }
+    }
+   },
+   {
+    "_meta": {
+     "terminal_output_delta": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "data": "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed. Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands."
+     }
+    },
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "sessionUpdate": "tool_call_update"
+   },
+   {
+    "_meta": {
+     "claudeCode": {
+      "toolName": "Bash",
+      "nonExecutionKind": "user-rejected"
+     },
+     "terminal_exit": {
+      "terminal_id": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "exit_code": null,
+      "signal": null
+     }
+    },
+    "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+    "sessionUpdate": "tool_call_update",
+    "status": "failed",
+    "content": [
+     {
+      "type": "terminal",
+      "terminalId": "toolu_013BjxoUFvU8pajFBG8y4uzf"
+     }
+    ]
+   }
+  ],
+  "permissions": [
+   {
+    "at": 3,
+    "params": {
+     "toolCall": {
+      "toolCallId": "toolu_013BjxoUFvU8pajFBG8y4uzf",
+      "name": "Bash",
+      "status": "pending",
+      "rawInput": {
+       "command": "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo wait $i; sleep 1; done",
+       "description": "Print a counter 20 times, one second apart"
+      },
+      "title": "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do echo wait $i; sleep 1; done",
+      "kind": "execute",
+      "content": [
+       {
+        "type": "terminal",
+        "terminalId": "toolu_013BjxoUFvU8pajFBG8y4uzf"
+       }
+      ]
+     },
+     "options": [
+      {
+       "optionId": "allow-once",
+       "name": "Yes",
+       "kind": "allow_once"
+      },
+      {
+       "optionId": "reject",
+       "name": "No",
+       "kind": "reject_once"
+      }
+     ]
+    }
+   }
+  ],
+  "answers": [
+   {
+    "outcome": {
+     "outcome": "selected",
+     "optionId": "allow-once"
+    }
+   }
+  ],
+  "cancelAt": 11,
+  "result": {
+   "stopReason": "cancelled"
+  }
+ }
+}

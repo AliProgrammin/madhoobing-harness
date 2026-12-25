@@ -1,0 +1,4 @@
+# Search tools such as ripgrep skip dot folders. Let them find the shared harness files.
+!.harness/
+.harness/state/
+.harness/local/

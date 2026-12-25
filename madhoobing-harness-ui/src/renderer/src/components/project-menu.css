@@ -1,0 +1,15 @@
+/* The right-click menu of a project, and the question before a delete. */
+.pmenu{position:fixed;z-index:60;min-width:200px;padding:5px;background:var(--raised);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--pop)}
+.pmenu button{display:block;width:100%;height:30px;padding:0 10px;border-radius:var(--r-sm);font-size:13px;text-align:left;white-space:nowrap;color:var(--text)}
+.pmenu button:hover,.pmenu button:focus-visible{background:var(--accent-bg);outline:0}
+.pmenu button[data-danger]{color:var(--fail)}
+.pmenu-line{height:1px;margin:5px 0;background:var(--line-soft)}
+.pdel{width:min(460px,92vw);padding:18px 20px 16px;display:flex;flex-direction:column;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 24px 60px -18px #000A}
+.pdel h2{display:flex;align-items:center;gap:9px;margin:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.pdel p{margin:0;font-size:13.5px;line-height:1.5;color:var(--text-2)}
+.pdel code{font:12px var(--f-mono);color:var(--text-3);overflow-wrap:anywhere}
+.pdel-facts{margin:0;padding:10px 12px 10px 28px;font-size:13.5px;line-height:1.6;color:var(--text);background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-md)}
+.pdel-files{max-height:min(38vh,320px);margin:0;padding:10px 12px;overflow:auto;list-style:none;font:12px/1.7 var(--f-mono);color:var(--text-2);background:var(--sunken);border:1px solid var(--line-soft);border-radius:var(--r-md)}
+.pdel .pdel-error{color:var(--fail)}
+.pdel footer{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.pdel .pdel-go{color:var(--fail);border-color:var(--fail)}

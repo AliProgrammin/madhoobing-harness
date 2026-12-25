@@ -1,0 +1,61 @@
+/* The Work panel: the slices as a list with a state per row, or as a board. */
+.mw-workp{container-type:inline-size;flex:1;min-height:0;display:flex;flex-direction:column;background:var(--mw-surface)}
+.mw-work-nav{display:flex;align-items:center;gap:12px;flex:none;min-height:48px;padding:8px 16px;border-bottom:1px solid var(--mw-line)}
+.mw-work-nav b{font-size:13px;font-weight:610}
+.mw-segment{display:flex;margin-left:auto;gap:2px}
+.mw .mw-segment button{padding:6px;color:var(--mw-muted)}
+.mw .mw-segment button[aria-pressed=true]{color:var(--mw-fg);background:var(--mw-raised)}
+.mw-work-list,.mw-kanban{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.mw-work-list{padding:0 16px}
+.mw-work-group>summary{display:flex;align-items:center;gap:6px;padding:14px 4px 5px;font-size:12px;font-weight:610;color:var(--mw-secondary);cursor:pointer;list-style:none}
+.mw-work-group>summary::-webkit-details-marker{display:none}
+.mw-work-group>summary svg{color:var(--mw-muted);transition:transform .12s}
+.mw-work-group[open]>summary svg{transform:rotate(90deg)}
+.mw-work-group>summary small{font-weight:440}
+.mw .mw-work-answer{color:var(--mw-accent);border:1px solid var(--mw-accent);padding:3px 9px}
+.mw-work-group .mw-work-state{display:none}
+.mw-work-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--mw-line)}
+.mw .mw-work-open{flex:1;min-width:0;display:flex;align-items:center;gap:9px;padding:calc(11px * var(--mw-unit,1)) 4px;font-size:13px;
+  font-weight:440;color:var(--mw-fg);border-radius:0;overflow-wrap:anywhere}
+.mw-work-title{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+.mw-work-title small{font-size:11px;color:var(--mw-muted)}
+.mw .mw-work-state{font-size:11px;white-space:nowrap;color:var(--mw-muted)}
+.mw-work-row[data-lane=building] .mw-work-state{color:var(--mw-accent)}
+.mw-work-row[data-lane=done] .mw-work-state{color:var(--mw-green)}
+.mw-work-row[data-state="Waits for you"] .mw-work-state{color:var(--mw-amber)}
+.mw .mw-work-try{flex:none;gap:5px;padding:3px 7px;font-size:11.5px;color:var(--mw-secondary)}
+.mw .mw-work-try:hover{color:var(--mw-accent)}
+.mw-phase{height:13px;width:13px;flex:none;display:inline-grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;color:var(--mw-muted)}
+.mw-phase[data-lane=backlog]{border-style:dashed}
+.mw-asks{flex:none;display:inline-grid;width:13px;place-items:center;color:var(--mw-amber)}
+.mw-phase[data-lane=building]{color:var(--mw-accent);background:linear-gradient(90deg,currentColor 50%,transparent 50%)}
+.mw-phase[data-lane=done]{color:var(--mw-green)}
+.mw-kanban{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(166px,1fr);align-items:start}
+.mw-lane{min-height:100%;padding:10px 8px;border-right:1px solid var(--mw-line);min-width:0}
+.mw .mw-lane h4{margin:2px 0 12px;font-size:12px;font-weight:610;color:var(--mw-secondary)}
+.mw-lane h4 small{margin-left:4px;font-weight:440}
+.mw-lane .mw-work-row{flex-direction:column;align-items:stretch;gap:0;margin-top:6px;border:1px solid var(--mw-line);border-radius:var(--mw-radius);background:var(--mw-bg)}
+.mw .mw-lane .mw-work-open{display:grid;grid-template-columns:auto minmax(0,1fr);padding:10px;row-gap:6px;align-items:flex-start;border-radius:var(--mw-radius) var(--mw-radius) 0 0}
+.mw .mw-lane .mw-work-title small{display:block;margin:2px 0 0}
+.mw .mw-lane .mw-work-try{align-self:flex-start;margin:0 0 6px 24px}
+.mw .mw-lane .mw-work-answer{margin:0 0 10px 32px}
+.mw .mw-lane :is(.mw-phase,.mw-asks){margin-top:2px}
+.mw .mw-lane .mw-work-state{grid-column:2;margin:0}
+.mw-work-nav small{white-space:nowrap}
+@container (max-width:335px){.mw-work-nav small{display:none}}
+.mw-work-filters { display: flex; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--mw-line); }
+.mw .mw-work-filters input, .mw .mw-work-filters select { min-width: 0; height: 32px; border: 1px solid var(--mw-line2); border-radius: 4px; background: var(--mw-bg); color: var(--mw-fg); font: 12px var(--mw-sans); }
+.mw .mw-work-filters input { flex: 1; padding: 0 10px; }
+.mw .mw-work-filters select { width: 128px; padding: 0 7px; }
+.mw-work-no-results { padding: 24px 16px; color: var(--mw-muted); font-size: 12px; }
+.mw-work-overview { padding: 24px 20px; color: var(--mw-secondary); }
+.mw .mw-work-overview h3 { margin: 0 0 6px; font-size: 18px; color: var(--mw-fg); }
+.mw-work-overview code { display:block; font:12px var(--mw-mono); color:var(--mw-muted); margin:12px 0; user-select:all; }
+.mw-work-overview p { margin: 0; font-size: 12px; }
+.mw-work-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+@container (max-width: 500px) {
+  .mw .mw-work-nav { gap: 8px; padding-inline: 12px; }
+  .mw-work-filters { padding-inline: 12px; }
+  .mw .mw-work-list { padding-inline: 12px; }
+  .mw .mw-work-filters select { width: 112px; }
+}

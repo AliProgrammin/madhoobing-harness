@@ -1,0 +1,15 @@
+/* The dialog for a new project. */
+.newp{width:min(540px,92vw);padding:18px 20px 16px;display:flex;flex-direction:column;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 24px 60px -18px #000A}
+.newp h2{margin:0;font-size:16px;font-weight:600}
+.newp .seg button{flex:1;justify-content:center;height:28px}
+.newp-label{display:block;margin-bottom:6px;font-size:12px;font-weight:550;color:var(--text-2)}
+.newp-folder{width:100%;height:32px;justify-content:flex-start}
+.newp-folder .mono{flex:1;min-width:0;text-align:left;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.newp-folder .mono[data-empty]{color:var(--text-3)}
+.newp input{width:100%;height:32px;padding:0 11px;border:1px solid var(--mw-line2);border-radius:var(--r-md);background:var(--bg);font:13px var(--f-mono)}
+.newp input:focus{outline:0;border-color:var(--accent)}
+.newp small{display:block;margin-top:6px;font-size:12px;color:var(--text-3)}
+.newp small[data-bad],.newp .newp-error{color:var(--fail)}
+.newp p{margin:0;font-size:12.5px;line-height:1.55;color:var(--text-2)}
+.newp code{font:12px var(--f-mono);color:var(--text)}
+.newp footer{display:flex;justify-content:flex-end;gap:8px}

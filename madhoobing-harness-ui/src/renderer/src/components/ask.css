@@ -1,0 +1,31 @@
+/* The answer view (AskView.tsx). */
+.ask{width:min(620px,92vw);max-height:78vh;display:flex;flex-direction:column;outline:0;overflow:hidden;
+  background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px;box-shadow:0 24px 60px -18px #000a}
+.ask-head{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 18px;font-size:13px}
+.ask-head b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ask-count{margin-right:auto;color:var(--text-3);white-space:nowrap}
+.ask-body{padding:4px 18px 16px;overflow-y:auto;display:grid;gap:14px}
+.ask-body h2{margin:0;font-size:18px;line-height:1.42;font-weight:620;letter-spacing:-.15px;text-wrap:pretty;overflow-wrap:anywhere}
+.ask-facts{margin:0;font-size:14px;line-height:1.55;color:var(--text);max-width:68ch;overflow-wrap:anywhere}
+.ask-facts[data-plan]{white-space:pre-wrap}
+.ask-plan summary{font-size:13px;color:var(--text-2);cursor:pointer}
+.ask-options em{margin-left:8px;font-style:normal;font-size:12px;color:var(--accent)}
+.ask-about{margin:0;font-size:13px;line-height:1.55;color:var(--text-2)}
+.ask-about>span{color:var(--text-3)}
+.ask-link{display:inline;padding:0;background:none;border:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+.ask-options{display:grid;gap:6px}
+.ask-options button{display:flex;align-items:flex-start;gap:10px;width:100%;padding:10px 12px;text-align:left;font-size:14px;line-height:1.4;font-weight:540;
+  color:var(--text);background:var(--raised);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.ask-options button:hover{border-color:var(--accent)}
+.ask-options button[aria-pressed=true]{border-color:var(--accent);background:var(--accent-bg)}
+.ask-options kbd{flex:none;min-width:18px;padding:1px 4px;text-align:center;font:500 11px/16px var(--f-mono);color:var(--text-3);border:1px solid var(--line);border-radius:4px}
+.ask-options small{display:block;margin-top:2px;font-size:12.5px;font-weight:440;color:var(--text-2)}
+.ask textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:64px;padding:9px 11px;font:inherit;font-size:14px;line-height:1.5;
+  color:var(--text);background:var(--sunken);border:1px solid var(--line);border-radius:8px}
+.ask textarea:focus{outline:0;border-color:var(--accent)}
+.ask textarea::placeholder{color:var(--text-3)}
+.ask-error{margin:0;font-size:13px;color:var(--fail)}
+.ask-foot{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line-soft)}
+.ask-foot .spacer{flex:1}
+.ask :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ask .btn:not(.btn-primary){background:none}

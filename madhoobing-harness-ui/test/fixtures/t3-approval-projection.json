@@ -1,0 +1,282 @@
+{
+ "source": "T3 Code 0.1.16, orchestration.getThreadProjection with fields runtimeRequests and turnItems, a Claude turn in approval-required mode (F175 probe, 2026-12-15)",
+ "runtimeRequests": [
+  {
+   "id": "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%25253Aordinal%25253A1%253Aattempt%253A1:native-request:toolu_01DPzer21zxHbns2WtsDH8Hx:d44f91cd-ebfd-4124-9915-cc7764a7b101",
+   "nodeId": "node:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01DPzer21zxHbns2WtsDH8Hx%3Ad44f91cd-ebfd-4124-9915-cc7764a7b101",
+   "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%253Aordinal%253A1%3Aattempt%3A1",
+   "nativeRequestRef": {
+    "driver": "claudeAgent",
+    "nativeId": "toolu_01DPzer21zxHbns2WtsDH8Hx",
+    "strength": "strong"
+   },
+   "kind": "file-change",
+   "status": "pending",
+   "responseCapability": {
+    "type": "live",
+    "providerSessionId": "provider-session:provider-instance:claudeAgent:thread:5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2:50e2e055-79af-46f6-bd09-63b0aa6dd57c",
+    "supportsFeedback": true
+   },
+   "createdAt": "2026-12-15T08:59:28.126Z",
+   "resolvedAt": null
+  }
+ ],
+ "turnItems": [
+  {
+   "id": "turn-item:message:message%3Amcp%3Aclient%253Aeea55298-3dd4-446c-a870-9522a0be5e68%3Athread-send%3A67f2df68-0d74-4b5b-91fa-76791a592634",
+   "threadId": "5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2",
+   "runId": "run:thread:5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2:ordinal:1",
+   "nodeId": "node:run:run%3Athread%3A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%3Aordinal%3A1:root",
+   "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%3Aordinal%3A1",
+   "providerTurnId": null,
+   "nativeItemRef": null,
+   "parentItemId": null,
+   "ordinal": 1000001,
+   "status": "completed",
+   "title": null,
+   "startedAt": "2026-12-15T08:59:26.414Z",
+   "completedAt": "2026-12-15T08:59:26.414Z",
+   "updatedAt": "2026-12-15T08:59:26.414Z",
+   "createdBy": "agent",
+   "creationSource": "mcp",
+   "type": "user_message",
+   "messageId": "message:mcp:client%3Aeea55298-3dd4-446c-a870-9522a0be5e68:thread-send:67f2df68-0d74-4b5b-91fa-76791a592634",
+   "inputIntent": "turn_start",
+   "text": "Create a file named probe.txt that contains the word hi. Use your file write tool. Do nothing else.",
+   "attachments": []
+  },
+  {
+   "id": "turn-item:provider:claudeAgent:native-item:toolu_01DPzer21zxHbns2WtsDH8Hx",
+   "threadId": "5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2",
+   "runId": "run:thread:5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2:ordinal:1",
+   "nodeId": "node:provider:claudeAgent:native-item:toolu_01DPzer21zxHbns2WtsDH8Hx",
+   "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%3Aordinal%3A1",
+   "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%253Aordinal%253A1%3Aattempt%3A1",
+   "nativeItemRef": {
+    "driver": "claudeAgent",
+    "nativeId": "toolu_01DPzer21zxHbns2WtsDH8Hx",
+    "strength": "strong"
+   },
+   "parentItemId": null,
+   "ordinal": 1000002,
+   "status": "running",
+   "title": null,
+   "startedAt": "2026-12-15T08:59:28.105Z",
+   "completedAt": null,
+   "updatedAt": "2026-12-15T08:59:28.105Z",
+   "type": "file_change",
+   "fileName": "/work/orchard/probe.txt"
+  },
+  {
+   "id": "turn-item:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01DPzer21zxHbns2WtsDH8Hx%3Ad44f91cd-ebfd-4124-9915-cc7764a7b101",
+   "threadId": "5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2",
+   "runId": "run:thread:5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2:ordinal:1",
+   "nodeId": "node:runtime-request:runtime-request%3Aprovider%3AclaudeAgent%3Aprovider-turn%3Aprovider-turn%253Aprovider%253AclaudeAgent%253Anative-turn%253Aturn%25253Arun-attempt%25253Arun%25253Arun%2525253Athread%2525253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%2525253Aordinal%2525253A1%25253Aattempt%25253A1%3Anative-request%3Atoolu_01DPzer21zxHbns2WtsDH8Hx%3Ad44f91cd-ebfd-4124-9915-cc7764a7b101",
+   "providerThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%3Aordinal%3A1",
+   "providerTurnId": "provider-turn:provider:claudeAgent:native-turn:turn%3Arun-attempt%3Arun%3Arun%253Athread%253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%253Aordinal%253A1%3Aattempt%3A1",
+   "nativeItemRef": {
+    "driver": "claudeAgent",
+    "nativeId": "toolu_01DPzer21zxHbns2WtsDH8Hx",
+    "strength": "strong"
+   },
+   "parentItemId": null,
+   "ordinal": 1000003,
+   "status": "waiting",
+   "title": null,
+   "startedAt": "2026-12-15T08:59:28.126Z",
+   "completedAt": null,
+   "updatedAt": "2026-12-15T08:59:28.126Z",
+   "type": "approval_request",
+   "requestId": "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%25253Aordinal%25253A1%253Aattempt%253A1:native-request:toolu_01DPzer21zxHbns2WtsDH8Hx:d44f91cd-ebfd-4124-9915-cc7764a7b101",
+   "requestKind": "file-change",
+   "prompt": "probe.txt"
+  }
+ ],
+ "shell": [
+  {
+   "kind": "snapshot",
+   "snapshot": {
+    "schemaVersion": 2,
+    "snapshotSequence": 81,
+    "threads": [],
+    "archivedThreads": [],
+    "projects": [
+     {
+      "id": "41962dc8-4fcb-4883-8a6c-0591577276bd",
+      "title": "probeproj",
+      "hasCustomTitle": false,
+      "workspaceRoot": "/work/orchard",
+      "repositoryIdentity": null,
+      "defaultModelSelection": null,
+      "defaultThreadEnvMode": null,
+      "autoPull": false,
+      "faviconPath": null,
+      "projectIcon": null,
+      "scripts": [],
+      "trackedFolders": [],
+      "pinnedAt": null,
+      "archivedAt": null,
+      "createdAt": "2026-12-15T08:56:13.187Z",
+      "updatedAt": "2026-12-15T08:56:13.187Z"
+     }
+    ]
+   },
+   "resolvedRepositoryIdentityRoots": [
+    "/work/orchard"
+   ]
+  },
+  {
+   "kind": "thread.updated",
+   "sequence": 109,
+   "location": "active",
+   "thread": {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2",
+    "projectId": "41962dc8-4fcb-4883-8a6c-0591577276bd",
+    "title": "New chat",
+    "providerInstanceId": "claudeAgent",
+    "modelSelection": {
+     "instanceId": "claudeAgent",
+     "model": "claude-sonnet-5-5"
+    },
+    "runtimeMode": "approval-required",
+    "interactionMode": "default",
+    "branch": null,
+    "worktreePath": null,
+    "pullRequests": [],
+    "lineage": {
+     "parentThreadId": null,
+     "relationshipToParent": null,
+     "rootThreadId": "5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2"
+    },
+    "forkedFrom": null,
+    "activeProviderThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%3Aordinal%3A1",
+    "latestRunId": "run:thread:5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2:ordinal:1",
+    "latestRunRequestedAt": "2026-12-15T08:59:26.414Z",
+    "latestRunStartedAt": "2026-12-15T08:59:26.444Z",
+    "latestRunCompletedAt": null,
+    "latestRunStopRequested": false,
+    "latestRunBackgroundWake": false,
+    "activeRunId": "run:thread:5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2:ordinal:1",
+    "activityRunStartedAt": "2026-12-15T08:59:26.444Z",
+    "activityRunStatus": "running",
+    "blockedOnThreadWait": false,
+    "status": "running",
+    "lastError": null,
+    "lastErrorClass": null,
+    "lastErrorCode": null,
+    "usageLimitResetAt": null,
+    "pendingRuntimeRequest": {
+     "id": "runtime-request:provider:claudeAgent:provider-turn:provider-turn%3Aprovider%3AclaudeAgent%3Anative-turn%3Aturn%253Arun-attempt%253Arun%253Arun%25253Athread%25253A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%25253Aordinal%25253A1%253Aattempt%253A1:native-request:toolu_01DPzer21zxHbns2WtsDH8Hx:d44f91cd-ebfd-4124-9915-cc7764a7b101",
+     "kind": "file-change",
+     "createdAt": "2026-12-15T08:59:28.126Z",
+     "blocking": true
+    },
+    "pendingGuestMessageCount": 0,
+    "latestVisibleMessage": null,
+    "latestUserMessageAt": "2026-12-15T08:59:26.414Z",
+    "latestUserAuthoredMessageAt": null,
+    "hasActionableProposedPlan": false,
+    "pendingBackgroundTasks": [],
+    "providerInstanceHistory": [
+     "claudeAgent"
+    ],
+    "goal": null,
+    "itemCount": 3,
+    "visibleItemCount": 3,
+    "createdAt": "2026-12-15T08:59:25.667Z",
+    "updatedAt": "2026-12-15T08:59:28.132Z",
+    "archivedAt": null,
+    "settledOverride": null,
+    "settledAt": null,
+    "unsettledAt": null,
+    "snoozedUntil": null,
+    "snoozedAt": null,
+    "limitRecovery": null,
+    "pinnedAt": null,
+    "autoSettleDisabledAt": null,
+    "pinOrderKey": null,
+    "lastVisitedAt": "2026-12-15T08:59:26.413Z",
+    "opens": null,
+    "titleRegeneration": null,
+    "lastTitleRegeneration": null,
+    "deletedAt": null
+   }
+  },
+  {
+   "kind": "thread.updated",
+   "sequence": 132,
+   "location": "active",
+   "thread": {
+    "createdBy": "user",
+    "creationSource": "web",
+    "id": "5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2",
+    "projectId": "41962dc8-4fcb-4883-8a6c-0591577276bd",
+    "title": "New chat",
+    "providerInstanceId": "claudeAgent",
+    "modelSelection": {
+     "instanceId": "claudeAgent",
+     "model": "claude-sonnet-5-5"
+    },
+    "runtimeMode": "approval-required",
+    "interactionMode": "default",
+    "branch": null,
+    "worktreePath": null,
+    "pullRequests": [],
+    "lineage": {
+     "parentThreadId": null,
+     "relationshipToParent": null,
+     "rootThreadId": "5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2"
+    },
+    "forkedFrom": null,
+    "activeProviderThreadId": "provider-thread:provider:claudeAgent:native-thread:pending%3Arun%3Athread%3A5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2%3Aordinal%3A1",
+    "latestRunId": "run:thread:5f3c99bd-a338-42ee-a2ef-f04ebf1be0d2:ordinal:1",
+    "latestRunRequestedAt": "2026-12-15T08:59:26.414Z",
+    "latestRunStartedAt": "2026-12-15T08:59:26.444Z",
+    "latestRunCompletedAt": "2026-12-15T08:59:29.356Z",
+    "latestRunStopRequested": false,
+    "latestRunBackgroundWake": false,
+    "activeRunId": null,
+    "activityRunStartedAt": null,
+    "activityRunStatus": null,
+    "blockedOnThreadWait": false,
+    "status": "completed",
+    "lastError": null,
+    "lastErrorClass": null,
+    "lastErrorCode": null,
+    "usageLimitResetAt": null,
+    "pendingRuntimeRequest": null,
+    "pendingGuestMessageCount": 0,
+    "latestVisibleMessage": null,
+    "latestUserMessageAt": "2026-12-15T08:59:26.414Z",
+    "latestUserAuthoredMessageAt": null,
+    "hasActionableProposedPlan": false,
+    "pendingBackgroundTasks": [],
+    "providerInstanceHistory": [
+     "claudeAgent"
+    ],
+    "goal": null,
+    "itemCount": 6,
+    "visibleItemCount": 6,
+    "createdAt": "2026-12-15T08:59:25.667Z",
+    "updatedAt": "2026-12-15T08:59:29.371Z",
+    "archivedAt": null,
+    "settledOverride": null,
+    "settledAt": null,
+    "unsettledAt": null,
+    "snoozedUntil": null,
+    "snoozedAt": null,
+    "limitRecovery": null,
+    "pinnedAt": null,
+    "autoSettleDisabledAt": null,
+    "pinOrderKey": null,
+    "lastVisitedAt": "2026-12-15T08:59:26.413Z",
+    "opens": null,
+    "titleRegeneration": null,
+    "lastTitleRegeneration": null,
+    "deletedAt": null
+   }
+  }
+ ]
+}

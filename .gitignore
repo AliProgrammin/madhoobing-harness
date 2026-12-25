@@ -1,0 +1,10 @@
+node_modules/
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+
+# Work folders of agents. Each one is its own checkout.
+.claude/worktrees/

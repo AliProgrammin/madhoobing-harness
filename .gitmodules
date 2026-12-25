@@ -1,0 +1,4 @@
+[submodule "plannotator"]
+	path = plannotator
+	url = https://github.com/AliProgrammin/interrogator.git
+	update = none
