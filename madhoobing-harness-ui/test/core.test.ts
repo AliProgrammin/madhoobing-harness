@@ -64,7 +64,7 @@ describe('the handler table', () => {
         'browser:outside', 'browser:setOutside',
         'git:commit', 'git:push', 'git:unpushed', 'git:writeLine',
         'git:changes', 'git:textAt', 'git:fileHistory', 'git:blame', 'git:lineHistory', 'git:revertHunk', 'git:revertFile',
-        'files:tree', 'files:list', 'files:stamps', 'files:search', 'files:read', 'files:write', 'files:makeWritable', 'files:pasteImage', 'files:office', 'files:createCredentials', 'files:create', 'files:rename',
+        'files:tree', 'files:list', 'files:stamps', 'files:search', 'files:read', 'files:write', 'files:makeWritable', 'files:pasteImage', 'files:office', 'files:canEdit', 'files:edit', 'files:createCredentials', 'files:create', 'files:rename',
         'checks:commands', 'checks:run', 'checks:stop', 'checks:state',
         'herdr:status', 'herdr:panes', 'herdr:answer', 'herdr:focus',
         'terminal:open', 'terminal:write', 'terminal:resize',

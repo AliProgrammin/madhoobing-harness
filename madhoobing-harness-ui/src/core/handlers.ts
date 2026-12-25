@@ -10,6 +10,7 @@ import { writeLine } from './commit-line.js'
 import * as terminal from './terminal.js'
 import * as checks from './checks.js'
 import * as interrogator from './interrogator.js'
+import * as office from './office.js'
 import { watch, unwatch } from './watch.js'
 import { answerSlice, askSliceAgain, installPlan, isLean, reviewTool } from './lean.js'
 import { projectLogo } from './logo.js'
@@ -116,6 +117,8 @@ export function handlers(): Record<string, Handler> {
     'files:rename': async (id: string, rel: string, to: string) => files.rename((await folder(id)).path, String(rel), String(to)),
     'files:pasteImage': async (id: string, dataUrl: string) => files.savePastedImage((await project(id)).path, dataUrl),
     'files:office': async (id: string, rel: string) => files.office((await folder(id)).path, rel),
+    'files:canEdit': () => office.available(),
+    'files:edit': async (id: string, rel: string) => office.open(await folder(id), String(rel)),
     'files:createCredentials': async (id: string) => createCredentials((await project(id)).path),
 
     // The project's own check commands, run on a click only. One run at a time for the app.

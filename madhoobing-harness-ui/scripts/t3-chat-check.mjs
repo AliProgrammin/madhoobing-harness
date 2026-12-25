@@ -28,7 +28,12 @@
 //   9. the captain, now with full access: from its row on the home page it sends a slow piece of
 //      work to beacon and does none of it itself. The app quits while beacon works. After the next
 //      start, with no project open, beacon ends its work, the app tells the captain one time, and a
-//      click on the link in that note opens the chat in beacon.
+//      click on the link in that note opens the chat in beacon;
+//  10. a sheet of beacon opens beside that chat. A comment on two cells goes to the chat, the agent
+//      puts a formula in the file, and the open sheet shows it with no click. Only with the built
+//      copy of the Office editor;
+//  11. an old folder joins with "Put my old notes in order": its first chat gets the order, writes
+//      its slice and moves nothing.
 // B089: the state folder starts as an old install made before B089 (the first settings, no text
 // model, so T3 Code would make titles with Codex). The check proves that the start moves the
 // text to Claude, that the Claude thread gets a title from Claude, that no Codex text process
@@ -45,7 +50,8 @@ import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import { setChat } from './_fixture.mjs'
+import { read as readBook, utils, write } from 'xlsx'
+import { OFFICE, setChat } from './_fixture.mjs'
 
 const ROOT = process.cwd()
 const SHOTS = process.env.CHECK_SHOTS || path.join(os.tmpdir(), 't3-shots')
@@ -687,6 +693,45 @@ try {
   await inGuest(app, `setTimeout(() => [...document.querySelectorAll('a[href*="' + ${JSON.stringify(encodeURIComponent(order.id))} + '"]')].pop().click(), 50) && true`)
   const linked = await until(async () => (await page.locator('.mw-project-row[aria-current]').innerText()).includes('beacon') && (await page.locator(`.mw-session[data-thread="${order.id}"][aria-current]`).innerText()), 30_000, 'the chat of the link').catch(() => '')
   check('a link of the captain opens the chat in its project', /from the captain/.test(linked), linked.replace(/\s+/g, ' '))
+
+  /* ── 10. a comment on a sheet ─────────────────────────────────────────── */
+  if (existsSync(path.join(OFFICE, 'server.mjs'))) {
+    const file = path.join(beacon, 'prices.xlsx')
+    await fs.writeFile(file, write({ SheetNames: ['Pens'], Sheets: { Pens: utils.aoa_to_sheet([['Pen', 'Price'], ['Blue pen', 3], ['Red pen', 4]]) } }, { type: 'buffer', bookType: 'xlsx' }))
+    await page.locator('.mw-stage-tab', { hasText: 'Files' }).click()
+    await page.locator('.fx .tnode[title="prices.xlsx"]').click({ timeout: 30_000 })
+    const sheet = page.locator('.fx .office iframe').contentFrame()
+    const cell = (ref) => sheet.locator(`[data-ref="${ref}"]`)
+    await cell('B2').click({ timeout: 30_000 })
+    await cell('B3').click({ modifiers: ['Shift'] })
+    await sheet.getByRole('button', { name: 'Ask about B2:B3' }).click()
+    await sheet.locator('.askbox textarea').fill('put the total of these below them, in B4')
+    await page.keyboard.press('Enter')
+    const total = () => readBook(readFileSync(file)).Sheets.Pens.B4
+    await until(async () => total()?.f, TURN, 'a formula in B4').catch(() => null)
+    check('a comment on two cells gives a formula in the file', /B2/.test(total()?.f ?? '') && total()?.v === 7, JSON.stringify(total() ?? null))
+    check('the open sheet shows it with no click', await cell('B4').filter({ hasText: '7' }).waitFor({ timeout: 10_000 }).then(() => true, () => false))
+    await shoot(app, 'office-ask.png')
+  } else console.log('skip the Office editor: this computer has no built copy (npm run office)')
+
+  /* ── 11. an old folder with notes ─────────────────────────────────────── */
+  const cove = await scratch('cove')
+  await fs.writeFile(path.join(cove, 'memory.md'), '# Memory\n\n2026-01-10 We rent boats only by the hour, because a day price lost money.\n')
+  await page.locator('.mw-home, [aria-label="All projects"]').first().click()
+  await app.evaluate(({ dialog }, d) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [d] }) }, cove)
+  await page.locator('.topbar .btn-primary').click()
+  const add = page.getByRole('dialog', { name: 'New project' })
+  await add.getByRole('button', { name: 'Use a folder that I have' }).click()
+  await add.locator('.newp-folder').click()
+  await add.getByLabel('Put my old notes in order').check()
+  await shoot(app, 'adopt-dialog.png')
+  await add.getByRole('button', { name: 'Add the harness' }).click()
+  const slice = path.join(cove, '.harness/slices/old-notes.md')
+  await until(async () => existsSync(slice), TURN, 'the slice of the old notes').catch(() => null)
+  const covers = await page.evaluate(() => window.harness.t3.snapshot().then((r) => r.data.threads.map((t) => t.projectId)))
+  check('the first chat of an old folder puts its notes in order, and there is only one chat', existsSync(slice) && covers.filter((id) => id === entry(cove, '').id).length === 1, JSON.stringify(covers))
+  check('nothing moved', existsSync(path.join(cove, 'memory.md')))
+  await shoot(app, 'adopt-chat.png')
 } catch (err) {
   check('the check ran to the end', false, err?.message ?? String(err))
   if (app) await shoot(app, 'failure.png').catch(() => undefined)

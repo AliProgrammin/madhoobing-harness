@@ -8,6 +8,9 @@ export interface Host {
   userData: string
   /** The folder with the copy of the harness that the app puts in a project. */
   harness: string
+  /** The folder with the built copy of the Office editor. It may be missing, and a host without it shows
+   *  the plain view of a deck, a sheet or a document. */
+  office?: string
   /** The binary that runs the scripts of the harness, and the environment that makes it behave as
    *  plain node. */
   node: string

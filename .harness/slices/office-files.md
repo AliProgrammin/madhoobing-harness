@@ -1,43 +1,48 @@
 # Office files change in front of the user, inside the app
 
-**Status** ready - a step of the plan in project-list
+**Status** done - 2026-12-25. The tester comes with the last step of project-list
 **Plan** agreed - the user said start on 2026-12-25
 
 **Outcome** The user opens a deck, a sheet or a document in Files, points at a part and writes what must change. The chat beside it changes the real file, and the user sees it at once.
 
-## The way
+## How it works
 
-The user's own app AI Workspace (a private repository) becomes the Office view of Files. It stays a project of its own, and the app gets a built copy, as with Interrogator.
-
-- Known on 2026-12-25: it draws the real slides with LibreOffice, and the user can select a shape, words, an area or cells, edit by hand and undo each change. It also cuts and joins video. 150 of 150 tests pass, also with its 105 changes that are not committed.
-- It runs a local server. `AIWS_SETTINGS`, `AIWS_ROOT` and `PORT` keep a second copy apart from the user's own.
-
-## What is missing
-
-1. A page mode without its own file list, tabs and chat, for the place in Files.
-2. It must see a change that another program makes. Tried: a cell changed on the disk, and the open sheet stayed old for 5 seconds.
-3. "Ask" sends the comment to the open chat of the project, with the file and the exact part.
-4. Charts of a sheet show. LibreOffice drew one in 1.9 seconds, and it was right.
-5. Undo also works for a change that the chat made.
-6. The window looks right beside the dark app.
+- The page is the user's own Office editor, a private repository. The app gets a built copy in `resources/office/`, which Git ignores: `npm run office -- <its built folder>`. A clone without the copy shows the plain view, as before.
+- `src/core/office.ts` starts the editor's server on this computer, only when a file opens, and only for the folders of open files. A path that leaves the project is refused.
+- `OfficeView.tsx` shows its page in Files. The page and the app send each other only short messages: ready, a key, and "Ask" with the file and the exact part.
+- "Ask" writes to the open chat of the project. The message names the file, the part and a small tool. The agent changes the file with that tool: `look`, `view`, `edit`, `help`.
+- The page follows the disk, so a change of any program shows at once. Undo works for a change by hand and for a change by the agent.
+- A changed cell gives each formula that uses it its new result, on the page and in the file, so another program reads the right total too. A result that nobody can work out is removed and never shown old.
+- Videos open as before, with one more button: "Cut or join".
 
 ## Not used, and why
 
 - Univer: the import and export of Office files is a paid part.
 - `ranuts/document` (AGPL-3.0): it drew the chart of a sheet wrong, and it has no way to point and ask our chat.
-- GenOffice (Apache-2.0): not tried. The next choice if AI Workspace cannot hold a real file.
+- GenOffice (Apache-2.0): not tried. The next choice if our editor cannot hold a real file.
+
+## Limits
+
+- A deck needs LibreOffice on the Mac. Without it, the page says so.
+- The browser version has the plain view, because the editor runs on the computer of the user.
 
 ## Acceptance examples
 
-| Action | Expected | Observed |
+| Action | Expected | Observed on 2026-12-25, in the built app with Claude Sonnet |
 | --- | --- | --- |
-| Open a deck with a chart | The slide shows as in PowerPoint | |
-| Click the chart, write "sort this", press Ask | The open chat gets the comment with the exact part, and the slide changes with no reopen | |
-| Undo that change | The old chart is back, and the other slides are the same byte for byte | |
-| Select four cells and ask for a total | The total is in the sheet, with a formula | |
-| Type in a cell while the agent works on the file | No change is lost, or the app says why it waits | |
-| Open a sheet with a chart | The chart shows | |
+| Open a deck with a chart | The slide shows as in PowerPoint | True, drawn by LibreOffice, at 1080, 1440 and 1720 px |
+| Click the chart, write "sort this", press Ask | The open chat gets the comment with the exact part, and the slide changes with no reopen | True, 12 seconds after the comment |
+| Undo that change | The old chart is back, and the other slides are the same byte for byte | True. A test of the editor holds the bytes |
+| Select cells and ask for a total | The total is in the sheet, with a formula | True, for three columns, after 8 seconds |
+| Change a number that a total uses | The total follows, and the file has the new result | True. The first run of the check found the old total, and the editor is repaired |
+| Type in a cell while the agent works on the file | No change is lost, or the app says why it waits | True, both changes are in the file |
+| Open a sheet with a chart | The chart shows | True |
+| Ask a question about words in a document | An answer in the chat, and no change | True |
+| Join two videos | A new file, and the old ones stay | True, and it shows in the list of files |
+| Open a file outside the project through the page | Refused | True: a path with `..`, a settings file and another website |
+
+`test/office-editor.test.ts`, the Office steps of `scripts/editor-check.mjs`, `scripts/packaged-check.mjs` and step 10 of `scripts/t3-chat-check.mjs` hold this. Results on 2026-12-25: 56 of 56 steps in the editor check, 9 of 9 in the packed app, 64 of 64 with real agents.
 
 ## Next
 
-Build it after the step before it.
+Nothing. The use by a tester comes with the last step of project-list.

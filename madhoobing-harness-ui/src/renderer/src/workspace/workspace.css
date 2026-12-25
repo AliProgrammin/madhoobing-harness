@@ -197,7 +197,7 @@
 .mw .mw-grip svg{stroke-width:3}
 .mw .mw-grip:hover,.mw .mw-grip:focus-visible{color:var(--mw-fg)}
 .mw-desk[data-dragging],.mw-desk[data-dragging] *{cursor:grabbing!important}
-.mw-desk:is([data-dragging],[data-sizing]) webview{pointer-events:none}
+.mw-desk:is([data-dragging],[data-sizing]) :is(webview,iframe){pointer-events:none}
 .mw-desk>[data-moving]{opacity:.5}
 .mw-desk>[data-drop]::after{content:'';position:absolute;top:0;bottom:0;width:4px;background:var(--mw-accent);z-index:5}
 .mw-desk>[data-drop=before]::after{left:0}

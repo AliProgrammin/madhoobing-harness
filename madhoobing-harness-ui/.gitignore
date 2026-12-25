@@ -11,4 +11,6 @@ coverage/
 dist/
 out/
 resources/lean-new/
+# The built copy of the Office editor, from a private repository (scripts/office.mjs).
+resources/office/
 

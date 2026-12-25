@@ -10,7 +10,7 @@ import { type AgentKind, type ChatView, type QuestionReply } from '@shared/chat'
 import type { Res } from '@shared/api'
 import type { WaitTarget } from '@shared/types'
 import { defaultLayout, layoutFrom, setTerminal, showTool, type Layout, type PanelId } from '@shared/layout'
-import { defaultParts, foldPart, partsFrom, type Parts } from '@shared/parts'
+import { defaultParts, foldPart, isFolded, partsFrom, type Parts } from '@shared/parts'
 import { NO_HINT, hintAfter, stageEvents, type Hint, type StageEvent } from '@shared/follow'
 import { planMessage, sentMessage, type SentQuestions } from '@shared/ask'
 import { chatFrom, type ChatSetting } from '@shared/t3'
@@ -495,6 +495,33 @@ export async function questionsSent(sent: SentQuestions): Promise<void> {
   const told = await window.harness.t3.tell(sent.projectId, message)
   if (told.ok) store.say(`${saved} An agent continues in ${name}.`, { label: 'Open the chat', run: () => openChat(sent.projectId, `t3:${told.data}`) })
   else store.warn(`${saved} But no agent started: ${told.error}`)
+}
+
+/** A message for the chat that is open in the project, as if the user typed it there. Gives the reason when
+ *  no chat took it. */
+export async function askOpenChat(projectId: string, text: string): Promise<string | null> {
+  const snap = useT3.getState().snap
+  if (t3Active(useChats.getState().chatView, snap)) {
+    const open = shownThread(snap, projectId)?.id
+    // A project that opened a moment ago makes its first chat now: take that one, not a second one.
+    const first = open ? null : await window.harness.t3.ensure(projectId)
+    if (first && !first.ok) return first.error
+    const told = await window.harness.t3.tell(projectId, text, open ?? first?.data)
+    if (!told.ok) return told.error
+    if (told.data !== open) openThread(projectId, told.data)
+  } else {
+    const shown = (): ChatView | null => shownChat(useChats.getState().views, useChats.getState().current, projectId)
+    if (!shown()) await useChats.getState().create(projectId)
+    const view = shown()
+    if (!view) return useChats.getState().errors[projectId] ?? 'No chat started.'
+    if (busy(view)) return 'The chat works on another message. Send this when it is done.'
+    const sent = await chatRequest(() => window.harness.chat.send(view.key, text))
+    if (!sent.ok) return sent.error
+    useChats.getState().apply(sent.data)
+  }
+  const { parts } = useChats.getState()
+  if (isFolded(parts, 'chat') || parts.chatTab !== 'chat') useStore.getState().say('The chat has your message.', { label: 'Show the chat', run: showChat })
+  return null
 }
 
 /** One question alone is not worth a stop: an agent makes a plan of it, with every decision that it needs. */

@@ -8,6 +8,8 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 
 export const ROOT = path.resolve(import.meta.dirname, '..')
+/** The built copy of the Office editor. A clone has none, so the checks run without it unless they name it. */
+export const OFFICE = path.join(ROOT, 'resources/office')
 const installer = path.join(ROOT, 'resources/lean/.harness/install.mjs')
 
 // Two 1x1 PNGs, one red and one blue: two real pictures to open and to step through.
@@ -117,7 +119,7 @@ export async function dataFolder(...fixtures) {
 export async function openApp(ud, env = {}) {
   const app = await electron.launch({
     args: [ROOT],
-    env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BIN: '/usr/bin/false', NO_BROWSER: '1', ...env },
+    env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BIN: '/usr/bin/false', NO_BROWSER: '1', HARNESS_OFFICE: '', ...env },
   })
   const page = await app.firstWindow()
   page.setDefaultTimeout(15_000)

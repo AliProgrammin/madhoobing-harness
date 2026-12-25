@@ -1,11 +1,14 @@
 // The editor of the Files tab, where it can hurt the work of a person: text that is not saved, a file that
 // changes or goes away on the disk, a save that fails, an undo that comes too late. And the parts that
-// must match git: the marks beside the lines, the commit of a line. changes-check.mjs has the first hour
+// must match git: the marks beside the lines, the commit of a line. With the built copy of the Office editor,
+// also a sheet, a document and a deck in it. changes-check.mjs has the first hour
 // of a new user and the Changes tab.
-import { promises as fs } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { ROOT, dataFolder, git, makeFixture, openApp, removeFixture, results } from './_fixture.mjs'
+import { utils, read as readBook, write } from 'xlsx'
+import { OFFICE, ROOT, dataFolder, git, makeFixture, openApp, removeFixture, results } from './_fixture.mjs'
 
 const { check, end } = results()
 const fx = await makeFixture({ name: 'pen-shop' })
@@ -28,6 +31,10 @@ await fx.put('src/gate.py', gate(1, 2))
 git(fx.dir, 'commit', '-qam', 'Try each gate two times')
 await fx.put('src/gate.py', gate(5, 2, 'one = 1\ntwo = 2\n'))
 await fx.put('scratch.txt', 'one\ntwo\n')
+const office = existsSync(path.join(OFFICE, 'server.mjs'))
+await fx.put('office/prices.xlsx', write({ SheetNames: ['Pens'], Sheets: { Pens: utils.aoa_to_sheet([['Pen', 'Price'], ['Blue pen', 3], ['Red pen', 4]]) } }, { type: 'buffer', bookType: 'xlsx' }))
+await fs.copyFile(path.join(ROOT, 'test/fixtures/note.docx'), at('office/note.docx'))
+if (office) await fs.copyFile(path.join(OFFICE, 'Blank.pptx'), at('office/deck.pptx'))
 await fx.put('docs/look.md', '# Look\n\n![The red pen](pictures/red.png)\n\nRead the [first note](first-note.md).\n')
 await fx.put('blob.bin', Buffer.from([0x89, 0, 1, 2, 3, 0, 255]))
 
@@ -47,7 +54,7 @@ let app
 const ud = await dataFolder(fx)
 try {
   let page, errors
-  ;({ app, page, errors } = await openApp(ud, { HARNESS_CLAUDE_PROJECTS: path.join(tmp, 'claude'), HARNESS_CODEX_SESSIONS: path.join(tmp, 'codex'), HARNESS_OPENCODE_DB: path.join(tmp, 'opencode.db') }))
+  ;({ app, page, errors } = await openApp(ud, { HARNESS_CLAUDE_PROJECTS: path.join(tmp, 'claude'), HARNESS_CODEX_SESSIONS: path.join(tmp, 'codex'), HARNESS_OPENCODE_DB: path.join(tmp, 'opencode.db'), HARNESS_OFFICE: OFFICE }))
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1700, 1000))
   const tab = (p) => page.locator(`.fx .etab[data-path="${p}"]`)
   const node = (p) => page.locator(`.fx .tnode[title="${p}"]`)
@@ -255,6 +262,51 @@ try {
   check('the list comes with one click, and goes after a file opens', (await has(page.locator('.fx .etab[data-path="src/live.py"][aria-selected="true"]'))) && (await until(async () => (await page.locator('.fx .side').count()) === 0)))
   await wide(1700)
   check('in a big window the list is back', await until(async () => (await page.locator('.fx .side').count()) === 1))
+
+  // ── a sheet, a document and a deck in the Office editor ──
+  if (office) {
+    await node('office').click()
+    await open('office/prices.xlsx')
+    const sheet = page.locator('.fx .office iframe').contentFrame()
+    const cell = (ref) => sheet.locator(`[data-ref="${ref}"]`)
+    const book = async (ref) => readBook(await fs.readFile(at('office/prices.xlsx'))).Sheets.Pens[ref]
+    check('a sheet opens in the editor', await has(cell('A2').filter({ hasText: 'Blue pen' }), 20_000))
+    await cell('B2').click()
+    await page.keyboard.type('5')
+    await page.keyboard.press('Enter')
+    check('a typed cell is in the file, with no Save', await until(async () => (await book('B2'))?.v === 5))
+    // An agent writes with the tool of the app while the person is in the middle of a cell.
+    const { tool } = await page.evaluate((id) => window.harness.files.edit(id, 'office/prices.xlsx').then((r) => r.data), fx.id)
+    await fs.writeFile(path.join(tmp, 'edits.json'), JSON.stringify([{ sheet: 'Pens', ref: 'A4', input: 'Total' }, { sheet: 'Pens', ref: 'B4', input: '=SUM(B2:B3)' }]))
+    await cell('C2').click()
+    await page.keyboard.type('half')
+    execFileSync('/bin/sh', ['-c', `${tool} edit "$1" "Added the total" "$2"`, 'sh', at('office/prices.xlsx'), path.join(tmp, 'edits.json')])
+    check('the change of an agent shows at once, with its name', (await has(cell('B4').filter({ hasText: '9' }))) && (await has(sheet.locator('.note-bar', { hasText: 'Added the total' }))))
+    check('the file has the result too, for a program that does not calculate', (await book('B4'))?.v === 9, JSON.stringify(await book('B4')))
+    await cell('B3').click()
+    await page.keyboard.type('6')
+    await page.keyboard.press('Enter')
+    check('a new number changes the total, on the page and in the file', (await has(cell('B4').filter({ hasText: '11' }))) && (await until(async () => (await book('B4'))?.v === 11)))
+    await open('office/note.docx')
+    const note = page.locator('.fx .office iframe').contentFrame()
+    check('a document opens in the editor', await has(note.locator('.de-page', { hasText: 'The build is green.' }), 20_000))
+    await tab('office/prices.xlsx').click()
+    await page.keyboard.type(' done')
+    await cell('C3').click()
+    check('a cell that is half typed is still there after a look at another file', await until(async () => String((await book('C2'))?.v).startsWith('half')), String((await book('C2'))?.v))
+    await cell('B2').click()
+    await sheet.getByRole('button', { name: 'Ask about B2' }).click()
+    check('Ask opens a box that names the cell', await has(sheet.locator('.ask-part', { hasText: 'B2' })))
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Meta+p')
+    check('a key of the app works while the sheet has the keys', await has(page.locator('.fx .ov input, .palette input, [role="dialog"] input')))
+    await page.keyboard.press('Escape')
+    if (existsSync('/Applications/LibreOffice.app')) {
+      await open('office/deck.pptx')
+      const deck = page.locator('.fx .office iframe').contentFrame()
+      check('a deck shows its slides', await until(() => deck.locator('.slide-img').first().evaluate((i) => i.naturalWidth > 100).catch(() => false)))
+    }
+  } else console.log('skip the Office editor: this computer has no built copy (npm run office)')
 
   // ── the checks of the project ──
   await page.keyboard.press('Meta+j')

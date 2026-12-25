@@ -582,8 +582,16 @@ async function connect(): Promise<void> {
   await Promise.race([snapshotIn, sleep(15_000)])
 }
 
-/** Add each Harness project that T3 Code does not have yet. */
-async function syncProjects(): Promise<void> {
+/** Add each Harness project that T3 Code does not have yet. One run at a time: a new project asks
+ *  for its chat while the list changes, and two runs would add it two times. */
+let syncing: Promise<void> = Promise.resolve()
+function syncProjects(): Promise<void> {
+  const next = syncing.then(addProjects)
+  syncing = next.catch(() => undefined)
+  return next
+}
+
+async function addProjects(): Promise<void> {
   const list = [prepare(), ...(await registry.list())]
   harnessProjects = list.map((p) => ({ id: p.id, name: p.name, real: realOf(p.path) }))
   const known = new Set([...shell.projects.values()].map((p) => realOf(p.workspaceRoot)))
@@ -958,11 +966,16 @@ export async function answer(threadId: string, requestId: string, choiceId: stri
 /** The thread that the answers of the user started, by Harness project, for this run. */
 const told = new Map<string, string>()
 
-/** Send a message for the user: to the thread that an earlier answer of this project started, else
- *  to a new thread. A thread that works takes the message after its turn. */
-export async function tell(projectId: string, text: string): Promise<string> {
+/** Send a message for the user: to the thread that the user looks at (`open`), else to the one that an
+ *  earlier answer of this project started, else to a new one. A thread that works takes the message
+ *  after its turn. */
+export async function tell(projectId: string, text: string, open?: string): Promise<string> {
   await start()
   need(socket, status.message ?? 'T3 Code is not running.')
+  if (open && harnessIdOf(shell.threads.get(open)?.projectId ?? '') === projectId) {
+    await dispatchMessage(open, text)
+    return open
+  }
   const known = told.get(projectId)
   // The chat that the captain started asked the question, so it has the context for the answer.
   const order = Object.keys(orders).filter((id) => harnessIdOf(shell.threads.get(id)?.projectId ?? '') === projectId).at(-1)

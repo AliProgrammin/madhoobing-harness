@@ -23,6 +23,7 @@
     "check:packaged": "node scripts/packaged-check.mjs",
     "icon": "node scripts/make-icon.mjs",
     "embed": "node scripts/embed-lean.mjs",
+    "office": "node scripts/office.mjs",
     "predist": "npm run embed",
     "dist": "npm run build && electron-builder --mac && node scripts/signing-check.mjs && node scripts/packaged-check.mjs"
   },
@@ -93,6 +94,10 @@
       {
         "from": "resources/lean",
         "to": "lean"
+      },
+      {
+        "from": "resources/office",
+        "to": "office"
       }
     ],
     "asarUnpack": [

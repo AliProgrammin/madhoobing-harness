@@ -59,6 +59,9 @@ protocol.registerSchemesAsPrivileged([
 /** The copy of the harness that the app puts in a project. */
 const harness = app.isPackaged ? path.join(process.resourcesPath, 'lean') : path.join(dir, '../../resources/lean')
 
+/** The built copy of the Office editor, when this app has one (scripts/office.mjs). */
+const office = process.env.HARNESS_OFFICE ?? (app.isPackaged ? path.join(process.resourcesPath, 'office') : path.join(dir, '../../resources/office'))
+
 let win: BrowserWindow | null = null
 
 /** Anything the main process pushes has to survive the window being gone: watchers, the
@@ -633,7 +636,7 @@ function electronHandlers(): Record<string, Handler> {
     't3:setCurrent': (projectId: string, threadId: string) => t3.setCurrent(projectId, threadId),
     't3:viewing': (threadId: string | null) => t3.setViewing(threadId),
     't3:answer': (threadId: string, requestId: string, choiceId: string) => t3.answer(threadId, requestId, choiceId),
-    't3:tell': (projectId: string, text: string) => t3.tell(projectId, String(text)),
+    't3:tell': (projectId: string, text: string, threadId?: string) => t3.tell(projectId, String(text), threadId),
     't3:page': (threadId: string) => t3Page(threadId),
     't3:rename': (threadId: string, title: string) => t3.rename(threadId, title),
     't3:archive': (threadId: string, on: boolean) => t3.archive(threadId, on === true),
@@ -702,6 +705,7 @@ function register(): void {
   setHost({
     userData: app.getPath('userData'),
     harness,
+    office,
     // process.execPath is Electron, not node. Without this every CLI call boots a whole
     // Electron runtime - slow, and the extra processes hang around. ELECTRON_RUN_AS_NODE
     // makes the same binary behave as plain node, which is all the CLI needs.

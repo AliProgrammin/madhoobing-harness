@@ -7,6 +7,7 @@ import type { ZoomMove } from './zoom.js'
 import type { AgentKind, ChatView, QuestionReply } from './chat.js'
 import type { T3Archived, T3Snapshot } from './t3.js'
 import type { Layout } from './layout.js'
+import type { OfficePage } from './office.js'
 
 export type Res<T> = { ok: true; data: T } | { ok: false; error: string }
 export type Call = <T>(channel: string, ...args: unknown[]) => Promise<Res<T>>
@@ -23,6 +24,7 @@ export type PushChannel =
   | 'artifact:zoom'
   | 'project:openUrl'
   | 'questions:sent'
+  | 'office:stopped'
   | 'notify:open'
   | 'terminal:data'
   | 'chat:changed'
@@ -127,6 +129,10 @@ export function makeApi(call: Call, on: On, platform: string) {
       /** Electron: while on, Cmd +, Cmd - and Cmd 0 zoom the artifact (`artifact:zoom`), not the app. */
       zoomKeys: (on: boolean) => call<boolean>('files:zoomKeys', on),
       office: (id: string, rel: string) => call<OfficeDoc>('files:office', id, rel),
+      /** True when this app has the Office editor. */
+      canEdit: () => call<boolean>('files:canEdit'),
+      /** The page that edits a deck, a sheet, a document or a video. */
+      edit: (id: string, rel: string) => call<OfficePage>('files:edit', id, rel),
     },
     checks: {
       /** The commands the Run button runs: the project's light checks. */
@@ -218,9 +224,9 @@ export function makeApi(call: Call, on: On, platform: string) {
       /** The thread on the screen, or null. Its waits make no notification. */
       viewing: (threadId: string | null) => call<boolean>('t3:viewing', threadId),
       answer: (threadId: string, requestId: string, choiceId: string) => call<boolean>('t3:answer', threadId, requestId, choiceId),
-      /** Send a message to a new thread of the project, or to the thread that an earlier answer
-       *  started. Gives the thread. */
-      tell: (projectId: string, text: string) => call<string>('t3:tell', projectId, text),
+      /** Send a message for the user: to the thread that is named, else to the thread that an earlier
+       *  answer started, else to a new one. Gives the thread. */
+      tell: (projectId: string, text: string, threadId?: string) => call<string>('t3:tell', projectId, text, threadId),
       page: (threadId: string) => call<string>('t3:page', threadId),
       rename: (threadId: string, title: string) => call<boolean>('t3:rename', threadId, title),
       /** Archive a chat, or put it back. A chat whose agent works is refused. */

@@ -59,6 +59,7 @@ npm test                                      the unit tests
 npm run check                                 the built app, as a user drives it (no window shows)
 npm run check:agents                          the chat with real Claude and Codex (uses your quota)
 npm run web -- --projects <dir> --port 8080   the same app in a browser, with no Electron
+npm run office -- <built folder>              take a new copy of the Office editor (not in Git, optional)
 npm run dist                                  a signed .dmg in dist/
 ```
 

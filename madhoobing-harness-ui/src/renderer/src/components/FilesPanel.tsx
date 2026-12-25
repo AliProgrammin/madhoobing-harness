@@ -386,7 +386,7 @@ function GroupView({ s, gi, project, shown }: { s: Session; gi: number; project:
           {doc.text && !doc.editable && !doc.deleted && <span className="crumb-note">Read only</span>}
         </div>
       )}
-      {writing && writer && (
+      {writing && writer && doc.text && (
         <div className="cbar writing" role="status">
           <div className="who">
             <span className="live" />
@@ -422,7 +422,7 @@ function GroupView({ s, gi, project, shown }: { s: Session; gi: number; project:
         </div>
       ) : !doc.text || (mode?.kind === 'preview' && PAGE.test(doc.path)) ? (
         <div className="g-main">
-          <Viewer key={doc.path} s={s} doc={doc} project={project} active={shown && s.active === gi} />
+          <Viewer key={doc.path} s={s} doc={doc} project={project} group={gi} active={shown && s.active === gi} />
         </div>
       ) : mode?.kind === 'preview' ? (
         <div className="g-main">

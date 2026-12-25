@@ -20,11 +20,12 @@ Harness lets one person direct many AI coding agents in many projects. The perso
 - The person gets all questions of a project on one page, before the work starts. After that the agent works to the end.
 - "Needs you" shows only what truly needs the person, for all projects.
 - A person who knows VS Code finds files, changes and the terminal at once.
+- The person points at a part of a deck, a sheet or a document, says what must change, and sees it change. No other program opens.
 - A clone of a project gives the full harness.
 
 ## What stays
 
-- The browser version has the work, the files, the changes and the terminal. The chat, the Trash and Finder need the Mac.
+- The browser version has the work, the files, the changes and the terminal. The chat, the Office editor, the Trash and Finder need the Mac. Without the Office editor, a deck, a sheet or a document is only for reading.
 - The attention of the person is the scarcest thing. A new feature must take less of it.
 - Code, changes and plans stay calm and easy to read.
 
