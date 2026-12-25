@@ -1,6 +1,6 @@
 # The best design skill, a faster browser tool, and results that you are proud of
 
-**Status** working - All projects have the new skills. The app with them is in its last checks
+**Status** done - All 12 projects and app 0.11.0 have the new skills since 2026-12-25
 **Plan** agreed - the user said start on 2026-12-25
 **User test** not needed - no screen of the app changed. Claude and Codex were tried in a fresh project, and each opened the right skill
 
@@ -33,7 +33,10 @@
 - Found in the last try: on a slow network the first command waited without a word until the agent stopped it. `load.mjs` now loads both programs in a process of its own, and the command says after a minute that the agent can go on.
 - For a newer version: `project-harness-update` shows it.
 
-## Next
+## The app
 
-1. Install the app with the new harness, and look at it one time.
-2. Clean up the test projects and the copies of the skills.
+Version 0.11.0 is installed. Its screens are the same as in 0.10.0, and a new project gets the new skills. Checks: 449 tests, eight screen checks with 307 steps, and a project made by the packed app passed its 46 checks. Not done: a look at the window after the install, because the Mac was locked, and the chat check with real agents, because the chat did not change.
+
+The way back: 0.10.0 and 0.9.0 are in `madhoobing-harness-ui/dist/backup`, and 0.8.0 is in `dist/backup-kept`, because the install keeps only two.
+
+The last page that Claude built with the final skill is in `.harness/state/last-design/index.html`. The other test projects are gone.
