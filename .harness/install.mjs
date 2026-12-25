@@ -43,7 +43,7 @@ const PRIVATE = `# Private to this checkout
 `
 const args = process.argv.slice(2), dry = args.includes('--dry-run')
 const names = args.filter(a => a !== '--dry-run')
-const done = { mode:null, folder:null, dryRun:dry, written:[], backup:null, slices:[], skills:[], next:[] }
+const done = { mode:null, folder:null, dryRun:dry, written:[], removed:[], backup:null, slices:[], skills:[], next:[] }
 
 try {
   if (names.length !== 1 || names[0].startsWith('-')) throw Error('Usage: node .harness/install.mjs <folder> [--dry-run]')
@@ -157,10 +157,15 @@ function install(folder) {
   }
 
   put('.harness/.gitignore',PRIVATE)
-  for (const name of ['LICENSE','README.md','.gitattributes','activity.mjs','install.mjs','maintenance.mjs','setup.mjs','slices/README.md']) put('.harness/' + name,fs.readFileSync(path.join(source,'.harness',name)))
+  for (const name of ['LICENSE','README.md','.gitattributes','activity.mjs','browser.mjs','install.mjs','load.mjs','maintenance.mjs','setup.mjs','slices/README.md']) put('.harness/' + name,fs.readFileSync(path.join(source,'.harness',name)))
   copy('.harness/test')
   const shipped = fs.readdirSync(path.join(source,'.harness/skills')).filter(name => !name.startsWith('.') && !OWN_SKILL.test(name))
   for (const name of shipped) copy('.harness/skills/' + name)
+  // Skills that a later version replaced.
+  for (const name of ['playwright-cli']) if (has('.harness/skills/' + name)) {
+    done.removed.push('.harness/skills/' + name)
+    keep('.harness/skills/' + name)
+  }
   put('.harness/config.json',JSON.stringify(config,null,2) + '\n')
   // The memory was in .harness before 2026-12-24.
   if (!has('docs/MEMORY.md')) put('docs/MEMORY.md',has('.harness/MEMORY.md') ? text('.harness/MEMORY.md') : from('docs/MEMORY.md').split(/^- /m)[0].trimEnd() + '\n')

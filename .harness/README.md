@@ -13,7 +13,7 @@ node .harness/setup.mjs
 node --test .harness/test/harness.test.mjs
 ```
 
-A clone works at once: the rules, the hooks, the skills, the memory and the slices are in Git. Setup adds what belongs to this computer, the Playwright settings and your private profile. The [shared skills](skills/) have two links, `.claude/skills` and `.agents/skills`. Where Git cannot make a link, for example on Windows, setup makes it. If a shortcut is unavailable, read the skill file directly. [AGENTS.md](../AGENTS.md) contains the working rules.
+A clone works at once: the rules, the hooks, the skills, the memory and the slices are in Git. Setup adds what belongs to this computer, the browser settings and your private profile. The [shared skills](skills/) have two links, `.claude/skills` and `.agents/skills`. Where Git cannot make a link, for example on Windows, setup makes it. If a shortcut is unavailable, read the skill file directly. [AGENTS.md](../AGENTS.md) contains the working rules.
 
 The second command checks the harness. Your own tests keep their own commands.
 
@@ -135,9 +135,10 @@ Only the owner of an unused managed worktree should release it. For example, `no
 | --- | --- |
 | [Interrogator](skills/interrogator/SKILL.md) | Show a plan, mock, HTML page or running app, and collect comments on each part. Ask every open question of the project on one page. Also for linked decisions and "grill me". |
 | [Wireframe Rounds](skills/wireframe-rounds/SKILL.md) | Compare simple layouts before visual design. Ask for wireframes or use them when the layout is open. |
-| [Frontend Design](skills/frontend-design/SKILL.md) | Design a new interface or change the visual direction. |
+| [Frontend Design](skills/frontend-design/SKILL.md) | Design a new interface or change the visual direction, in each agent but Claude Code. |
+| [Impeccable](skills/impeccable/SKILL.md) | Design a new interface, change the visual direction, or check and polish a screen, in Claude Code. Its [starter](skills/impeccable/run.mjs) loads one fixed version of its program into `.harness/state` and checks its fingerprint. For a new look it asks impeccable.style for three examples. It sends a random number, the kind of page and the platform, and nothing about the project. |
 | [Architecture Diagrams](skills/architecture-diagrams/SKILL.md) | Explain a system with a diagram. Requires Python, Graphviz and the supplied Python dependencies. |
-| [Playwright CLI](skills/playwright-cli/SKILL.md) | Exercise real browser flows and capture the result. Requires Playwright CLI and a compatible browser. |
+| [Agent Browser](skills/agent-browser/SKILL.md) | Use a web page like a person, in a clean browser with no window, and capture the result. The [launcher](browser.mjs) downloads one fixed version into `.harness/state`. Requires npm and the Chromium of Playwright. |
 | [Verify](skills/verify/SKILL.md) | Use finished features like a real user. Check the outcome, failure cases and sequences of actions. Includes the original property checker. |
 | [Technical Writing](skills/technical-writing/SKILL.md) | Write a guide, decision or reference. Invoke explicitly in Claude. |
 | [Unslop](skills/unslop/SKILL.md) | Edit reader-facing prose. Invoke explicitly in Claude. |
@@ -204,9 +205,9 @@ Set `reviewTool` to `markdown` to keep decisions in text, or `interrogator` to o
 
 ## Personal settings
 
-[Project defaults](config.json) support browser, executablePath, headless and model. The model is a preference only. An optional Git-ignored `.harness/local/config.json` overrides the project defaults for this checkout. No file in the home folder is read. Rerun setup after changing a setting. Choose chromium, firefox or webkit. Set executablePath to the absolute path of a compatible browser, or null for the browser that Playwright installs. Keep null unless a test needs another browser. If that browser is missing, run `playwright-cli install-browser chromium`. Setup refuses Brave, because the owner does not want tests in it. On Windows you can use forward slashes.
+[Project defaults](config.json) support browser, executablePath, headless and model. The model is a preference only. An optional Git-ignored `.harness/local/config.json` overrides the project defaults for this checkout. No file in the home folder is read. Rerun setup after changing a setting. Choose chromium, firefox or webkit. Set executablePath to the absolute path of a compatible browser, or null for the browser that Playwright installs. Keep null unless a test needs another browser. If that browser is missing, run `npx -y playwright install chromium`. Setup refuses Brave, because the owner does not want tests in it. On Windows you can use forward slashes.
 
-Use the selected configuration with `playwright-cli -s=qa open http://127.0.0.1:3000 --config=.harness/state/playwright.json`. Substitute your app URL. Close the session with `playwright-cli -s=qa close`.
+Try it with `node .harness/browser.mjs open http://127.0.0.1:3000`, with the address of your app, and end with `node .harness/browser.mjs close`. The tool drives Chromium. For firefox or webkit, write a Playwright test: setup puts the same settings in `.harness/state/playwright.json`. On a Mac, a hook refuses to start a test browser in a way that makes macOS ask you for the keychain password.
 
 **Architecture diagrams.** Install Graphviz if needed and check `dot -V`. Use Python 3 with a local virtual environment. The example uses the original Python file directly, so it needs no Bash script. Launch these commands from the project root. The diagram appears in the current directory.
 

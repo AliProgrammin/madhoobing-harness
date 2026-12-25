@@ -23,7 +23,7 @@ function category(name) {
   return key === "mcp" || key.startsWith("mcp__") ? "mcp" : tools.get(key) || "other";
 }
 
-const skills = new Set(['adopt','architecture-diagrams','frontend-design','interrogator','playwright-cli','technical-writing','textboxes','unslop','upkeep','verify','wireframe-rounds'])
+const skills = new Set(['adopt','architecture-diagrams','frontend-design','impeccable','agent-browser','interrogator','playwright-cli','technical-writing','textboxes','unslop','upkeep','verify','wireframe-rounds'])
 // A learned or project skill is a project folder name. Record it only when that folder exists, never a name from a prompt.
 const learned = name => typeof name === 'string' && /^(?:learned|project)-[a-z0-9][a-z0-9-]{0,48}$/.test(name)
 function accessedSkills(root, tool, args) {
@@ -573,6 +573,27 @@ function watchTests(root, host, data) {
   save()
 }
 
+// A test browser of Playwright has no fixed signature. Without this option macOS asks the user for the keychain password,
+// again for each new version. Playwright, Puppeteer and .harness/browser.mjs add the option themselves.
+const testBrowser = /Google Chrome for Testing|ms-playwright|Chromium(?:\.app)?|headless[-_]shell/, browserStart = /--(?:headless|screenshot|dump-dom|print-to-pdf|remote-debugging-p|virtual-time-budget|user-data-dir|window-size)\b/
+// A script can take the browser from a setting such as CHROME_PATH, so there each Chrome counts. LibreOffice also has --headless.
+const scriptStart = /--(?:screenshot|dump-dom|print-to-pdf|remote-debugging-p|virtual-time-budget|user-data-dir|window-size)\b/
+const asksKeychain = (text,browser = testBrowser,start = browserStart) => browser.test(text) && start.test(text) && !text.includes('--use-mock-keychain') && !/\.\s*launch(?:PersistentContext|_persistent_context)?\s*\(/.test(text)
+
+function keepKeychainQuiet(data) {
+  if (process.platform !== 'darwin' || data.hook_event_name !== 'PreToolUse' || category(String(data.tool_name || '')) !== 'shell') return
+  const line = String(data.tool_input?.command ?? data.tool_input?.cmd ?? '')
+  if (line.includes('--use-mock-keychain')) return
+  // The values that the command sets itself, for example S=~/skills; node $S/draw.mjs, and the folder that it goes to.
+  const names = Object.fromEntries([...line.matchAll(/(?:^|[\s;&|])([A-Za-z_]\w*)=["']?([^\s;&|"']+)/g)].map(m => [m[1],m[2]]))
+  const text = line.replace(/\$\{?(\w+)\}?/g,(all,name) => names[name] ?? process.env[name] ?? all), home = name => name.replace(/^~(?=\/)/,os.homedir())
+  const folders = ['',...[...text.matchAll(/(?:^|[\s;&|(])cd\s+["']?([^\s;&|"']+)/g)].map(m => home(m[1]))]
+  const script = name => folders.map(folder => path.resolve(data.cwd || '.',folder,home(name))).filter(file => fs.statSync(file,{throwIfNoEntry:false})?.size < 400000)
+    .some(file => asksKeychain(fs.readFileSync(file,'utf8'),/chrom(?:e|ium)/i,scriptStart))
+  if (asksKeychain(line) || (text.match(/[^\s'"=;|&()<>]+\.(?:py|sh|bash|zsh|[cm]?js|ts|rb)\b/g) ?? []).slice(0,8).some(script)) return {hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:'deny',permissionDecisionReason:
+    'This starts a test browser without --use-mock-keychain, so macOS asks the user for the keychain password. Use the agent-browser skill, or add --use-mock-keychain --password-store=basic to the start of that browser.'}}
+}
+
 // Claude Code and Codex pass one JSON object on stdin. Drain oversized input without retaining it.
 export async function receive(host) {
   try {
@@ -583,7 +604,8 @@ export async function receive(host) {
       const data = JSON.parse(text);
       const root = fileURLToPath(new URL("../",import.meta.url))
       let output
-      try { output = watchTests(root,host,data) } catch {}
+      try { output = keepKeychainQuiet(data) } catch {}
+      try { output ||= watchTests(root,host,data) } catch {}
       output ||= await remind(root,host,data)
       if (output) console.log(JSON.stringify(output))
       const event = failedTool(data) ? 'tool-failed' : hooks.get(data.hook_event_name);

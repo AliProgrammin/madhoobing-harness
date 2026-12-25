@@ -7,7 +7,6 @@
 // Exit 0: every "Done when" line was checked and no defect was repeated. Exit 1: at least one was. Exit 2: wrong use. Exit 3: no result or a line was not checked, so use a fresh subagent.
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
-import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,8 +15,9 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 const [action, target, ...rest] = process.argv.slice(2)
 const option = (name, fallback) => rest.includes('--' + name) ? rest[rest.indexOf('--' + name) + 1] : fallback
 const stop = (code, text) => { console.error(text); process.exit(code) }
-const quiet = (bin, args) => spawnSync(bin, args, { encoding: 'utf8', timeout: 20000, maxBuffer: 32 * 1024 * 1024, shell: process.platform === 'win32' })
+const quiet = (bin, args, timeout = 20000) => spawnSync(bin, args, { encoding: 'utf8', timeout, maxBuffer: 32 * 1024 * 1024, shell: process.platform === 'win32' && bin !== process.execPath })
 const settings = JSON.parse(fs.readFileSync(path.join(root, '.harness/config.json'), 'utf8'))
+const browserTool = path.join(root, '.harness/browser.mjs'), tool = `node ${JSON.stringify(browserTool)}`
 
 // The tool that runs this script built the change. OpenCode can use any vendor, so the agent names it with --builder.
 const builder = [target, ...rest].includes('--builder') ? process.argv[process.argv.indexOf('--builder') + 1]
@@ -104,7 +104,7 @@ Read second-check/brief.md. Start the app as it says and use it as a person or a
 
 const prompt = (app, browser, user) => `${user ? person(app) : check(app)}
 ${browser ? `
-A clean browser runs for you. Its address is in the environment variable CHECK_BROWSER. Use: playwright-cli attach --cdp=$CHECK_BROWSER --session=check , then playwright-cli -s=check goto <url>, snapshot, click, fill, eval, and at the end playwright-cli -s=check detach. Your scripts use the same variable and never a fixed address, because they run again later with a new browser. Do not start another browser.
+A clean browser runs for you. Drive it with ${tool} <command>: open <url>, snapshot -i to see what can be clicked and filled, each with a ref such as @e3, then click @e3, fill @e4 "text", press Enter, get text "#total", wait --text "Saved", set viewport 390 844, screenshot <file>. Its address is in the environment variable CHECK_BROWSER, and this tool reads it. Your scripts use the same tool or variable and never a fixed address, because they run again later with a new browser. Do not start another browser.
 ` : ''}
 For each defect write one script in second-check/ that starts what it needs on a free port, does the action and cleans up in less than 60 seconds. When the defect happens, it prints one line "DEFECT: <what you observed>" and exits 1. When the app behaves correctly, it exits 0. For any other problem, it exits 3. Run each script twice.
 
@@ -159,14 +159,13 @@ const instead = 'The second check has no result. Run prepare with the same brief
 
 // A browser cannot start inside the Codex sandbox. Start a clean one here and let the reviewer connect to it.
 async function startBrowser(folder) {
-  const port = await new Promise(done => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)) }) })
-  const config = JSON.parse(fs.readFileSync(path.join(root, '.harness/state/playwright.json'), 'utf8'))
-  config.browser.launchOptions.args = ['--remote-debugging-port=' + port]
-  const file = path.join(folder, 'browser'), session = '-s=second-check-' + port
-  fs.writeFileSync(file, JSON.stringify(config))
-  const r = quiet('playwright-cli', [session, 'open', 'about:blank', '--config=' + file])
-  if (r.status !== 0) stop(2, 'The browser did not start. ' + r.stderr)
-  return { address: 'http://127.0.0.1:' + port, close: () => quiet('playwright-cli', [session, 'close']) }
+  const session = path.basename(folder), run = (...args) => quiet(process.execPath, [browserTool, '--session', session, ...args], 120000)
+  fs.writeFileSync(path.join(folder, 'browser'), '')
+  const r = run('--idle-timeout', '3h', 'open', 'about:blank'), address = run('get', 'cdp-url').stdout.trim()
+  if (r.status !== 0 || !address) stop(2, 'The browser did not start. ' + r.stderr)
+  const url = 'http://' + new URL(address).host
+  // First the connection that the reviewer left open, then the browser itself.
+  return { address: url, close: () => { spawnSync(process.execPath, [browserTool, 'close', '--all'], { env: { ...process.env, CHECK_BROWSER: url }, timeout: 20000 }); run('close') } }
 }
 
 if (action === 'models') {
@@ -175,7 +174,7 @@ if (action === 'models') {
 } else if (action === 'prepare') {
   const { folder, app } = prepare(readBrief(target))
   const browser = rest.includes('--browser') ? await startBrowser(folder) : null
-  console.log('Give a fresh subagent only the text below the line. Then run: confirm ' + folder + (browser ? ' and then: playwright-cli -s=second-check-' + browser.address.split(':').pop() + ' close' : '') +
+  console.log('Give a fresh subagent only the text below the line. Then run: confirm ' + folder + (browser ? ' and then: node .harness/browser.mjs --session ' + path.basename(folder) + ' close' : '') +
     '\n---\n' + prompt(app, browser, rest.includes('--user')) + (browser ? '\n\nSet CHECK_BROWSER=' + browser.address + ' in each command.' : ''))
 } else if (action === 'confirm') {
   if (!target || !fs.existsSync(path.join(target, 'app'))) stop(2, 'Name the folder that run or prepare printed.')
@@ -194,10 +193,9 @@ if (action === 'models') {
   const browser = rest.includes('--browser') ? await startBrowser(folder) : null
   if (browser) env.CHECK_BROWSER = browser.address
   const text = prompt(app, browser, rest.includes('--user')), started = Date.now()
-  const cache = path.join(os.homedir(), process.platform === 'darwin' ? 'Library/Caches/ms-playwright' : '.cache/ms-playwright')
   const [bin, args] = reviewer.vendor === 'codex'
     ? ['codex', ['exec', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '-s', 'workspace-write',
-      '-c', 'sandbox_workspace_write.network_access=true', ...(browser ? ['-c', 'sandbox_workspace_write.writable_roots=' + JSON.stringify([cache])] : []),
+      '-c', 'sandbox_workspace_write.network_access=true',
       '-c', 'model_reasoning_effort=' + effort, '-m', model, '-C', app, text]]
     : ['claude', ['-p', text, '--model', model, '--effort', effort, '--safe-mode', '--no-session-persistence', '--permission-mode', 'acceptEdits',
       '--allowedTools', 'Bash,Read,Write,Edit,Glob,Grep']]
