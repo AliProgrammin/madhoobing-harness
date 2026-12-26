@@ -15,13 +15,13 @@ For ordinary work, read the request, project decisions and relevant code. Test t
 
 On 2026-12-23 the user said: "Grill me first, all at once, 3 rounds at most, so that it gets everything before it works. I do not mind when I am here. Then get as much done as possible with the right intent, or even better." So the questions come before the work, not in the middle of it.
 
-1. Read the code and the other slices. Write a slice for each feature of the request yourself. Do not ask if you may. One slice holds the plan. Set each other one to `later - waits for the plan in <that slice>`, so that nobody starts it early.
+1. Read the code and the other slices. Write a slice for each feature of the request yourself. Do not ask if you may. Work that belongs together is one plan: one slice holds it, and each other one is `later - waits for the plan in <that slice>`, so that nobody starts it early. Work that the user can start alone gets its own plan in its own slice.
 2. Make one page for all of it, as the next section shows. Ask only what changes the result: what the user wants to reach, for whom, what done looks like, what must not happen, and what you must not touch. Look up all facts yourself.
 3. Offer one idea that is better than the request, or one part to leave out, as a question with your recommendation.
 4. Put the plan on the first page when the direction is clear. Then one approval ends the grilling. If the direction is open, the first page has questions only, and the plan comes on the next page.
-5. Three rounds are the limit, not the goal, and the user can ask for more. Stop when no open answer would change the result. After round 3, take your recommendation for the rest and write it under **I decided**.
-6. Show the plan with the answers in it. Each plan page ends with **What do I do next?** The tool adds this question. Do not write it, and never ask it in the chat.
-7. After **Start** or **Approve**, build everything without a stop.
+5. Three rounds are the limit, not the goal, and the user can ask for more. Stop when no open answer would change the result. After round 3, take your recommendation for the rest and write it under **Decided without you**.
+6. Show the plan with the answers in it. Each plan on the page ends with **What do I do next?** The tool adds this question. Do not write it, and never ask it in the chat.
+7. After **Start** or **Approve**, build all of that plan without a stop. A plan that the user left open stays `needs you`: do not start it.
 
 On 2026-12-23 an agent got every answer, and then asked in the chat: "Write start here to approve all 7 steps". The user said: "It should have asked me one more time, showing the plan in Interrogator, then the last question: start the plan, or do more rounds."
 
@@ -31,7 +31,7 @@ On 2026-12-23 an agent got every answer, and then asked in the chat: "Write star
 | **Show me the plan again**, or sends answers and leaves the last question open | Change the plan, set it to `needs you` and open the page again |
 | **Ask me more** | Bring one more round, on the same page |
 
-The result of the tool has this instruction in `todo`. Follow it.
+The result of the tool has this instruction in `todo`, for each plan by its slice. Follow it. When a plan stays open, `todo` tells you to open the page again in the background, so that it waits there while you build the other one.
 
 The slice says that the user agreed. The review tool writes the line. A hook in Claude Code and Codex reads it before a code edit.
 
@@ -50,16 +50,22 @@ On 2026-12-23 the user got a page with one question about a backup and said: "Ei
 
 | What you have | What you do |
 | --- | --- |
-| A choice that can be undone | Take your recommendation. Write it in the slice and in your reply. Continue. |
+| A choice that can be undone, such as to close an old pull request, to merge two notes or to pick a name | Take your recommendation. Write it under **Decided without you**, with the way to take it back. Continue. |
 | One decision that only the user can make | Finish the other work. Look up what comes after the decision. Put it in the plan of that next work. |
 | A clear direction with some open choices | A plan with these choices in it |
 | An open direction, or "grill me" | A full round: every decision of the topic that can be made now |
 
 A note in the message can tell you to write the plan to `plan-for-review.md` for a sidebar of Claude Code. Do not write that file. The user reads plans only here.
 
-A plan and a round are for the whole project, not for one slice. Before you write, read the other slices for decisions that wait, and bring them in the same plan. Leave out a question that depends on an open answer: the step says what you do for each answer.
+On 2026-12-26 a plan asked the user 8 questions about 7 different things, with one start for all of it. The user said: "It makes one plan for all projects and issues, but that should not be the case." So the page is for the whole project, and each plan on it is for one result:
 
-1. Set one slice to `needs you`, with the result of the plan in one sentence. Write the plan in it:
+- Before you write, read the other slices for decisions that wait, and bring them on the same page.
+- A result that the user can start alone is a plan of its own. The page shows each plan as its own document with its own **What do I do next?**, so one starts and the others wait. Never put the same decision in two plans.
+- A plan has only the work of this project. Another project brings its own plan, and the page lists it on the left under **Also waits for you**.
+
+Leave out a question that depends on an open answer: the step says what you do for each answer.
+
+1. Set the slice of the plan to `needs you`, with the result of the plan in one sentence. Write the plan in it:
 
 ```markdown
 **Status** needs you - Drivers can book a trip from their phone by Friday
@@ -72,8 +78,12 @@ A plan and a round are for the whole project, not for one slice. Before you writ
 4. I open it for the drivers.
 5. I clean up: the old booking form goes, because no page shows it.
 
-**I decided:** One page and no login, because drivers share a phone. The page keeps the last trip.
 **Costs money or cannot be undone:** The mail costs about 5 USD a month. Step 4 sends one message to 40 drivers.
+
+### Decided without you
+
+- One page and no login, because drivers share a phone. A login can come later.
+- I closed 9 old package updates. Each one opens again with one click.
 
 ## Questions
 
@@ -108,7 +118,7 @@ Recommended: A. Five drivers first
 
 A plan has 3 to 7 steps. Each step is a result that the user can see, not a file or a tool. The last one is the clean-up, when the upkeep skill gives one. For a full round, leave out `## Plan` and write all questions under `## Questions`.
 
-2. Write each question as the next section shows, for a reader who did not see the chat. Give it a `Recommended:` line, because **Approve** starts the plan with every recommendation. Never hide a cost or a deletion in a step: name it in the plan. Use `:::question-multi` when several choices can be true, and `:::question-text` for free text. Paths are relative to the slice.
+2. Write each question as the next section shows, for a reader who did not see the chat. Give it a `Recommended:` line, because **Approve** starts the plan with every recommendation. Never hide a cost or a deletion in a step: name it in the plan. A line under **Decided without you** is done or will be done, and the user comments on it to take it back. Use `:::question-multi` when several choices can be true, and `:::question-text` for free text. Paths are relative to the slice.
 
 3. The Harness app shows the plan under **Needs you**. A click opens the page. When the user approves it or sends answers, they go in the slices and an agent starts with all of them.
 4. When the user is in the chat, or does not use the app, open the same page yourself:

@@ -164,7 +164,7 @@ async function askNote(root, edited) {
     .flatMap(f => asksOf(f.slice(0,-3),fs.readFileSync(path.join(dir,f),'utf8')))
   const over = asks.find(a => a.round > 3 && !a.whole && !a.more && edited.includes(a.item))
   if (over) return 'The user already answered 3 rounds about .harness/slices/' + over.item + '.md. Take your recommendation for what is open and write it in the plan ' +
-    'under "I decided". Show the plan with no other question: its page asks the user if you start. Ask again only for money, access or something that cannot be undone.'
+    'under "Decided without you". Show the plan with no other question: its page asks the user if you start. Ask again only for money, access or something that cannot be undone.'
   if (kindOf(asks) !== 'single' || !edited.includes(asks[0].item)) return ''
   return '.harness/slices/' + asks[0].item + '.md stops the user for one question. If the choice can be undone, take your recommendation, ' +
     'write it in the slice and continue. If only the user can decide, add a "## Plan" of the next work to the slice, with every decision ' +
@@ -215,7 +215,7 @@ const testLine = /^\*\*User test\*\*[ \t]+\S/im
 function sliceFacts(root, name) {
   try {
     const body = fs.readFileSync(path.join(root,'.harness/slices',name + '.md'),'utf8')
-    return { name, word:/^\*\*Status\*\*[ \t]*(ready|working|needs you|later|done)\b/im.exec(body)?.[1].toLowerCase() ?? '', plan:planLine.exec(body)?.[1].toLowerCase() ?? '', tool:toolLine.test(body), rounds:/^\*\*Rounds\*\*/m.test(body), tested:testLine.test(body) }
+    return { name, word:/^\*\*Status\*\*[ \t]*(ready|working|needs you|later|done)\b/im.exec(body)?.[1].toLowerCase() ?? '', plan:planLine.exec(body)?.[1].toLowerCase() ?? '', tool:toolLine.test(body), own:/^##[ \t]+Plan[ \t]*$/m.test(body), rounds:/^\*\*Rounds\*\*/m.test(body), tested:testLine.test(body) }
   } catch { return null }
 }
 
@@ -243,11 +243,12 @@ function planGate(root, data, seen) {
   const made = new Set([...seen.made,...full.filter(file => !fs.existsSync(file)).map(mark)])
   const keep = () => { seen.files = [...files]; seen.made = [...made] }
   const open = seen.slices.map(name => sliceFacts(root,name)).filter(s => s && ['ready','working','needs you'].includes(s.word))
-  // One plan can cover several slices, so an answered plan also counts for the others.
+  // One plan can cover several slices, so an answered plan also counts for the others. A slice with a plan of its own
+  // counts only when the user got that plan.
   const answered = seen.brought.some(name => { const s = sliceFacts(root,name); return s?.plan && s.word !== 'needs you' })
   // Answers on a page are no start. "start" in the chat is one, and then it stays.
   if (seen.go) seen.brought = [...new Set([...seen.brought,...open.filter(s => /^a/.test(s.plan)).map(s => s.name)])]
-  for (const s of open) if (/^a/.test(s.plan) && !s.tool && !answered && !seen.go) s.plan = ''
+  for (const s of open) if (/^a/.test(s.plan) && !s.tool && !(answered && (!s.own || seen.brought.includes(s.name))) && !seen.go) s.plan = ''
   const bare = open.find(s => s.word === 'working' && !s.plan)
   const ruling = open.filter(s => s.plan && s.word !== 'needs you')
   if (!bare && ruling.length) {

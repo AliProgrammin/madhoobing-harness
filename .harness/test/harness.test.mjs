@@ -13,8 +13,9 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8')
 // The tests wait most of the time for small programs. So each one is a process of its own, four at a time: at its
 // end this file starts itself again for each test, with the name of that test.
 const only = process.env.HARNESS_TEST, tests = []
+let found = false
 function test(name, ...rest) {
-  if (only) return name === only && nodeTest(name, ...rest)
+  if (only) return name === only && (found = true) && nodeTest(name, ...rest)
   assert.ok(!tests.some(t => t.name === name), 'Two tests have the name: ' + name)
   tests.push({name,skip:rest.length > 1 && rest[0].skip})
 }
@@ -713,6 +714,7 @@ const args = process.argv.slice(2), file = args[1], plan = fs.readFileSync(file,
 const files = args.slice(1,args.indexOf('--title'))
 fs.copyFileSync(file,'page.md')
 fs.writeFileSync('files.json',JSON.stringify(files))
+fs.writeFileSync('title.json',JSON.stringify(args[args.indexOf('--title') + 1]))
 http.createServer((q,r) => {
   if (q.url === '/api/plan') return r.end(JSON.stringify({gate:true,sharingEnabled:false,serverSession:'s',...(files.length > 1 ? {mode:'annotate-bundle',bundle:files.map(path => ({path}))} : {mode:'annotate',filePath:file,plan})}))
   if (q.url === '/api/draft') { r.statusCode = 204; return r.end() }
@@ -789,11 +791,37 @@ http.createServer((q,r) => {
     + block('question','Which day?','- [ ] Monday','- [ ] Friday','Recommended: Monday') + block('question-multi','Which mails?','- [ ] Order','- [ ] News','- [ ] Bill','Recommended: Order and Bill') + '\n## Next\n\nWait.\n')
   slice('q','needs you - The old site closes','\n## Plan\n\n1. I close it.\n')
   const go = run('',{DECISION:'approved'}), planned = fs.readFileSync(path.join(cwd,'page.md'),'utf8')
-  assert.ok(planned.startsWith('# The plan of ') && planned.includes('## The shop opens on Monday\n\n1. I copy the data.') && planned.includes('### What you decide\n\n:::question\nWhich day?') && planned.indexOf('I copy') < planned.indexOf('## c'))
+  assert.ok(planned.startsWith('# The plan of ') && planned.includes('## The shop opens on Monday\n\n1. I copy the data.') && planned.includes('### What you decide\n\n:::question\nWhich day?') && !planned.includes('## c'))
+  // Each plan is a document of its own with its own last question. The other questions have theirs, with no start.
+  const named = () => JSON.parse(fs.readFileSync(path.join(cwd,'files.json'),'utf8')).map(f => path.relative(path.join(cwd,'.harness/state'),f))
+  assert.deepEqual(named(),['plan-p.md','plan-q.md','questions.md'])
+  assert.match(planned,/one of 2 plans\. The other one is under \*\*Files\*\* on the left\. Each plan has its own start, .*starts both with my recommendations/)
+  const title = () => JSON.parse(fs.readFileSync(path.join(cwd,'title.json'),'utf8'))
+  assert.equal(title(),'2 plans of ' + path.basename(cwd))
+  const last = name => /What do I do next\?/.test(fs.readFileSync(path.join(cwd,'.harness/state',name),'utf8'))
+  assert.deepEqual(named().map(last),[true,true,false])
+  assert.match(go.todo,/The plan \.harness\/slices\/p\.md: The user said start.*\nThe plan \.harness\/slices\/q\.md: The user said start.*\nThe user left these open.*slices\/c\.md/)
   assert.deepEqual([go.decision,go.answered.map(q => q.answer),go.open.map(q => q.question)],['approved',['Monday','Order; Bill','Approve the plan'],['Is it blue?']])
   assert.match(status('p'),/^ready - The user approved the plan on [\d-]+\. Each answer is in this slice\.$/)
   assert.match(text('p'),/\*\*Which mails\?\*\* The user answered on [\d-]+: "Order; Bill" \(your recommendation, approved\)\./)
   assert.match(status('q'),/^ready - The user approved the plan on [\d-]+\. The old site closes$/)
+  // The user starts one plan, and the other one waits. An answer with the same number belongs to its own document.
+  slice('p','needs you - The shop opens on Monday','\n## Plan\n\n1. I open the shop.\n\n## Questions\n' + block('question','Which day?','- [ ] Monday','- [ ] Friday','Recommended: Monday'))
+  slice('q','needs you - The old site closes','\n## Plan\n\n1. I close it.\n\n## Questions\n' + block('question','Which hour?','- [ ] Six','- [ ] Ten','Recommended: Six'))
+  const state = path.join(cwd,'.harness/state'), sections = list => '# Review Feedback\n\nThe following feedback is on the files under review, one section per file.\n\n' + list.map(([name,...qs]) => `## ${path.join(state,name)}\n\n### Answers to your questions\n\nSome.\n\n${qs.map(([n,q,a]) => `#### Q${n}. ${q} (line 9)\nAnswer: ${a}\n`).join('\n')}`).join('\n---\n\n')
+  const waiting = text('q'), one = run(sections([['plan-p.md',[1,'Which day?','Friday'],[2,'What do I do next?','Start']]]))
+  assert.match(text('p'),/^\*\*Plan\*\* agreed - the user said start on/m)
+  assert.match(text('p'),/\*\*Which day\?\*\* The user answered on [\d-]+: "Friday"\./)
+  assert.equal(text('q'),waiting)
+  assert.match(one.todo,/^The plan \.harness\/slices\/p\.md: The user said start.*\nThe user left these open, so do not start them: \.harness\/slices\/c\.md, \.harness\/slices\/q\.md\./)
+  // Two different answers to the last question: one starts, and the user sees the other one again.
+  slice('p','needs you - The shop opens on Monday','\n## Plan\n\n1. I open the shop.\n')
+  const two = run(sections([['plan-p.md',[1,'What do I do next?','Show me the plan again']],['plan-q.md',[1,'Which hour?','Ten'],[2,'What do I do next?','Start']]]))
+  assert.match(status('p'),/^ready - Show the user the changed plan/)
+  assert.doesNotMatch(text('p'),/^\*\*Plan\*\*/m)
+  assert.match(text('q'),/^\*\*Plan\*\* agreed - the user said start on/m)
+  assert.match(two.todo,/slices\/p\.md: Do not start.*\nThe plan \.harness\/slices\/q\.md: The user said start/)
+  fs.rmSync(path.join(slices,'p.md'))
   // An older technical plan does not hide the question of the status line, and nobody approves it by accident.
   slice('q','needs you - It is not live. May I deploy it? A. Yes: staging only. B. No: it waits. - default: nothing is deployed.','\n## Plan\n\n- Reuse the handle.\n')
   const old = run('',{DECISION:'approved'}), shown = fs.readFileSync(path.join(cwd,'page.md'),'utf8')
@@ -804,6 +832,7 @@ http.createServer((q,r) => {
   slice('q','needs you - The old site closes','\n## Plan\n\n1. I close it. Is it red?\n')
   const commented = run('## 1. Feedback on: "close"\n> Wait\n')
   assert.equal(commented.open.length,2)
+  assert.equal(title(),'The old site closes')
   assert.match(commented.todo,/Do not start, and do not ask in the chat/)
   assert.match(status('q'),/^ready - Show the user the changed plan before you change code\. The old site closes$/)
   // The page of a plan ends with one more question. Its answer decides, and the other questions keep their numbers.
@@ -1389,6 +1418,11 @@ for (const file of ['.claude/settings.json','.codex/hooks.json']) test('code wai
   slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); say('Yes, good')
   slice('trips','**Status** working - The page','**Plan** agreed - the user said yes in chat')
   for (const f of ['a','new5','new6']) yes(call(`src/${f}.js`))
+  // The plan of one slice covers another one, but not a slice with a plan of its own that the user never got.
+  slice('mail','**Status** working - Mail','**Plan** agreed - part of the plan of trips'); yes(call('src/a.js'))
+  slice('mail','**Status** working - Mail','**Plan** agreed - part of the plan of trips','','## Plan','','1. y'); assert.match(no(call('src/a.js')),/mail\.md has no agreed plan/)
+  slice('mail','**Status** needs you - Mail','','## Plan','','1. y'); yes(call('src/a.js'))
+  fs.rmSync(path.join(slices,'mail.md'))
   // The approval can come in a new session, which did not write the plan. A plan that still waits proves nothing.
   slice('trips','**Status** needs you - Trips','','## Plan','','1. x'); send('SessionEnd'); say('Approved, go with A')
   slice('mail','**Status** working - Mail','**Plan** agreed - the user said yes'); no(call('src/a.js'))
@@ -1635,7 +1669,8 @@ test('the slice says what the user agreed to, and counts the rounds', async () =
   assert.deepEqual(done.slice(1),['approved by the user on 2026-12-23',''])
 })
 
-if (!only) describe('harness', {concurrency:4}, () => {
+if (only) assert.ok(found, 'No test has the name: ' + only)
+else describe('harness', {concurrency:4}, () => {
   for (const {name,skip} of tests) nodeTest(name, {skip}, async () => {
     const child = spawn(process.execPath,[fileURLToPath(import.meta.url)],{env:{...process.env,HARNESS_TEST:name,NODE_TEST_CONTEXT:undefined}})
     let out = ''

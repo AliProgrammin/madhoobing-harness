@@ -216,9 +216,20 @@ const MOCK = /^[ \t]*!\[([^\]\n]*)\]\((?![a-z][a-z0-9+.-]*:|[/#])([^)\s]+\.html?
  *  same review, and its line is the link to it, because only there the user can click one button and comment on it. */
 export const mocksOf = text => [...new Set([...text.matchAll(MOCK)].map(m => m[2]))]
 
-/** One page with every open question. `slices` holds `{ id, body }`. `move` changes a path that is relative to
- *  the slices folder into one that is relative to the page. `asks` has the order of the questions on the page. */
-export function questionsPage(project,slices,move = target => target) {
+/** The files of the review page. A plan that the user can start alone is a file of its own, with its own last
+ *  question, so that one plan starts and the others wait. `id` is the slice of that plan, and empty for the file
+ *  that has everything else. */
+export function questionPages(project,slices,move = target => target) {
+  const open = slices.filter(s => asksOf(s.id,s.body).length)
+  const plans = open.filter(s => asksOf(s.id,s.body)[0].plan), rest = open.filter(s => !plans.includes(s))
+  if (plans.length < 2) return open.length ? [{ id:'', ...questionsPage(project,open,move) }] : []
+  return [...plans.map(s => ({ id:s.id, ...questionsPage(project,[s],move,plans.length) })),...(rest.length ? [{ id:'', ...questionsPage(project,rest,move) }] : [])]
+}
+
+/** One document with the open questions of these slices. `slices` holds `{ id, body }`. `move` changes a path that is
+ *  relative to the slices folder into one that is relative to the page. `asks` has the order of the questions on the
+ *  page. `plans` is the number of plans on the page, when this document is one of several. */
+export function questionsPage(project,slices,move = target => target,plans = 1) {
   const asks = [], parts = []
   const open = slices.map(({ id, body }) => ({ id, body, own:asksOf(id,body) })).filter(s => s.own.length)
   // A plan comes first: it says what happens next, and the other questions are smaller.
@@ -248,7 +259,8 @@ export function questionsPage(project,slices,move = target => target) {
   const accept = !best ? '' : best === n ? mine : `${mine}. The questions with no recommendation stay open`
   const intro = `# ${isPlan ? 'The plan of' : 'Questions of'} ${project}\n\n` + [
     ...(isPlan ? [] : [`${count} for you.`]),
-    ...(isPlan ? [`**Approve** (the green check) starts this plan${accept && ` with ${accept}`}.`] : accept ? [`**Approve** (the green check) accepts ${accept}.`] : []),
+    ...(plans > 1 ? [`This is one of ${plans} plans. ${plans === 2 ? 'The other one is' : 'The others are'} under **Files** on the left. Each plan has its own start, and one that you leave open waits for you. **Approve** (the green check) starts ${plans === 2 ? 'both' : `all ${plans}`} with my recommendations.`]
+      : isPlan ? [`**Approve** (the green check) starts this plan${accept && ` with ${accept}`}.`] : accept ? [`**Approve** (the green check) accepts ${accept}.`] : []),
     isPlan ? 'To change something, pick your answers or comment on a line. The last question asks what I do then. Select **Send Feedback** one time.' : 'To decide yourself, pick your answers, then select **Send Feedback** one time.',
     ...(isPlan ? ['After the approval I also commit my own changes on this Mac. I push nothing that the plan does not name.'] : []),
     ...(n ? [isPlan ? '**Skip** keeps a question for later.' : 'A question that you leave open then stays open. **Skip** keeps it for later.'] : []),

@@ -1,6 +1,7 @@
 // Reviews on a page in Interrogator. A missing or stale review falls back to chat.
 // Usage: review.mjs <file.md | page.html | http://localhost:PORT/> [more files] [--title "<title>"]
-//        review.mjs questions        every plan and open question of the slices, on one page. Each answer goes in its slice.
+//        review.mjs questions        every plan and open question of the slices, on one page. Each plan has its own start, and
+//                                    each answer goes in its slice.
 //        review.mjs feedback [id]    what the user sent last, or in one review
 //        review.mjs wait [id]        wait again for the answer, after a wait that stopped
 //        review.mjs reopen [id]      the last review again, or an older one
@@ -12,7 +13,7 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { answerSlice, asksNext, asksOf, commentsOf, kindOf, mocksOf, NEXT, nextBlock, nextOf, questionsPage, readAnswers, todoOf } from './questions.mjs'
+import { answerSlice, asksNext, asksOf, commentsOf, kindOf, mocksOf, NEXT, nextBlock, nextOf, questionPages, readAnswers, sliceStatus, todoOf } from './questions.mjs'
 
 const args = process.argv.slice(2)
 const option = name => args.includes(name) ? args.splice(args.indexOf(name),2)[1] : undefined
@@ -150,13 +151,17 @@ async function questions() {
   const file = item => path.join(slices,item + '.md')
   const names = fs.existsSync(slices) ? fs.readdirSync(slices).filter(f => f.endsWith('.md') && f !== 'README.md').sort() : []
   const name = path.basename(root)
-  const {asks,text} = questionsPage(name,names.map(f => ({id:f.slice(0,-3),body:read(path.join(slices,f))})),
+  const pages = questionPages(name,names.map(f => ({id:f.slice(0,-3),body:read(path.join(slices,f))})),
     target => path.posix.join('../slices',target))
+  const asks = pages.flatMap(p => p.asks), kinds = pages.map(p => kindOf(p.asks))
   if (!asks.length) return emit({event:'none',reason:'No slice asks the user something now.'})
   // Always the same path, because Interrogator finds an unsent answer again by the path.
-  const bin = executable(), page = path.join(root,'.harness/state/questions.md')
-  const docs = [{kind:'md',file:page,text}]
-  docs.push(...mocks(docs[0],docs))
+  const bin = executable()
+  const docs = pages.map(p => ({kind:'md',file:path.join(root,'.harness/state',p.id ? `plan-${p.id}.md` : 'questions.md'),text:p.text}))
+  for (const [i,p] of pages.entries()) {
+    p.files = [docs[i].file]
+    for (const mock of mocks(docs[i],docs)) { docs.push(mock); p.files.push(mock.file) }
+  }
   let before
   for (const s of sessions().filter(s => s.kind === 'questions' && !s.sent && (s.url || s.page))) {
     const url = s.url ?? s.page, open = await pageOf(url)
@@ -172,14 +177,37 @@ async function questions() {
     if (s.url) before = {url,openTabs:open.openTabs}
   }
   const folder = sessionFolder()
-  fs.writeFileSync(page,text,{mode:0o600})
-  const {answer,result} = await show(bin,folder,docs,{title:title ?? `${kindOf(asks) === 'plan' ? 'Plan' : 'Questions'} of ${name}`,kind:'questions',before})
+  for (const doc of docs.slice(0,pages.length)) fs.writeFileSync(doc.file,doc.text,{mode:0o600})
+  const {answer,result} = await show(bin,folder,docs,{title:title ?? titleOf(asks,kinds,name),kind:'questions',before})
+  const done = {answered:[],later:[],changed:[],open:[]}, todo = [], day = today()
+  for (const [i,p] of pages.entries()) {
+    const own = pages.length > 1 ? {...answer,feedback:part(answer.feedback || '',p.files,files(docs))} : answer
+    const next = settle(p.asks,kinds[i] === 'plan',own,done,day,file)
+    if (next) todo.push(p.id ? `The plan .harness/slices/${p.id}.md: ${next}` : next)
+  }
+  const waits = pages.length > 1 && answer.decision !== 'dismissed' ? names.filter(f => sliceStatus(read(path.join(slices,f))).word === 'needs you') : []
+  if (waits.length) todo.push(`The user left these open, so do not start them: ${waits.map(f => '.harness/slices/' + f).join(', ')}. Run "review.mjs questions" one more time in the background, so that they wait on the page, and go on with your work.`)
+  emit({event:'result',kind:'questions',decision:answer.decision,...(todo.length ? {todo:todo.join('\n')} : {}),...done,comments:commentsOf(answer.feedback || ''),feedback:answer.feedback || '',result})
+}
+
+/** What the page is about, for its tab and for the list of a page of another project: the result of the plan, or how many
+ *  things wait. */
+function titleOf(asks,kinds,name) {
+  const plans = kinds.filter(k => k === 'plan').length, plan = asks.find(a => a.plan)
+  const topic = plan && (plan.topic || plan.title).replace(/\s+/g,' ').trim()
+  if (plans === 1) return topic.length > 90 ? topic.slice(0,89).trimEnd() + '\u2026' : topic
+  return plans ? `${plans} plans of ${name}` : `${asks.length === 1 ? 'One question' : asks.length + ' questions'} of ${name}`
+}
+
+/** Put the answers of one document in its slices, and give the instruction for the agent. Nothing when the user said
+ *  nothing about it. `done` collects what happened with each question. */
+function settle(asks,isPlan,answer,done,day,file) {
   const given = answer.decision === 'dismissed' ? [] : readAnswers(answer.feedback || '')
   const plain = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'')
-  const done = {answered:[],later:[],changed:[],open:[]}, day = today()
   // The page says that Approve accepts every recommendation. Nothing else gives a question an answer of its own.
   const approved = answer.decision === 'approved', comments = commentsOf(answer.feedback || '')
-  const isPlan = kindOf(asks) === 'plan', said = given.some(g => g.question === NEXT && g.answer)
+  const said = given.some(g => g.question === NEXT && g.answer)
+  let heard = (approved && isPlan) || said || !!comments
   // A comment or an answer with no answer to the last question: the user sees the plan again.
   const next = isPlan ? nextOf(answer.decision === 'dismissed' ? '' : answer.feedback || '',approved) : 'plan'
   const start = approved || (isPlan && next === 'start')
@@ -197,17 +225,17 @@ async function questions() {
       if (start && asksOf(item,body)[0]?.plan !== own[0].plan) throw Error()
       const out = answerSlice(body,own,day,{next:own[0].whole && !said && !comments && !approved ? '' : next})
       missed = out.missed
-      const fresh = path.join(slices,`.${item}.${process.pid}.tmp`)
+      const fresh = path.join(path.dirname(file(item)),`.${item}.${process.pid}.tmp`)
       fs.writeFileSync(fresh,out.body)
       fs.renameSync(fresh,file(item))
     } catch {}
     for (const a of own) {
       const list = !a.answer && !a.note && !a.skipped ? done.open : missed.includes(a.question) ? done.changed : a.skipped && !a.answer ? done.later : done.answered
+      if (list === done.answered || list === done.changed) heard = true
       list.push({slice:`.harness/slices/${item}.md`,title:a.title,question:a.head,...(a.answer ? {answer:a.answer} : {}),...(a.note ? {note:a.note} : {})})
     }
   }
-  const heard = approved || said || comments || done.answered.length || done.changed.length
-  emit({event:'result',kind:'questions',decision:answer.decision,...(heard ? {todo:todoOf(next,day)} : {}),...done,comments,feedback:answer.feedback || '',result})
+  return heard ? todoOf(next,day) : ''
 }
 
 /** What the user sent, or the address of the page that still waits. An answer that no agent read comes first. */
