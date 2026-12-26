@@ -1,5 +1,5 @@
-"""Give the harness of the template to each project beside this one, prove that the project's own things stay, and
-commit only the harness files.
+"""Give the harness of the template to each project beside this one and to each project in the list of the app, prove
+that the project's own things stay, and commit only the harness files.
 
 update.py [--try] [names...]   --try works on a clone in the temp folder and commits nothing.
 SUBJECT names the change for the commit. HARNESS_LEAN_SOURCE names another template folder."""
@@ -13,7 +13,7 @@ TEMPLATE = Path(os.environ.get('HARNESS_LEAN_SOURCE') or PROJECTS.parent / 'Harn
 TEST = '.harness/test/harness.test.mjs'
 trial = '--try' in sys.argv
 subject = 'lean-harness: ' + (os.environ.get('SUBJECT') or 'the current harness files')
-names = [a for a in sys.argv[1:] if not a.startswith('--')] or [p.parent.parent.name for p in sorted(PROJECTS.glob('*/.harness/setup.mjs'))]
+APP_LIST = Path.home() / 'Library/Application Support/madhoobing-harness-ui/projects.json'
 env = {**os.environ, 'INTERROGATOR_BIN': '/usr/bin/false'}
 
 
@@ -36,14 +36,24 @@ def own(project):
     return found
 
 
-def update(name):
-    project = PROJECTS / name
+def folders():
+    """A project of the user can be in another place, and then only the list of the app knows it."""
+    listed = [Path(p['path']) for p in json.loads(APP_LIST.read_text())] if APP_LIST.exists() else []
+    beside = [p.parent.parent for p in PROJECTS.glob('*/.harness/setup.mjs')]
+    return sorted({p.resolve() for p in beside + listed if (p / '.harness/setup.mjs').exists()})
+
+
+def update(source):
+    project, name = source, source.name
     scratch = None
     if trial:
         scratch = Path(tempfile.mkdtemp(prefix='harness-try-'))
         project = scratch / name
-        subprocess.run(['git', 'clone', '-q', str(PROJECTS / name), str(project)], check=True)
+        subprocess.run(['git', 'clone', '-q', str(source), str(project)], check=True)
     try:
+        in_git = bool(run(['git', 'ls-files', '.harness/setup.mjs'], project)[1])
+        if trial and not in_git:
+            return print(name, 'NO TRY: its harness is not in Git, so a clone does not have it')
         dirty = {line[3:] for line in run(['git', 'status', '--porcelain', '-uall'], project)[1].splitlines()}
         before = own(project)
         code, out, err = run(['node', str(TEMPLATE / '.harness/install.mjs'), str(project)], tempfile.gettempdir())
@@ -58,6 +68,8 @@ def update(name):
         code, out, _ = run(['node', '--test', TEST], project)
         print(name, result['mode'], '| written', len(written), '| own things changed:', changed, '| was already changed:', theirs,
               '| tests', code, re.findall(r'^# (?:pass|fail) \d+', out, re.M))
+        if not in_git and not code and not changed:
+            return print('   no commit, because the harness of', name, 'is not in Git. The old files are in', result.get('backup'))
         if code or changed or theirs:
             return print('   NOT COMMITTED, look first:', name)
         if written and not trial:
@@ -69,8 +81,10 @@ def update(name):
             shutil.rmtree(scratch, ignore_errors=True)
 
 
-if not names:
-    sys.exit(f'No project with the harness in {PROJECTS}')
+names = [a for a in sys.argv[1:] if not a.startswith('--')]
+chosen = [p for p in folders() if not names or p.name in names]
+if missing := set(names) - {p.name for p in chosen}:
+    sys.exit(f'No project with the harness: {", ".join(sorted(missing))}')
 # The projects do not depend on each other, and each test run takes a minute.
 with ThreadPoolExecutor(4) as pool:
-    list(pool.map(update, names))
+    list(pool.map(update, chosen))

@@ -17,7 +17,7 @@ The source is the template folder, `~/Documents/Harness Studies/Harness-Features
    SUBJECT="what changed, in one line" python3 .harness/skills/project-harness-update/update.py
    ```
 
-   It takes every project beside this one, also while an agent works there. It proves that slices, documents, private files, own skills and own rules stay the same, runs the harness test, and commits only the harness files. A project with `NOT COMMITTED` needs a look: read what was already changed there before you commit.
+   It takes every project beside this one and every project in the list of the app, also while an agent works there. It proves that slices, documents, private files, own skills and own rules stay the same, runs the harness test, and commits only the harness files. A project with `NOT COMMITTED` needs a look: read what was already changed there before you commit.
 5. When `.codex/hooks.json` changed, run `env -u CODEX_HOME node scripts/trust-codex-hooks.mjs --yes` in `madhoobing-harness-ui`. The user allowed it for the projects in the list of the app. Each other project needs a new yes.
 6. Run `npm run embed` in `madhoobing-harness-ui`, run `npm test`, and commit the copy.
 
