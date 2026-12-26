@@ -1331,6 +1331,9 @@ test('the second check hides the builder, repeats each defect and never calls an
   assert.ok(fs.lstatSync(path.join(plain,'app/node_modules')).isSymbolicLink())
   assert.equal(fs.existsSync(path.join(cwd,'.git')),false)
   git('init','-q'); git('add','-A'); git('commit','-qm','start')
+  // A repository inside this one: its files come too, but not its ignored files.
+  put('tool/run.mjs','x'); put('tool/.gitignore','node_modules\nout\n'); put('tool/out/big','x'); put('tool/node_modules/y/index.js','x')
+  execFileSync('git',['init','-q'],{cwd:path.join(cwd,'tool'),stdio:'pipe'})
   // The builder's story is refused, a reason for the model is required, and no other vendor means a fresh subagent.
   assert.match(run('prepare','story.md').err,/exactly three headings/)
   assert.match(run('run','brief.md','--model','any').err,/--why/)
@@ -1342,6 +1345,7 @@ test('the second check hides the builder, repeats each defect and never calls an
   t.after(() => fs.rmSync(folder,{recursive:true,force:true}))
   const app = path.join(folder,'app')
   assert.deepEqual(fs.readdirSync(app).filter(f => /AGENTS|\.env|\.harness/.test(f)),[])
+  assert.deepEqual(fs.readdirSync(path.join(app,'tool')).sort(),['.gitignore','node_modules','run.mjs'])
   const result = (lines,findings) => fs.writeFileSync(path.join(app,'second-check/result.json'),JSON.stringify({findings,lines}))
   const yes = {line:'x',checked:true}
   fs.writeFileSync(path.join(app,'second-check/1.mjs'),"import { add } from '../add.mjs'; if (add(2, 2) !== 4) { console.log('DEFECT: 2 and 2 give ' + add(2, 2)); process.exit(1) }")
