@@ -59,7 +59,7 @@ describe('the handler table', () => {
   it('carries every channel a host answers without Electron, and nothing Electron-only', () => {
     expect(Object.keys(handlers()).sort()).toEqual(
       [
-        'projects:list', 'projects:logo', 'projects:remove', 'projects:order', 'projects:restore',
+        'projects:list', 'projects:logo', 'projects:remove', 'projects:order', 'projects:restore', 'projects:undo',
         'projects:plan', 'projects:init', 'projects:move', 'projects:create', 'project:state', 'questions:answer',
         'browser:outside', 'browser:setOutside',
         'git:commit', 'git:push', 'git:unpushed', 'git:writeLine',

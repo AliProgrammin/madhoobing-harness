@@ -86,22 +86,33 @@ async function rewrite(dir: string, item: string, change: (body: string) => stri
 /** The newest page that waits for the user. review.mjs writes the address and its process id
  *  when the page is ready, and the result file when the user answered. */
 export async function readLeanReview(dir: string): Promise<PlanReview | null> {
+  // The page of all questions is no plan: the questions themselves already wait.
+  const [r] = (await openPages(dir)).filter((p) => p.kind !== 'questions')
+  return r ? { url: r.url, title: String(r.title || r.file), startedAt: r.started } : null
+}
+
+/** The records of all pages that are open now, the newest first. */
+async function openPages(dir: string): Promise<any[]> {
   const folder = path.join(dir, LEAN_DIR, 'state', 'reviews')
-  const open: PlanReview[] = []
+  const open: any[] = []
   for (const name of await fs.readdir(folder).catch(() => [])) {
     if (existsSync(path.join(folder, name, 'result.json'))) continue
     try {
       const r = JSON.parse(await fs.readFile(path.join(folder, name, 'request.json'), 'utf8'))
-      // The page of all questions is no plan: the questions themselves already wait.
-      if (r.kind === 'questions') continue
       if (typeof r.url !== 'string' || !/^http:\/\/127\.0\.0\.1:\d+$/.test(r.url) || !Number.isInteger(r.pid)) continue
       process.kill(r.pid, 0)
-      open.push({ url: r.url, title: String(r.title || r.file), startedAt: r.started })
+      open.push(r)
     } catch {
       /* a broken record, or its process ended */
     }
   }
-  return open.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)))[0] ?? null
+  return open.sort((a, b) => String(b.started).localeCompare(String(a.started)))
+}
+
+/** The title of a page that opened after `since` and waits for the user, a plan or questions. */
+export async function openPage(dir: string, since: string): Promise<string | null> {
+  const page = (await openPages(dir)).find((r) => String(r.started) >= since)
+  return page ? String(page.title || page.file) : null
 }
 
 /** A file of the harness that the app carries. */

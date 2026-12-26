@@ -29,7 +29,9 @@ import { promisify } from 'node:util'
 import { host } from './host.js'
 import * as registry from './registry.js'
 import { prepare } from './captain.js'
-import { CAPTAIN, endMessage, endOf, endedOrders, fromAgent, senderOf, type Order } from '../shared/captain.js'
+import { serveProjects } from './captain-projects.js'
+import { openPage } from './lean.js'
+import { CAPTAIN, endOf, fromAgent, isOpen, lastSaid, newsOf, noteText, saidIn, senderOf, stillTrue, stoppedByUser, typedByUser, untold, type Heard, type Order, type Said } from '../shared/captain.js'
 import { adapterEnv } from './acp.js'
 import { T3Socket } from './t3-rpc.js'
 import {
@@ -50,9 +52,11 @@ import {
   folderRefusal,
   midnightTheme,
   FULL_ACCESS,
+  NOTE_ID,
   newThreadModel,
   withFullAccess,
   oldTokens,
+  leftRunning,
   openCodeRecent,
   plainTitle,
   projectFolders,
@@ -196,7 +200,7 @@ function threadOf(t: ShellThread): T3Thread {
     agent: agentOf(t.modelSelection?.instanceId ?? t.providerInstanceId),
     updatedAt: activeAt(t),
     wait: wait && t.pendingRuntimeRequest?.id === wait.requestId ? wait : null,
-    ...(orders[t.id] ? { captain: true as const } : {}),
+    ...(orders[t.id] ? { captain: true as const, said: stillTrue(words.get(t.id)?.said, t), stepAt: t.updatedAt, left: leftRunning(t) } : {}),
   }
 }
 
@@ -483,7 +487,7 @@ export function start(): Promise<T3Snapshot> {
 export function resume(): void {
   if (!supported()) return
   readMemory()
-  if (Object.values(orders).some((o) => !o.told)) void start()
+  if (Object.values(orders).some(isOpen)) void start()
 }
 
 async function boot(): Promise<void> {
@@ -541,6 +545,7 @@ async function boot(): Promise<void> {
   await connect()
   await giveFullAccess()
   await syncProjects()
+  serveProjects(t3ProjectOf)
   setStatus({ state: 'ready', message: null })
 }
 
@@ -646,6 +651,7 @@ function onShell(): void {
     void nameThread(t.id)
   }
   followOrders()
+  followWords()
   push()
 }
 
@@ -653,13 +659,25 @@ function onShell(): void {
 
 /** The last message of an agent that was looked at, by thread: who sent it is read once. */
 const looked = new Map<string, string>()
-/** The time in which chats that end together become one message to the captain. */
+/** The time in which news that comes together becomes one message to the captain. */
 const TOGETHER_MS = 3000
 let tellTimer: ReturnType<typeof setTimeout> | null = null
+/** The orders whose agent works and holds a page open for the user, with the title of the page. An agent can
+ *  wait for that page inside its turn, and then T3 Code only says that it works. */
+let pages = new Map<string, string>()
+const PAGES_MS = 30_000
+let pagesTimer: ReturnType<typeof setTimeout> | null = null
 
 const isCaptain = (t: ShellThread): boolean => harnessIdOf(t.projectId) === CAPTAIN
+const orderThreads = (): ShellThread[] => Object.keys(orders).flatMap((id) => shell.threads.get(id) ?? [])
 
-/** Find the chats that the captain sent work to, and tell it when one ends. T3 Code itself wakes an
+/** The chat of the captain that hears of an order: the one that sent it, else the one that shows. */
+function hears(order: Order): ShellThread | undefined {
+  const all = [...shell.threads.values()].filter(isCaptain).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return shell.threads.get(order.by) ?? all.find((t) => t.id === current[CAPTAIN]) ?? all[0]
+}
+
+/** Find the chats that the captain sent work to, and tell it when one has news. T3 Code itself wakes an
  *  agent only for the first end of a chat that it started. */
 function followOrders(): void {
   // The list of threads comes before the list of projects, at a start.
@@ -669,53 +687,126 @@ function followOrders(): void {
     looked.set(t.id, t.latestUserMessageAt!)
     void readSender(t.id)
   }
-  // An order with no told end is open: `resume` starts the server for it at the next start of the app.
+  // An order with no told news is open: `resume` starts the server for it at the next start of the app.
   if (shell.threads.size)
     for (const [id, order] of Object.entries(orders)) {
       const t = shell.threads.get(id)
-      const told = !t ? order.told || 'gone' : endOf(t) ? order.told : ''
+      const told = !t ? order.told || 'gone' : newsOf(t, pages) ? order.told : ''
       if (told === order.told) continue
       orders[id] = { ...order, told }
       writeMemory()
     }
-  if (!tellTimer && endedOrders(orders, shell.threads).length)
+  if (!pagesTimer && orderThreads().some((t) => WORKING.includes(t.status))) pagesTimer = setTimeout(() => void lookAtPages(), PAGES_MS)
+  if (!tellTimer && untold(orders, shell.threads, pages).length)
     tellTimer = setTimeout(() => {
       tellTimer = null
       void tellCaptain().catch((e: Error) => console.warn(`[t3] tell the captain: ${e.message}`))
     }, TOGETHER_MS)
 }
 
+/** Look for a page that waits for the user while its agent does no step. */
+async function lookAtPages(): Promise<void> {
+  const next = new Map<string, string>()
+  for (const t of orderThreads()) {
+    const dir = harnessProjects.find((p) => p.id === harnessIdOf(t.projectId))?.real
+    if (!dir || !WORKING.includes(t.status) || Date.now() - Date.parse(t.updatedAt) < PAGES_MS) continue
+    const title = await openPage(dir, t.latestUserMessageAt ?? '')
+    if (title) next.set(t.id, title)
+  }
+  pages = next
+  pagesTimer = null
+  followOrders()
+}
+
 async function readSender(threadId: string): Promise<void> {
-  const projection = await socket?.call<any>('orchestration.getThreadProjection', { threadId, fields: ['messages'] }).catch(() => null)
-  const by = senderOf(projection?.messages)
+  const by = senderOf(await messagesOf(threadId))
   const sender = by && shell.threads.get(by)
   if (!sender || !isCaptain(sender)) return
   // The orders of chats that left the list go in the end, the oldest first.
   orders = Object.fromEntries([...Object.entries(orders).filter(([id]) => id !== threadId).slice(-199), [threadId, { by: sender.id, told: orders[threadId]?.told ?? '' }]])
   writeMemory()
   followOrders()
+  followWords()
   push()
 }
 
-async function tellCaptain(): Promise<void> {
-  const ended = endedOrders(orders, shell.threads)
-  const to = [...shell.threads.values()].filter(isCaptain).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  const last = to.find((t) => t.id === current[CAPTAIN]) ?? to[0]
-  const seen = host().viewing?.() != null ? viewingThread : null
-  const byChat = new Map<string, ShellThread[]>()
-  for (const t of ended) {
-    const chat = shell.threads.has(orders[t.id].by) ? orders[t.id].by : last?.id
-    orders[t.id] = { ...orders[t.id], told: endOf(t)! }
-    // The user reads this chat now, so the captain has nothing to tell.
-    if (chat && t.id !== seen) byChat.set(chat, [...(byChat.get(chat) ?? []), t])
+const messagesOf = async (threadId: string): Promise<unknown> =>
+  (await socket?.call<any>('orchestration.getThreadProjection', { threadId, fields: ['messages'] }).catch(() => null))?.messages
+
+/** The last words of the agent of each order, for the board. They come from the chat itself, so no model is
+ *  asked. Read again when the chat did a step, and at most each 4 seconds. */
+const words = new Map<string, { step: string; said?: Said }>()
+const reads = new Set<string>()
+const WORDS_MS = 4000
+/** The words of a chat on the board, and those that the captain hears. */
+const BOARD_WORDS = 180
+const NOTE_WORDS = 700
+
+function followWords(): void {
+  for (const t of orderThreads()) {
+    const known = words.get(t.id)
+    if (reads.has(t.id) || known?.step === t.updatedAt) continue
+    // An old order that ended does not show on the board.
+    if (!known && !WORKING.includes(t.status) && Date.now() - Date.parse(activeAt(t)) > 7 * 86_400_000) continue
+    reads.add(t.id)
+    setTimeout(() => {
+      const step = shell.threads.get(t.id)?.updatedAt ?? t.updatedAt
+      void messagesOf(t.id).then((messages) => {
+        reads.delete(t.id)
+        words.set(t.id, { step, said: lastSaid(messages, BOARD_WORDS) })
+        followWords()
+        push()
+      })
+    }, known ? WORDS_MS : 0)
   }
+}
+
+/** The last things that the agent of a chat said, the newest last, for an order that opens on the board. */
+export async function said(threadId: string): Promise<Said[]> {
+  return saidIn(await messagesOf(threadId), BOARD_WORDS).slice(-8)
+}
+
+/** The user stops the agent of a chat. */
+export async function stopRun(threadId: string): Promise<boolean> {
+  const s = need(socket, 'T3 Code is not running.')
+  const t = need(shell.threads.get(threadId), 'That chat is not there any more.')
+  const runId = t.activeRunId ?? t.latestRunId
+  if (!runId || !WORKING.includes(t.status)) return true
+  await s.call('orchestration.dispatchCommand', { type: 'run.interrupt', commandId: randomUUID(), threadId, runId })
+  return true
+}
+
+async function tellCaptain(): Promise<void> {
+  const news = untold(orders, shell.threads, pages)
+  const link = (t: ShellThread) => ({ title: t.title, link: `t3-thread://v2/${status.environmentId}/${t.id}`, project: harnessProjects.find((p) => p.id === harnessIdOf(t.projectId))?.name ?? 'a project' })
+  const byChat = new Map<string, { t: ShellThread; heard: Heard }[]>()
+  // Before the first wait below, so that a second round never finds the same news.
+  for (const t of news) orders[t.id] = { ...orders[t.id], told: newsOf(t, pages)! }
   writeMemory()
-  const named = (t: ShellThread) => ({ title: t.title, link: `t3-thread://v2/${status.environmentId}/${t.id}`, status: t.status, project: harnessProjects.find((p) => p.id === harnessIdOf(t.projectId))?.name ?? 'a project' })
+  for (const t of news) {
+    const seen = host().viewing?.() != null && viewingThread === t.id
+    const messages = await messagesOf(t.id)
+    // The user talks with this agent themselves, or stopped it: they know.
+    if (stoppedByUser(t) || (seen && typedByUser(messages, orders[t.id].sent))) continue
+    const chat = hears(orders[t.id])?.id
+    if (!chat) continue
+    const wait = waits.get(t.id)
+    const what = t.pendingRuntimeRequest ? `asks the user${wait ? `: "${wait.head}"` : ' something.'}`
+      : pages.has(t.id) && !endOf(t) ? `waits for the user on its page "${pages.get(t.id)}".`
+      : t.status === 'completed' ? `ended its turn.${leftRunning(t) ? ` In the background still runs: \`${leftRunning(t)}\`.` : ''}` : `stopped before it was done (${t.status}).`
+    byChat.set(chat, [...(byChat.get(chat) ?? []), { t, heard: { ...link(t), what, words: lastSaid(messages, NOTE_WORDS)?.text } }])
+  }
   for (const [chat, own] of byChat) {
-    const working = Object.keys(orders).flatMap((id) => shell.threads.get(id) ?? []).filter((t) => orders[t.id].by === chat && !own.includes(t) && !endOf(t))
-    await dispatchMessage(chat, endMessage(own.map(named), working.map(named))).catch((e: Error) => {
+    // The user can write to the captain while the chats are read.
+    if (WORKING.includes(shell.threads.get(chat)?.status ?? '')) {
+      for (const { t } of own) orders[t.id] = { ...orders[t.id], told: '' }
+      continue
+    }
+    const working = orderThreads().filter((t) => orders[t.id].by === chat && !own.some((o) => o.t.id === t.id) && !newsOf(t, pages))
+    const stopped = orderThreads().filter((t) => orders[t.id].by === chat && stoppedByUser(t) && Date.now() - Date.parse(activeAt(t)) < 86_400_000)
+    await dispatchMessage(chat, noteText(own.map((o) => o.heard), working.map(link), stopped.map(link)), NOTE_ID).catch((e: Error) => {
       // Not heard: the next change of a chat tries again.
-      for (const t of own) orders[t.id] = { ...orders[t.id], told: '' }
+      for (const { t } of own) orders[t.id] = { ...orders[t.id], told: '' }
       writeMemory()
       throw e
     })
@@ -972,20 +1063,25 @@ const told = new Map<string, string>()
 export async function tell(projectId: string, text: string, open?: string): Promise<string> {
   await start()
   need(socket, status.message ?? 'T3 Code is not running.')
-  if (open && harnessIdOf(shell.threads.get(open)?.projectId ?? '') === projectId) {
-    await dispatchMessage(open, text)
-    return open
+  // The captain hears the end of an order also after an answer that the app sent for the user.
+  const send = async (threadId: string): Promise<string> => {
+    const sent = await dispatchMessage(threadId, text)
+    if (orders[threadId]) orders[threadId] = { ...orders[threadId], sent }
+    writeMemory()
+    return threadId
   }
+  if (open && harnessIdOf(shell.threads.get(open)?.projectId ?? '') === projectId) return send(open)
   const known = told.get(projectId)
   // The chat that the captain started asked the question, so it has the context for the answer.
   const order = Object.keys(orders).filter((id) => harnessIdOf(shell.threads.get(id)?.projectId ?? '') === projectId).at(-1)
   const threadId = known && shell.threads.has(known) ? known : (order ?? (await createThread(projectId)))
   told.set(projectId, threadId)
-  await dispatchMessage(threadId, text)
-  return threadId
+  return send(threadId)
 }
 
-async function dispatchMessage(threadId: string, text: string): Promise<void> {
+/** Send a message, and give its id. */
+async function dispatchMessage(threadId: string, text: string, prefix = ''): Promise<string> {
+  const messageId = prefix + randomUUID()
   const running = WORKING.includes(shell.threads.get(threadId)?.status ?? '')
   await need(socket, 'T3 Code is not running.').call('orchestration.dispatchCommand', {
     type: 'message.dispatch',
@@ -993,11 +1089,12 @@ async function dispatchMessage(threadId: string, text: string): Promise<void> {
     createdBy: 'user',
     creationSource: 'web',
     threadId,
-    messageId: randomUUID(),
+    messageId,
     text,
     attachments: [],
     dispatchMode: { type: running ? 'queue_after_active' : 'start_immediately' },
   })
+  return messageId
 }
 
 /** A one-time credential that signs the T3 Code page of the app in (`/api/auth/browser-session`). */

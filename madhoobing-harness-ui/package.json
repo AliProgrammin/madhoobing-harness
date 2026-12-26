@@ -1,6 +1,6 @@
 {
   "name": "madhoobing-harness-ui",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "The control surface for harness projects. You direct; agents build.",
   "main": "out/main/index.js",
   "type": "module",
@@ -18,7 +18,7 @@
     "pretest": "npm run embed",
     "test": "vitest run",
     "check": "npm run build && node scripts/tour-check.mjs && node scripts/changes-check.mjs && node scripts/editor-check.mjs && node scripts/browser-check.mjs && node scripts/terminal-check.mjs && node scripts/parts-check.mjs && ASK_CLAUDE=0 node scripts/ask-check.mjs && node scripts/web-check.mjs",
-    "check:agents": "npm run build && node scripts/ask-check.mjs && node scripts/chat-check.mjs && node scripts/chat-check.mjs codex && node scripts/t3-chat-check.mjs",
+    "check:agents": "npm run build && node scripts/ask-check.mjs && node scripts/chat-check.mjs && node scripts/chat-check.mjs codex && node scripts/t3-chat-check.mjs && node scripts/captain-check.mjs",
     "check:signing": "node scripts/signing-check.mjs",
     "check:packaged": "node scripts/packaged-check.mjs",
     "icon": "node scripts/make-icon.mjs",

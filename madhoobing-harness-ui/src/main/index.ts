@@ -638,6 +638,8 @@ function electronHandlers(): Record<string, Handler> {
     't3:answer': (threadId: string, requestId: string, choiceId: string) => t3.answer(threadId, requestId, choiceId),
     't3:tell': (projectId: string, text: string, threadId?: string) => t3.tell(projectId, String(text), threadId),
     't3:page': (threadId: string) => t3Page(threadId),
+    't3:said': (threadId: string) => t3.said(threadId),
+    't3:stop': (threadId: string) => t3.stopRun(threadId),
     't3:rename': (threadId: string, title: string) => t3.rename(threadId, title),
     't3:archive': (threadId: string, on: boolean) => t3.archive(threadId, on === true),
     't3:archived': (projectId: string) => t3.archived(projectId),

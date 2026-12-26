@@ -37,7 +37,7 @@ export const setWidth = (px: number): void => save({ ...useRail.getState(), widt
 /** What a row says about a chat: its dot, and its state in words. */
 export function chatState(t: T3Thread, answered: Record<string, boolean>, news: string[]): { dot: string; text: string } {
   const st = threadStatus(t, waitOf({ answered }, t))
-  return st.dot === 'ready' && news.includes(t.id) ? { dot: 'new', text: 'New answer' } : st
+  return st.dot === 'ready' && t.status !== 'interrupted' && news.includes(t.id) ? { dot: 'new', text: 'New answer' } : st
 }
 
 /** The chats of a project for the list. A chat with no message is only an open composer: it shows

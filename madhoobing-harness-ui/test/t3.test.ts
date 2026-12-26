@@ -165,7 +165,8 @@ describe('the waits', () => {
       { id: 'q2', header: 'B', question: 'Second?', options: [{ label: 'No' }], multiSelect: false },
     ]))!
     expect(two.choices).toEqual([])
-    expect(two.shown).toEqual(['Yes', 'No'])
+    expect(two.shown).toEqual(['Yes'])
+    expect(two.head).toMatch(/^2 questions\. The first: /)
     const multi = waitFrom('th1', 'r2', question([{ id: 'q1', header: 'A', question: 'Pick?', options: [{ label: 'X' }, { label: 'Y' }], multiSelect: true }]))!
     expect(multi.choices).toEqual([])
   })

@@ -40,6 +40,7 @@ import { TryIt } from './TryIt'
 import { busy, chatsOf, layoutOf, openChat, reveal, runStartedAt, showChat, showTerminal, shownChat, shownKey, useChats } from './chats'
 import { toolState } from './Work'
 import { FoldAll, ProjectList } from './ProjectList'
+import { Board, BoardSum } from './Board'
 import { setWidth, stepChat, useRail } from './rail'
 import { foldersOf, loadT3, showFolder, shownThread, startT3, t3Active, useT3 } from './t3'
 import { useNeeds } from './needs'
@@ -211,7 +212,7 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
     if (!web && !useT3.getState().snap) void loadT3()
   }, [web])
 
-  // The captain only talks, so its chat has no tools beside it.
+  // The work is in the projects, so the chat of the captain has the board of its orders beside it, and no tools.
   const solo = project.id === CAPTAIN
 
   // T3 Code installs and starts when the chat is T3 Code; each new project becomes a project of
@@ -478,7 +479,8 @@ export function Workspace({ project }: { project: Project }): React.JSX.Element 
           railWidth={width}
           onRailWidth={setWidth}
           chats={!web}
-          solo={solo}
+          board={solo ? <Board needs={needs} /> : undefined}
+          boardHead={<BoardSum needs={needs} />}
           waiting={needs.length}
           focus={focus}
           onFocus={setFocus}

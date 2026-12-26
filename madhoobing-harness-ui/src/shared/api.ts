@@ -5,6 +5,7 @@ import type { CheckRun, DeletePlan, FileNode, InstallPlan, OfficeDoc, Pane, Proj
 import type { EditorChanges, Hunk, LineBlame, SeenFile, Unpushed } from './git.js'
 import type { ZoomMove } from './zoom.js'
 import type { AgentKind, ChatView, QuestionReply } from './chat.js'
+import type { Said } from './captain.js'
 import type { T3Archived, T3Snapshot } from './t3.js'
 import type { Layout } from './layout.js'
 import type { OfficePage } from './office.js'
@@ -30,6 +31,7 @@ export type PushChannel =
   | 'chat:changed'
   | 'chatterm:data'
   | 't3:changed'
+  | 'projects:changed'
 export type On = (channel: PushChannel, fn: (value: any) => void) => () => void
 
 export function makeApi(call: Call, on: On, platform: string) {
@@ -41,6 +43,8 @@ export function makeApi(call: Call, on: On, platform: string) {
       remove: (id: string) => call<void>('projects:remove', id),
       /** The order of the list. */
       order: (ids: string[]) => call<void>('projects:order', ids),
+      /** Take the last change of the captain back (`projects:changed`). */
+      undo: () => call<string>('projects:undo'),
       /** Undo of a remove. */
       restore: (id: string) => call<Project>('projects:restore', id),
       deletePlan: (id: string) => call<DeletePlan>('projects:deletePlan', id),
@@ -228,6 +232,10 @@ export function makeApi(call: Call, on: On, platform: string) {
        *  answer started, else to a new one. Gives the thread. */
       tell: (projectId: string, text: string, threadId?: string) => call<string>('t3:tell', projectId, text, threadId),
       page: (threadId: string) => call<string>('t3:page', threadId),
+      /** The last things that the agent of a chat said, the newest last. */
+      said: (threadId: string) => call<Said[]>('t3:said', threadId),
+      /** Stop the agent of a chat. */
+      stop: (threadId: string) => call<boolean>('t3:stop', threadId),
       rename: (threadId: string, title: string) => call<boolean>('t3:rename', threadId, title),
       /** Archive a chat, or put it back. A chat whose agent works is refused. */
       archive: (threadId: string, on: boolean) => call<boolean>('t3:archive', threadId, on),

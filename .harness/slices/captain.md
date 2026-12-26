@@ -4,7 +4,7 @@
 **Plan** agreed - the user said start on 2026-12-25
 **User test** passed on 2026-12-25 - Codex (gpt-6.1-terra), 2 of the 8 journeys of project-list, nothing open
 
-**Outcome** The user writes one message. The captain sends each part to its project and tells the user when it is done. It does nothing more.
+**Outcome** The user writes one message. The captain sends each part to its project and tells the user when it is done. Since 2026-12-26 a board shows its orders, and it may change the project list: [captain-board](captain-board.md).
 
 ## What is known
 
@@ -16,15 +16,15 @@ Tried on 2026-12-25 with the chat server 0.1.16, on a separate data folder with 
 
 ## Limits, from the user on 2026-12-25
 
-- "It just chats and routes." No side panel, no plan page of its own, and no approval in the name of the user.
+- "It just chats and routes." No plan page of its own, and no approval in the name of the user. On 2026-12-26 the user added the board and the project list.
 - Plans and questions stay under "Needs you" and open from their own project.
 - It lives in its own small folder with its own memory, and it searches graphify for people, meetings and decisions.
 
 ## How it works
 
 - `src/shared/captain.ts` has its rules, which chats are its orders and what it hears. `src/core/captain.ts` makes its folder `captain/` in the data folder of the app. Its `docs/MEMORY.md` there is its own.
-- The app looks who sent the last message of each chat. A chat of the captain says "from the captain". When one ends, also a second time or after a restart, the app writes one short note to the captain. T3 Code lets a client send this only as a message of the user, so its first line says who wrote it.
-- The rules alone did not hold a small model: it did the work in its own folder. So Claude Code asks `.claude/guard.mjs` first, which allows only its memory and `graphify query`. Codex has only the rules, and held them in 14 of 14 tries.
+- The app looks who sent the last message of each chat. A chat of the captain says "from the captain". When one ends, asks or shows a page, also a second time or after a restart, the app writes one short note to the captain. T3 Code lets a client send this only as a message of the user, so its first line says who wrote it, and the page hides it by the start of its id (`harness-note-`).
+- The rules alone did not hold a small model: it did the work in its own folder. So Claude Code asks `.claude/guard.mjs` first, which allows only its memory, `graphify query` and `./projects`. Codex has only the rules, and held them in 14 of 14 tries.
 - T3 Code marks each message of an agent. The plan guard of the harness reads that mark, so "start" from the captain opens nothing.
 
 ## Acceptance examples
@@ -37,7 +37,7 @@ Tried on 2026-12-25 with the chat server 0.1.16, on a separate data folder with 
 | Stop the app while a chat works, then open it | The captain knows its open orders | True, also when no project opens: the work went on, and the captain gave the result |
 | Click a chat in an answer of the captain | It opens in its own project | True. Before, the app took the link for a file |
 
-`test/captain.test.ts`, `test/project-list.test.tsx` and step 9 of `scripts/t3-chat-check.mjs` hold this.
+`test/captain.test.ts`, `test/captain-board.test.tsx` and `scripts/captain-check.mjs` (real agents) hold this.
 
 The results of the checks are in project-list.
 

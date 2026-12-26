@@ -12,6 +12,7 @@ import * as checks from './checks.js'
 import * as interrogator from './interrogator.js'
 import * as office from './office.js'
 import { watch, unwatch } from './watch.js'
+import { undo } from './captain-projects.js'
 import { answerSlice, askSliceAgain, installPlan, isLean, reviewTool } from './lean.js'
 import { projectLogo } from './logo.js'
 import * as notify from './notify.js'
@@ -66,6 +67,7 @@ export function handlers(): Record<string, Handler> {
     'projects:remove': (id: string) => forget(id),
     'projects:restore': (id: string) => registry.restore(id),
     'projects:order': (ids: string[]) => registry.order(ids),
+    'projects:undo': () => undo(),
     'browser:outside': () => registry.browserOutside(),
     'browser:setOutside': (on: boolean) => registry.setBrowserOutside(on),
     // What the harness would do in a folder, before the user agrees. Nothing is written.

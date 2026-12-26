@@ -39,7 +39,8 @@ Harness lets one person direct many AI coding agents in many projects. The perso
 
 ## Our words
 
-- **Captain** - one chat for all projects. It sends each piece of work to the right project and says when it is done. It never answers, approves or starts for the person.
+- **Captain** - one chat for all projects. It gives each project its own order and says at once, in a few words, when one is done. It can add, move and remove projects in the list, with Undo. It never answers, approves or starts for the person.
+- **Orders** - the board beside the captain's chat: who works on what, the last words of each agent, and what needs the person on top.
 - **Slice** - one small piece of work that a person can try. Its file says what works and what is next. We do not say ticket or milestone.
 - **Needs you** - a plan or questions that only the person can answer. A result that they can look at some time is not this.
 - **Start** - the answer that lets an agent build the plan. An answer to a question is not a start.

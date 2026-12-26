@@ -59,6 +59,16 @@ export function App(): React.JSX.Element {
   // The agents write the slices while this window is open. The watch keeps the screens true.
   useEffect(() => window.harness.on('project:changed', (id) => void refresh(id)), [refresh])
   useEffect(() => window.harness.on('connection:restored', () => void load()), [load])
+  // The captain changed the list of projects.
+  useEffect(
+    () =>
+      window.harness.on('projects:changed', ({ text, undo }: { text: string; undo: boolean }) => {
+        const { say, warn } = useStore.getState()
+        void load()
+        say(text, undo ? { label: 'Undo', run: () => void window.harness.projects.undo().then((r) => !r.ok && warn(r.error)) } : undefined)
+      }),
+    [load],
+  )
 
   // An agent handed us a page to show. Open the project it belongs to with the Browser in front, so
   // the user lands on the page and not on a message about it.

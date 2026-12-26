@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom'
 import { PANEL_LABEL, TOOLS, goBack, onStage, pinTab, resize, showTool, size, unpin, type Layout, type PanelId } from '@shared/layout'
 import { PART_LABEL, foldPart, isFolded, movePart, stepPart, type PartId, type Parts } from '@shared/parts'
 import { cover } from '../cover'
+import { fold as foldRow, useRail } from './rail'
 import { useStore } from '../store'
 import { Icon } from '../icons'
 
@@ -34,6 +35,8 @@ export const PANEL_ICON: Record<PanelId, string> = {
 const PART_ICON: Record<PartId, string> = { rail: 'sidebar', chat: 'comment', stage: 'board' }
 
 const PANELS: PanelId[] = ['chat', ...TOOLS, 'terminal']
+/** The board of the captain, in the list of what the user folded. */
+const BOARD = 'board'
 /** Below this stage width the two tools of a split stack. */
 const STACK_BELOW = 700
 /** A press on a head becomes a drag after this many pixels. */
@@ -125,7 +128,8 @@ export function Stage({
   railWidth,
   onRailWidth,
   chats = true,
-  solo = false,
+  board,
+  boardHead,
   waiting,
   focus,
   onFocus,
@@ -144,8 +148,10 @@ export function Stage({
   onRailWidth: (px: number) => void
   /** False when no chat can run here: that part then has the terminal only. */
   chats?: boolean
-  /** True for a chat that has no tools beside it. The choice of the user for the parts stays. */
-  solo?: boolean
+  /** What the captain has beside its chat in place of the tools, and what its head says. The user folds it
+   *  apart from the tools. */
+  board?: React.ReactNode
+  boardHead?: React.ReactNode
   /** How many things wait on the user: the strip of the folded projects shows it. */
   waiting: number
   focus: PanelId
@@ -171,12 +177,17 @@ export function Stage({
   const stage = useRef<HTMLDivElement>(null)
   const [stack, setStack] = useState(false)
   const [moving, setMoving] = useState<{ id: PartId; target: PartId | null; side: 'before' | 'after' } | null>(null)
-  const folded = (id: PartId): boolean => (solo && id !== 'rail' ? id === 'stage' : isFolded(parts, id))
+  const solo = !!board
+  const boardFolded = useRail((s) => s.folded.includes(BOARD))
+  const folded = (id: PartId): boolean => (solo && id !== 'rail' ? id === 'stage' && boardFolded : isFolded(parts, id))
+  const setFolded = (id: PartId, on: boolean): void => (solo && id === 'stage' ? foldRow([BOARD], on) : onParts(foldPart(parts, id, on)))
+  const nameOf = (id: PartId): string => (solo && id === 'stage' ? 'Orders' : PART_LABEL[id])
   const inChat = !solo && parts.chatTab === 'terminal'
-  const drawer = !inChat && layout.terminal === 'open'
+  const drawer = !solo && !inChat && layout.terminal === 'open'
   /** True when a panel can be seen. */
   const visible = (id: PanelId): boolean => {
     if (id === 'chat') return !folded('chat') && !inChat
+    if (solo) return false
     if (id === 'terminal') return inChat ? !folded('chat') : drawer && !folded('stage')
     return !folded('stage') && onStage(layout, id)
   }
@@ -205,13 +216,13 @@ export function Stage({
 
   const mounted = (id: PanelId): boolean => id === 'chat' || visible(id) || seen.has(id)
   /** True when the slot of a panel is in the page, also in a folded part. */
-  const placed = (id: PanelId): boolean => id === 'chat' || (id === 'terminal' ? inChat || drawer : onStage(layout, id))
+  const placed = (id: PanelId): boolean => id === 'chat' || (!solo && (id === 'terminal' ? inChat || drawer : onStage(layout, id)))
   const parked = PANELS.filter((id) => mounted(id) && !placed(id))
   const pinned = layout.pin
   // The chat takes about 40% of the width, and about a third while the stage is split (mock A).
   // A part that stands alone beside a strip fills the width.
   const alone = folded('chat') || folded('stage')
-  const chatShare = layout.sizes.chat ?? (pinned ? 0.34 : size(layout, 'chat'))
+  const chatShare = layout.sizes.chat ?? (solo ? 0.68 : pinned ? 0.34 : size(layout, 'chat'))
   const tabs = TOOLS.filter((t) => t !== pinned)
   const focused = (id: PanelId): true | undefined => (focus === id ? true : undefined)
   const pinTitle = pinned ? `Pin ${PANEL_LABEL[layout.tab]} in place of ${PANEL_LABEL[pinned]} (${MOD()}+\\)` : `Pin ${PANEL_LABEL[layout.tab]} and split the stage (${MOD()}+\\)`
@@ -273,8 +284,8 @@ export function Stage({
   const grip = (id: PartId): React.JSX.Element => (
     <button
       className="mw-grip"
-      aria-label={`Move ${PART_LABEL[id]}`}
-      title={`Drag to move ${PART_LABEL[id]}. The left and right arrow keys move it too.`}
+      aria-label={`Move ${nameOf(id)}`}
+      title={`Drag to move ${nameOf(id)}. The left and right arrow keys move it too.`}
       onKeyDown={(e) => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
         e.preventDefault()
@@ -285,16 +296,16 @@ export function Stage({
     </button>
   )
   const fold = (id: PartId): React.JSX.Element => (
-    <button className="mw-icon mw-fold" aria-label={`Hide ${PART_LABEL[id]}`} title={`Hide ${PART_LABEL[id]}${id === 'chat' ? ` (${MOD()}+.)` : ''}`} onClick={() => onParts(foldPart(parts, id, true))}>
+    <button className="mw-icon mw-fold" aria-label={`Hide ${nameOf(id)}`} title={`Hide ${nameOf(id)}${id === 'chat' ? ` (${MOD()}+.)` : ''}`} onClick={() => setFolded(id, true)}>
       <Icon name={parts.order.indexOf(id) === 2 ? 'foldr' : 'foldl'} size={14} />
     </button>
   )
   /** A folded part: a strip with its name. A click opens it. */
   const strip = (id: PartId): React.JSX.Element => (
-    <button className="mw-strip" aria-label={`Show ${PART_LABEL[id]}`} title={`Show ${PART_LABEL[id]}`} onClick={() => onParts(foldPart(parts, id, false))}>
+    <button className="mw-strip" aria-label={`Show ${nameOf(id)}`} title={`Show ${nameOf(id)}`} onClick={() => setFolded(id, false)}>
       <Icon name={PART_ICON[id]} size={15} />
       {id === 'rail' && waiting > 0 && <span className="mw-counter" aria-label={`${waiting} things wait on you`}>{waiting}</span>}
-      <span>{PART_LABEL[id]}</span>
+      <span>{nameOf(id)}</span>
     </button>
   )
 
@@ -375,9 +386,19 @@ export function Stage({
         />
       )}
 
-      <div className="mw-stage" ref={stage} hidden={solo} {...part('stage')} style={{ order: place('stage'), flexGrow: alone ? 1 : 1 - chatShare }}>
+      <div className="mw-stage" ref={stage} data-board={solo || undefined} {...part('stage')} style={{ order: place('stage'), flexGrow: alone ? 1 : 1 - chatShare }}>
         {folded('stage') && strip('stage')}
-        <div className="mw-panes" hidden={folded('stage')}>
+        {solo && (
+          <section className="mw-panel mw-live" aria-label="Orders" hidden={folded('stage')}>
+            <header className="mw-panehead" onPointerDown={startMove('stage')}>
+              {grip('stage')}
+              <span className="mw-pane-title">Orders</span>
+              <span className="mw-pane-tools">{boardHead}{fold('stage')}</span>
+            </header>
+            {board}
+          </section>
+        )}
+        {!solo && <div className="mw-panes" hidden={folded('stage')}>
           {pinned && (
             <>
               <section className="mw-panel mw-pinned" aria-label={`${PANEL_LABEL[pinned]}, pinned`} data-panel-frame={pinned} data-focused={focused(pinned)} style={{ flexBasis: `${size(layout, 'split') * 100}%` }} onPointerDown={() => focus !== pinned && onFocus(pinned)}>
@@ -454,7 +475,7 @@ export function Stage({
             )}
             <Slot host={hosts[layout.tab]} />
           </section>
-        </div>
+        </div>}
         {drawer && !folded('stage') && (
           <Divider axis="y" from="end" label="Resize the Terminal" value={size(layout, 'terminal')} onValue={(v) => onLayout(resize(layout, 'terminal', v))} />
         )}

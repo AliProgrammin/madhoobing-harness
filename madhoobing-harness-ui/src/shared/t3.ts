@@ -6,6 +6,7 @@
 // The T3 Code wire API is not a public stable API: its schemas are in a private package
 // (`@t3tools/contracts`). The shapes below are copied from v0.1.16 by hand. A version change
 // must pass test/t3-contract.test.ts against the new binary first.
+import type { Said } from './captain.js'
 
 /** The pinned T3 Code version. It moves only forward: the T3 Code database migrates one way. */
 export const T3_VERSION = '0.1.16'
@@ -97,7 +98,7 @@ export interface T3Wait {
   head: string
   /** The choices that Needs you can send as they are. Empty when only the thread can answer. */
   choices: { id: string; label: string }[]
-  /** The choices to show when they cannot go from Needs you (more than one question). */
+  /** The choices of the first question, to show when they cannot go from Needs you (more than one question). */
   shown: string[]
 }
 
@@ -116,6 +117,11 @@ export interface T3Thread {
   wait: T3Wait | null
   /** The captain sent the work of this thread. */
   captain?: true
+  /** For such a thread: the last words of its agent, and the time of its last step. */
+  said?: Said
+  stepAt?: string
+  /** What still runs there after the turn of its agent. */
+  left?: string | null
 }
 
 /** A thread that the user archived. */
@@ -248,6 +254,12 @@ export interface ShellThread {
   latestUserAuthoredMessageAt?: string | null
   latestRunId?: string | null
   latestRunCompletedAt?: string | null
+  /** The run that works now. */
+  activeRunId?: string | null
+  /** Somebody pressed Stop in the last run. */
+  latestRunStopRequested?: boolean
+  /** What still runs after the last run: a command, a helper agent, or a pull request that T3 Code watches. */
+  pendingBackgroundTasks?: { taskId?: string; kind?: string; command?: string; description?: string }[]
   /** A title that T3 Code makes now, and the result of the last one. */
   titleRegeneration?: unknown
   lastTitleRegeneration?: { status: string } | null
@@ -323,6 +335,13 @@ export const activeAt = (t: ShellThread): string => [t.latestUserMessageAt, t.la
 /** The states of a thread whose agent works. */
 export const WORKING = ['queued', 'starting', 'running', 'waiting', 'preparing']
 
+/** The command of an agent that still runs after its turn, or null. T3 Code also lists a pull request that it
+ *  watches there, and that is no work. */
+export function leftRunning(t: ShellThread): string | null {
+  const task = t.pendingBackgroundTasks?.find((b) => !b.taskId?.startsWith('pull-request-watch:'))
+  return task ? line(task.command || task.description || 'a command', 80) : null
+}
+
 /** The archived threads of one project, from `orchestration.getArchivedShellSnapshot`: the last
  *  archived one first. A thread that never had a message does not show. */
 export function archivedFrom(raw: unknown, t3ProjectId: string): T3Archived[] {
@@ -390,7 +409,8 @@ export function waitFrom(threadId: string, requestId: string, turnItems: unknown
   }
   const questions: any[] = Array.isArray(item.questions) ? item.questions : []
   const first = questions[0]
-  const head = line(String(first?.question || first?.header || 'The agent asks a question.'))
+  const ask = String(first?.question || first?.header || 'The agent asks a question.')
+  const head = line(questions.length > 1 ? `${questions.length} questions. The first: ${ask}` : ask)
   const labels = (q: any): string[] => (Array.isArray(q?.options) ? q.options.map((o: any) => String(o?.label ?? '')).filter(Boolean) : [])
   // One question with one pick goes from Needs you as it is. Else the thread answers it.
   const simple = questions.length === 1 && !first?.multiSelect && labels(first).length > 0
@@ -400,7 +420,7 @@ export function waitFrom(threadId: string, requestId: string, turnItems: unknown
     kind: 'question',
     head,
     choices: simple ? labels(first).map((l) => ({ id: l, label: l })) : [],
-    shown: simple ? [] : questions.flatMap(labels),
+    shown: simple ? [] : labels(first),
   }
 }
 
@@ -616,11 +636,16 @@ export function oldTokens(sessions: unknown): string[] {
     .map((s: any) => s.sessionId as string)
 }
 
+/** The id of a message that the app writes to the captain starts with this. */
+export const NOTE_ID = 'harness-note-'
+
 /** CSS that Harness puts into the T3 Code page: the rail of Harness lists the threads, so the
  *  T3 Code sidebar hides, with its button. Brittle: it names the `data-slot` attributes of T3 Code 0.1.16, which
- *  are not a public API. When they change, the sidebar shows again and nothing else breaks. */
+ *  are not a public API. When they change, the sidebar shows again and nothing else breaks. A note of the app
+ *  to the captain hides too: T3 Code shows it as a message of the user. */
 export const T3_PAGE_CSS = `
 [data-slot="sidebar"],[data-slot="sidebar-gap"],[data-slot="sidebar-container"],[data-slot="sidebar-rail"],[data-slot="sidebar-trigger"]{display:none !important}
+[data-message-id^="${NOTE_ID}"]{display:none !important}
 `
 
 /* ── file links in a reply ─────────────────────────────────────────────── */

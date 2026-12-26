@@ -257,9 +257,9 @@ function Lane({ project, state, agents, needs }: { project: Project; state?: Pro
 }
 
 /** The captain, above the projects. */
-function CaptainLane(): React.JSX.Element | null {
+function CaptainLane({ needs }: { needs: Need[] }): React.JSX.Element | null {
   const captain = useCaptain()
-  const st = useCaptainState()
+  const st = useCaptainState(needs)
   if (!captain) return null
   return (
     <div className="lane">
@@ -330,7 +330,7 @@ export function Dashboard(): React.JSX.Element {
         </header>
         {view === 'lanes' ? (
           <div className="lanes">
-            <CaptainLane />
+            <CaptainLane needs={needs} />
             {[...rows].sort((a, b) => rank(a.state, a.agents) - rank(b.state, b.agents)).map((r) => <Lane key={r.p.id} project={r.p} state={r.state} agents={r.agents} needs={r.needs} />)}
           </div>
         ) : (

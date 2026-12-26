@@ -57,12 +57,21 @@ function copyProject(app) {
   // A folder without Git gets an empty list outside it, so that .gitignore still holds.
   const list = path.join(app, '..', 'list.git'), bare = !fs.existsSync(path.join(root, '.git')) && spawnSync('git', ['rev-parse'], { cwd: root }).status !== 0
   if (bare) spawnSync('git', ['init', '-q', '--bare', list])
-  const git = args => {
-    const r = spawnSync('git', [...(bare ? ['--git-dir', list, '--work-tree', root] : []), ...args], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+  const git = (args, at) => {
+    const r = spawnSync('git', [...(bare && !at ? ['--git-dir', list, '--work-tree', root] : []), ...args], { cwd: path.join(root, at), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
     if (r.status !== 0) stop(2, 'Git could not list the files. ' + r.stderr)
-    return r.stdout.split('\0').filter(Boolean)
+    return r.stdout.split('\0').filter(Boolean).map(f => at + f)
   }
-  const files = new Set(git(['ls-files', '-coz', '--exclude-standard']).filter(f => !hidden.test(f) && fs.existsSync(path.join(root, f))))
+  // Git lists a repository inside this one as one folder, so its files come from its own list.
+  const repos = ['']
+  const tree = at => git(['ls-files', '-coz', '--exclude-standard'], at).flatMap(f => {
+    if (hidden.test(f) || !fs.existsSync(path.join(root, f))) return []
+    if (!fs.lstatSync(path.join(root, f)).isDirectory()) return [f]
+    if (!fs.existsSync(path.join(root, f, '.git'))) return []
+    repos.push(f.replace(/\/$/, '') + '/')
+    return tree(repos.at(-1))
+  })
+  const files = new Set(tree(''))
   const old = path.join(app, '..', 'files.json')
   if (fs.existsSync(old)) for (const f of JSON.parse(fs.readFileSync(old, 'utf8'))) if (!files.has(f)) fs.rmSync(path.join(app, f), { force: true })
   for (const f of files) {
@@ -71,7 +80,7 @@ function copyProject(app) {
   }
   fs.writeFileSync(old, JSON.stringify([...files]))
   // Installed packages are linked, not copied.
-  for (const d of git(['ls-files', '-oiz', '--exclude-standard', '--directory']).map(d => d.replace(/\/$/, ''))) {
+  for (const d of repos.flatMap(at => git(['ls-files', '-oiz', '--exclude-standard', '--directory'], at)).map(d => d.replace(/\/$/, ''))) {
     if (!/(?:^|\/)(?:node_modules|\.venv|venv)$/.test(d) || hidden.test(d + '/')) continue
     const link = path.join(app, d)
     fs.mkdirSync(path.dirname(link), { recursive: true })

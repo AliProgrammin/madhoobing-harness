@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { agentName, type ChatView } from '@shared/chat'
 import { NEED_LABEL, type Need } from '@shared/needs'
-import { CAPTAIN } from '@shared/captain'
+import { CAPTAIN, makerOf } from '@shared/captain'
 import { NEEDS, mostUrgent } from '@shared/rail'
 import type { T3Thread } from '@shared/t3'
 import type { Project } from '@shared/types'
@@ -32,7 +32,7 @@ const nameWhenCut = (e: React.MouseEvent<HTMLElement>): void => {
 }
 
 /** One tick each minute, for "5 min ago". */
-function useMinute(): void {
+export function useMinute(): void {
   const [, set] = useState(0)
   useEffect(() => {
     const t = setInterval(() => set((n) => n + 1), 60_000)
@@ -220,7 +220,7 @@ function ProjectGroup({ project: p, needs, at, open, t3on, web, mac }: { project
   const first = firstChats(threads, news, shownId)
   // The last chat of the captain in this project made the plan that waits.
   const waits = needs.find((n) => n.projectId === p.id && ['plan', 'questions', 'single'].includes(n.kind))
-  const planner = waits && [...threads].filter((t) => t.captain).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.id
+  const planner = waits && makerOf(threads, p.id)?.id
   const plan = waits && (waits.kind === 'plan' || waits.open ? 'Has a plan for you' : 'Has questions for you')
   const count = t3on ? threads.length : chatsOf(views, p.id).length
   const dot = t3on
@@ -322,7 +322,7 @@ export function ProjectList({ project, needs, t3on }: { project: Project; needs:
   useMinute()
   return (
     <>
-      {t3on && <CaptainRow open={project.id === CAPTAIN} />}
+      {t3on && <CaptainRow open={project.id === CAPTAIN} needs={needs} />}
       <NeedsYou needs={needs} />
       <nav className="mw-projects">
         {projects.map((p, i) => <ProjectGroup key={p.id} project={p} needs={needs} at={i} open={p.id === project.id} t3on={t3on} web={platform === 'web'} mac={platform === 'darwin'} />)}

@@ -188,5 +188,5 @@ export function threadStatus(t: T3Thread, wait: T3Wait | null): { dot: string; t
   if (wait) return { dot: 'waiting', text: 'Waiting on you' }
   if (WORKING.includes(t.status)) return { dot: 'working', text: 'Working' }
   if (t.status === 'failed') return { dot: 'failed', text: 'Stopped by an error' }
-  return { dot: 'ready', text: t.status === 'idle' ? 'No message yet' : 'Ready' }
+  return { dot: 'ready', text: t.status === 'idle' ? 'No message yet' : t.status === 'interrupted' ? 'Stopped' : 'Ready' }
 }

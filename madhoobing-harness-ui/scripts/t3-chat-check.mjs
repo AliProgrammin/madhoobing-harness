@@ -1,5 +1,5 @@
 // F175: T3 Code as the chat of the new workspace, in the built app, with a real install and a
-// real Claude. Three scratch projects, orchard, beacon and harbor (harbor never opens). The check:
+// real Claude. Three scratch projects, orchard, beacon and harbor (harbor opens only in step 9). The check:
 //   1. opens the new workspace (a test run starts on the Harness chat) and picks T3 Code in the
 //      setting "Chat": Harness downloads, checks and unpacks the pinned build once, with a
 //      progress line (with HARNESS_T3_BIN set it uses that binary and downloads nothing);
@@ -25,10 +25,7 @@
 //      Allow writes it; Changes switches to beacon and shows it, Files switches to atlas, and a
 //      removal takes atlas away;
 //   8. the setting goes to the Harness chat and back;
-//   9. the captain, now with full access: from its row on the home page it sends a slow piece of
-//      work to beacon and does none of it itself. The app quits while beacon works. After the next
-//      start, with no project open, beacon ends its work, the app tells the captain one time, and a
-//      click on the link in that note opens the chat in beacon;
+//   9. the app starts again, now with full access (the captain has its own check, captain-check.mjs);
 //  10. a sheet of beacon opens beside that chat. A comment on two cells goes to the chat, the agent
 //      puts a formula in the file, and the open sheet shows it with no click. Only with the built
 //      copy of the Office editor;
@@ -52,6 +49,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { read as readBook, utils, write } from 'xlsx'
 import { OFFICE, setChat } from './_fixture.mjs'
+import { composer, guestUrl, inGuest, scratch as project, shoot as picture, throughOnboarding, typeInGuest, until } from './_t3.mjs'
 
 const ROOT = process.cwd()
 const SHOTS = process.env.CHECK_SHOTS || path.join(os.tmpdir(), 't3-shots')
@@ -84,38 +82,20 @@ const openCodePids = () => {
 }
 const ocBefore = new Set(openCodePids())
 
+const scratch = (name) => project(BASE, name)
+const shoot = (app, name) => picture(app, path.join(SHOTS, name))
+
 const results = []
 const check = (name, pass, detail = '') => {
   results.push(pass)
   console.log(`${pass ? 'ok  ' : 'FAIL'} ${name}${detail ? ' - ' + detail : ''}`)
 }
-async function until(fn, ms, what) {
-  const end = Date.now() + ms
-  for (;;) {
-    const v = await fn().catch(() => null)
-    if (v) return v
-    if (Date.now() > end) throw new Error(`timed out: ${what}`)
-    await new Promise((r) => setTimeout(r, 500))
-  }
-}
-
-async function scratch(name) {
-  const dir = path.join(BASE, name)
-  await fs.rm(dir, { recursive: true, force: true })
-  await fs.mkdir(dir, { recursive: true })
-  await fs.writeFile(path.join(dir, 'README.md'), `# ${name}\n`)
-  execFileSync('git', ['init', '-q'], { cwd: dir })
-  execFileSync('git', ['add', '.'], { cwd: dir })
-  execFileSync('git', ['-c', 'user.name=check', '-c', 'user.email=check@example.invalid', 'commit', '-qm', 'start'], { cwd: dir })
-  return fs.realpath(dir)
-}
-
 await fs.mkdir(BASE, { recursive: true })
 await fs.mkdir(SHOTS, { recursive: true })
 await fs.rm(NOTES, { force: true })
 const orchard = await scratch('orchard')
 const beacon = await scratch('beacon')
-// F177: harbor never opens in the check, so it must get no thread.
+// F177: harbor stays closed until step 9, so it must get no thread before that.
 const harbor = await scratch('harbor')
 // F169: atlas is a plain folder, not a project of Harness. It is added to a chat of orchard.
 const atlas = await scratch('atlas')
@@ -188,62 +168,8 @@ const userT3 = () => {
 }
 const notes = () => (existsSync(NOTES) ? readFileSync(NOTES, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
 
-const guestUrl = (app) => app.evaluate(({ webContents }) => webContents.getAllWebContents().find((w) => w.getType() === 'webview')?.getURL() ?? null)
-const inGuest = (app, code) =>
-  app.evaluate(async ({ webContents }, code) => {
-    const w = webContents.getAllWebContents().find((x) => x.getType() === 'webview')
-    return w ? w.executeJavaScript(code) : null
-  }, code)
-async function shoot(app, name) {
-  const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString('base64'))
-  await fs.writeFile(path.join(SHOTS, name), Buffer.from(png, 'base64'))
-}
 /** The page has a T3 Code session: the server says so, not the text of the page. */
 const signedIn = `fetch('/api/auth/session').then((r) => r.json()).then((s) => s.authenticated === true, () => false)`
-/** The composer of T3 Code shows. */
-// In a column under 640 px T3 Code uses its phone layout: the composer rests as a pill with
-// "Expand composer", and a click opens it.
-const composer = (app) => inGuest(app, `!!document.querySelector('button[aria-label="Expand composer"]') || [...document.querySelectorAll('textarea:not(.xterm-helper-textarea),[role="textbox"],[contenteditable]:not([contenteditable="false"])')].some((e) => e.offsetParent)`)
-/** Type a prompt in the composer of T3 Code and send it with Enter, as a person does. */
-async function typeInGuest(app, text) {
-  await inGuest(app, `document.querySelector('button[aria-label="Expand composer"]')?.click()`)
-  await new Promise((r) => setTimeout(r, 800))
-  const focused = await inGuest(app, `(() => {
-    const el = [...document.querySelectorAll('textarea:not(.xterm-helper-textarea),[role="textbox"],[contenteditable]:not([contenteditable="false"])')].filter((e) => e.offsetParent).pop()
-    if (!el) return false
-    el.focus()
-    return true
-  })()`)
-  if (!focused) return false
-  await app.evaluate(async ({ webContents }, text) => {
-    const w = webContents.getAllWebContents().find((x) => x.getType() === 'webview')
-    w.focus()
-    w.insertText(text)
-    await new Promise((r) => setTimeout(r, 400))
-    w.sendInputEvent({ type: 'keyDown', keyCode: 'Return' })
-    w.sendInputEvent({ type: 'char', keyCode: '\r' })
-    w.sendInputEvent({ type: 'keyUp', keyCode: 'Return' })
-  }, text)
-  return true
-}
-/** Go through the first-run screens of T3 Code, as a person does. The buttons it pressed. */
-async function throughOnboarding(app) {
-  const pressed = []
-  for (let i = 0; i < 6; i++) {
-    const r = await inGuest(app, `(() => {
-      if ([...document.querySelectorAll('textarea:not(.xterm-helper-textarea),[role="textbox"],[contenteditable]:not([contenteditable="false"])')].some((e) => e.offsetParent)) return 'composer'
-      const b = [...document.querySelectorAll('button')].find((e) => e.offsetParent && /^(start|get started|continue|skip|next|done|got it)\\b/i.test(e.innerText.trim()))
-      if (!b) return null
-      b.click()
-      return b.innerText.trim()
-    })()`)
-    if (r === 'composer') return pressed
-    if (r) pressed.push(r)
-    await new Promise((res) => setTimeout(res, 2500))
-  }
-  return pressed
-}
-
 async function launch() {
   // F168: a scratch state folder of OpenCode, whose last model is an OpenAI model of the login of
   // OpenCode. Harness starts a new OpenCode thread on the last model of OpenCode.
@@ -656,7 +582,7 @@ try {
   await until(async () => (await guestUrl(app))?.endsWith(`/${threadId}`), 60_000, 'T3 Code again')
   check('and back to T3 Code on the same thread', true)
 
-  /* ── 9. the captain ──────────────────────────────────────────────────── */
+  /* ── 9. full access, for the last two steps ───────────────────────────── */
   await app.close()
   app = null
   await until(async () => servers().length === 0, 20_000, 'the T3 Code server to stop').catch(() => null)
@@ -664,41 +590,14 @@ try {
   await fs.writeFile(settingsFile, JSON.stringify({ ...JSON.parse(readFileSync(settingsFile, 'utf8')), defaultRuntimeMode: 'full-access' }, null, 2))
   ;({ app } = await launch())
   page = await app.firstWindow()
-  await page.locator('.lane-captain').click()
-  await until(() => composer(app), 120_000, 'the composer of the captain')
+  // A chat keeps the access that it started with, so this takes the project that has no chat yet.
+  await openProject(page, 'harbor')
+  await until(() => composer(app), 120_000, 'the composer of harbor')
   await page.waitForTimeout(1500)
-  const captainDir = path.join(ud, 'captain')
-  const files = () => execFileSync('find', [captainDir, '-type', 'f'], { encoding: 'utf8' }).trim().split('\n').sort().join('|')
-  const ownFiles = files()
-  const orders = () => page.evaluate(() => window.harness.t3.snapshot().then((r) => r.data.threads.filter((t) => t.captain)))
-  check('the captain is a chat with no tools beside it', (await page.locator('.mw-captain[aria-current]').count()) === 1 && (await page.locator('.mw-stage-tab:visible').count()) === 0)
-  await typeInGuest(app, 'In beacon: run the shell command "sleep 25", then write the word hi in captain.txt.')
-  const order = await until(async () => (await orders()).find((t) => t.status === 'running'), TURN, 'the chat that the captain starts')
-  check('the captain sends the work to a chat in beacon', order.projectId === entry(beacon, '').id, order.title)
-  await until(async () => (await page.evaluate(() => window.harness.t3.snapshot().then((r) => r.data.threads.find((t) => t.projectId === 'captain').status))) === 'completed', TURN, 'the captain to end its turn')
-  await shoot(app, 'captain.png')
-  await app.close()
-  ;({ app } = await launch())
-  page = await app.firstWindow()
-  await page.waitForSelector('.lane-captain', { timeout: 30_000 })
-  await until(async () => existsSync(path.join(beacon, 'captain.txt')), TURN, 'captain.txt')
-  check('the work goes on after a restart, with no project open', (await page.locator('.mw').count()) === 0)
-  check('the captain wrote no file of its own', files() === ownFiles, files())
-  await until(async () => (await orders()).every((t) => t.status === 'completed'), TURN, 'the end in beacon')
-  await page.waitForTimeout(6000)
-  await page.locator('.lane-captain').click()
-  const told = `document.body.innerText.split('The Harness app writes this').length - 1`
-  await until(() => inGuest(app, told), 60_000, 'the note of the app')
-  await page.waitForTimeout(10_000)
-  await shoot(app, 'captain-told.png')
-  check('the app tells the captain one time that the chat ended', (await inGuest(app, told)) === 1)
-  await inGuest(app, `setTimeout(() => [...document.querySelectorAll('a[href*="' + ${JSON.stringify(encodeURIComponent(order.id))} + '"]')].pop().click(), 50) && true`)
-  const linked = await until(async () => (await page.locator('.mw-project-row[aria-current]').innerText()).includes('beacon') && (await page.locator(`.mw-session[data-thread="${order.id}"][aria-current]`).innerText()), 30_000, 'the chat of the link').catch(() => '')
-  check('a link of the captain opens the chat in its project', /from the captain/.test(linked), linked.replace(/\s+/g, ' '))
 
   /* ── 10. a comment on a sheet ─────────────────────────────────────────── */
   if (existsSync(path.join(OFFICE, 'server.mjs'))) {
-    const file = path.join(beacon, 'prices.xlsx')
+    const file = path.join(harbor, 'prices.xlsx')
     await fs.writeFile(file, write({ SheetNames: ['Pens'], Sheets: { Pens: utils.aoa_to_sheet([['Pen', 'Price'], ['Blue pen', 3], ['Red pen', 4]]) } }, { type: 'buffer', bookType: 'xlsx' }))
     await page.locator('.mw-stage-tab', { hasText: 'Files' }).click()
     await page.locator('.fx .tnode[title="prices.xlsx"]').click({ timeout: 30_000 })

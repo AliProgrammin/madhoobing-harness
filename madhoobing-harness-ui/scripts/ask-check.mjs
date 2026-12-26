@@ -74,6 +74,14 @@ await fs.writeFile(path.join(ud, 'projects.json'), JSON.stringify(projects))
 const text = (dir, id) => fs.readFile(path.join(dir, '.harness/slices', `${id}.md`), 'utf8')
 const status = async (dir, id) => /^\*\*Status\*\* (.*)$/m.exec(await text(dir, id))[1]
 
+/** The port of the newest review page of a project that still runs. */
+const reviewAt = async (dir) => {
+  const reviews = path.join(dir, '.harness/state/reviews')
+  const all = await Promise.all((await fs.readdir(reviews).catch(() => [])).map(async (n) => JSON.parse(await fs.readFile(path.join(reviews, n, 'request.json'), 'utf8').catch(() => '{}'))))
+  const url = all.filter((r) => r.url).sort((a, b) => String(b.started).localeCompare(String(a.started)))[0]?.url
+  return url && `:${new URL(url).port}/`
+}
+
 let app
 try {
   app = await electron.launch({ ...(BIN ? { executablePath: BIN, args: [] } : { args: [ROOT] }), env: { ...process.env, HARNESS_E2E: '1', HARNESS_USER_DATA: ud, INTERROGATOR_BROWSER: 'none' } })
@@ -106,14 +114,17 @@ try {
   check('a project has one card, with the number of its questions and the first one', words.includes('shop · 4 questions') && words.includes('Which design do I build?') && words.includes('Then: Which number'), words)
   await shot('1-cards')
 
-  // The page is in the Browser panel, which is a view of its own.
-  const guest = (code) => app.evaluate(({ webContents }, js) => webContents.getAllWebContents().find((w) => w.getURL().startsWith('http://127.0.0.1') && !w.isDestroyed() && w.getTitle().includes('Questions of'))?.executeJavaScript(js), code)
-  const pageUrl = () => guest('location.href').catch(() => undefined)
-  const body = () => guest('document.body.innerText').catch(() => '')
-  const shotGuest = async (name) => {
-    const png = await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getTitle().includes('Questions of')).capturePage(undefined, { stayHidden: true })).toPNG().toString('base64'))
+  // The page is in the Browser panel, which is a view of its own. Its title is what it asks, so the check finds it by the
+  // address that the review tool wrote down.
+  const guestOf = (dir) => async (code) => app.evaluate(({ webContents }, [at, js]) => webContents.getAllWebContents().find((w) => at && !w.isDestroyed() && w.getURL().includes(at))?.executeJavaScript(js), [await reviewAt(dir), code])
+  const pictureOf = async (dir, name) => {
+    const png = await app.evaluate(async ({ webContents }, at) => (await webContents.getAllWebContents().find((w) => w.getURL().includes(at)).capturePage(undefined, { stayHidden: true })).toPNG().toString('base64'), await reviewAt(dir))
     await fs.writeFile(path.join(SHOTS, `${name}.png`), Buffer.from(png, 'base64'))
   }
+  const guest = guestOf(shop)
+  const pageUrl = () => guest('location.href').catch(() => undefined)
+  const body = () => guest('document.body.innerText').catch(() => '')
+  const shotGuest = (name) => pictureOf(shop, name)
   await first.click()
   const one = await until(async () => /1 of 4/i.test((await body()) ?? '') && pageUrl(), 25_000, 'the question page')
   const shown = await body()
@@ -142,14 +153,14 @@ try {
   await click('Accept recommended')
   await guest(`document.querySelector('[data-mock-page]').click()`)
   await until(async () => /2 of 2/.test(await body()), 8000, 'the full page of the mock')
-  const inMock = (code) => app.evaluate(async ({ webContents }, js) => {
-    const main = webContents.getAllWebContents().find((w) => w.getTitle().includes('Questions of')).mainFrame
+  const inMock = async (code) => app.evaluate(async ({ webContents }, [at, js]) => {
+    const main = webContents.getAllWebContents().find((w) => w.getURL().includes(at)).mainFrame
     for (const f of main.framesInSubtree.slice(1)) {
       const r = await f.executeJavaScript(`document.querySelector('#go') ? (${js}) : null`).catch(() => null)
       if (r !== null) return r
     }
     return null
-  }, code)
+  }, [await reviewAt(shop), code])
   const full = await until(() => inMock('({ width: innerWidth, height: innerHeight })'), 8000, 'the mock')
   const panel = await guest('({ width: innerWidth, height: innerHeight })')
   check('the mock opens as a full page', full.width > panel.width - 20 && full.height > panel.height - 80, JSON.stringify({ full, panel }))
@@ -204,12 +215,11 @@ try {
     check('an agent makes a plan of the single question', !existsSync(path.join(clinic, 'go.txt')), (await alone.innerText()).replace(/\n/g, ' '))
     await shot('5-plan-card')
     await alone.click()
-    const guest = (code) => app.evaluate(({ webContents }, js) => webContents.getAllWebContents().find((w) => w.getTitle().includes('Plan of clinic'))?.executeJavaScript(js), code)
+    const guest = guestOf(clinic)
     await until(async () => /The plan of clinic/.test((await guest('document.body.innerText').catch(() => '')) ?? ''), 25_000, 'the plan page')
     await page.waitForTimeout(1200)
-    const png = await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getTitle().includes('Plan of clinic')).capturePage(undefined, { stayHidden: true })).toPNG().toString('base64'))
-    await fs.writeFile(path.join(SHOTS, '5-plan-page.png'), Buffer.from(png, 'base64'))
-    const pageShot = async (name) => fs.writeFile(path.join(SHOTS, `${name}.png`), Buffer.from(await app.evaluate(async ({ webContents }) => (await webContents.getAllWebContents().find((w) => w.getTitle().includes('Plan of clinic')).capturePage(undefined, { stayHidden: true })).toPNG().toString('base64')), 'base64'))
+    const pageShot = (name) => pictureOf(clinic, name)
+    await pageShot('5-plan-page')
     const answer = async (option) => {
       check('the page ends with the question what happens next', /What do I do next\?/.test(await guest('document.body.innerText')))
       await guest(`(() => { const all = [...document.querySelectorAll('*')].filter((e) => e.textContent.trim().startsWith('${option}')); all.at(-1).click() })()`)
