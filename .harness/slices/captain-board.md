@@ -1,6 +1,6 @@
 # The captain shows who works on what, and says less
 
-**Status** working - steps 1 to 5 and 7 work. Open: the user test and the install of 0.12.0.
+**Status** done - 2026-12-26. Version 0.12.0 is installed, and Interrogator 1.2.1 is live
 **Plan** agreed - the user said start on 2026-12-26
 **User test** passed on 2026-12-26 - a fresh Claude Sonnet agent, 8 journeys, 7 defects, 6 repaired and one only explained. Open: see Limits
 **Rounds** 1 of 3

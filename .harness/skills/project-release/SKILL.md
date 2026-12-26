@@ -19,7 +19,7 @@ In `madhoobing-harness-ui`:
 
 To go back: quit Harness, then `ditto` the app from `dist/backup/<version>` to `/Applications/Harness.app`.
 
-The terminal sessions live in herdr and each review page has its own process, so an install does not end them. The script still waits for a page that an old harness opened from the app, when it holds words that are not sent. Never stop a herdr server for an install.
+The terminal sessions live in herdr and each review page has its own process, so an install does not end them. The script still waits for a page that an old harness opened from the app, when it holds words that are not sent. An agent that only waits for a review page does not hold the install. Its chat stops, so the user writes "continue" there after they answer. Never stop a herdr server for an install.
 
 ## Interrogator
 

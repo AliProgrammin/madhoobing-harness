@@ -26,6 +26,10 @@ function processes() {
   return { app, children: [...new Set(app.flatMap(under))], under }
 }
 
+/** An agent that runs a command. One that only waits for a review page does not work: the page has its own process and
+ *  writes the answers in the project, and the next message in the chat gives them to the agent. */
+const runsCommand = (p) => p.command.includes('shell-snapshots/') && !/ eval '(?:cd \S+ && )?node \S*interrogator\/review\.mjs [^;&|']*'/.test(p.command)
+
 /** What an install would break now. The terminal sessions are in herdr and go on without the app. */
 async function busy() {
   const first = processes()
@@ -34,7 +38,7 @@ async function busy() {
   for (const chat of children.filter((p) => / serve .*--no-browser/.test(p.command) && p.command.includes('/t3 '))) {
     const agents = under(chat)
     const used = agents.reduce((sum, p) => sum + p.cpu - (first.children.find((q) => q.pid === p.pid)?.cpu ?? 0), 0)
-    if (used > 0.5 || agents.some((p) => p.command.includes('shell-snapshots/'))) found.push('an agent works in the chat')
+    if (used > 0.5 || agents.some(runsCommand)) found.push('an agent works in the chat')
   }
   for (const page of children.filter((p) => /hook\/server\/index\.ts (?:annotate|review)\b/.test(p.command))) {
     const port = /127\.0\.0\.1:(\d+)/.exec(spawnSync('lsof', ['-nP', '-a', '-p', String(page.pid), '-iTCP', '-sTCP:LISTEN'], { encoding: 'utf8' }).stdout)?.[1]
