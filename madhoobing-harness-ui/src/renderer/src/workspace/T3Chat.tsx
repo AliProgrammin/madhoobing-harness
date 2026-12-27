@@ -1,18 +1,18 @@
 // F175: the chat column with T3 Code. While Harness installs or starts T3 Code, a line says so;
 // then the thread of the project shows in a <webview>, signed in, with the T3 Code sidebar
 // hidden (the rail of Harness lists the threads). A click on a file link in a reply opens the
-// Files panel at the line (preload/t3-guest.ts). The label says that T3 Code is a third-party
-// chat; Harness shows no T3 logo. F169: a line under the label shows the folders of the chats of
-// the project, with Add a folder.
+// Files panel at the line (preload/t3-guest.ts), and a web link opens where the user chose. The
+// label says that T3 Code is a third-party chat; Harness shows no T3 logo. F169: a line under the
+// label shows the folders of the chats of the project, with Add a folder.
 import { useEffect, useRef, useState } from 'react'
-import { CHAT_LABEL, T3_NOTE, chatFrom, folderOfFile, type ChatSetting, type T3Agent } from '@shared/t3'
+import { CHAT_LABEL, T3_NOTE, chatFrom, folderOfFile, type ChatSetting, type PagePlace, type T3Agent } from '@shared/t3'
 import type { PassedKey } from '@shared/rail'
 import type { Project } from '@shared/types'
 import { Icon } from '../icons'
 import { CAPTAIN } from '@shared/captain'
 import { useStore } from '../store'
 import { AgentIcon } from '../marks'
-import { openInFiles, relPath, reveal, showChat, useChats } from './chats'
+import { openInFiles, openPage, relPath, reveal, showChat, useChats } from './chats'
 import { addFolder, autoThread, clearAuto, foldersOf, newThread, removeFolder, setCurrentFromPage, showFolder, shownThread, startT3, useT3 } from './t3'
 
 const MB = (n: number): string => (n / 1_048_576).toFixed(0)
@@ -66,6 +66,10 @@ export function T3Chat({ project }: { project: Project }): React.JSX.Element {
     const onMessage = (e: Event): void => {
       const m = e as Event & { channel: string; args: unknown[] }
       if (m.channel === 't3:key') return void window.dispatchEvent(new KeyboardEvent('keydown', { ...(m.args[0] as PassedKey), bubbles: true, cancelable: true }))
+      if (m.channel === 't3:web') {
+        const { url, place } = m.args[0] as { url: string; place: PagePlace }
+        return void openPage(project.id, url, place)
+      }
       const link = m.args?.[0] as { path?: string; line?: number | null } | undefined
       if (m.channel === 't3:file' && typeof link?.path === 'string') openLink(project.id, link.path, link.line ?? null)
     }
@@ -135,7 +139,11 @@ export function T3Chat({ project }: { project: Project }): React.JSX.Element {
       </div>
     )
   } else if (page && page.thread === thread.id && 'url' in page) {
-    body = <webview ref={view as never} src={page.url} partition="persist:harness-t3" title={`T3 Code: ${thread.title}`} />
+    // A web link of T3 Code asks for a new window. Without `allowpopups` Electron drops the click before the
+    // main process sees it; with it, main/index.ts refuses the window and opens the page where the user chose.
+    // React sets the attribute only from a text.
+    const popups = { allowpopups: 'true' } as object
+    body = <webview ref={view as never} src={page.url} partition="persist:harness-t3" title={`T3 Code: ${thread.title}`} {...popups} />
   } else {
     body = (
       <p className="t3-wait" role="status">

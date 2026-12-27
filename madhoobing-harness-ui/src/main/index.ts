@@ -22,7 +22,8 @@ import * as interrogator from '../core/interrogator.js'
 import * as chats from '../core/acp.js'
 import * as chatTerminal from '../core/chat-terminal.js'
 import * as t3 from '../core/t3.js'
-import { T3_PAGE_CSS, WORKING } from '../shared/t3.js'
+import { CAPTAIN } from '../shared/captain.js'
+import { T3_PAGE_CSS, WORKING, type PagePlace } from '../shared/t3.js'
 import { MAX_PREVIEW_VIEWS, PreviewManager, failScript, failText, parseShowArgs } from '../shared/preview.js'
 
 const dir = path.dirname(fileURLToPath(import.meta.url))
@@ -110,13 +111,13 @@ function createWindow(): void {
   // navigate the window would replace the app; handing it to the OS opens a different
   // browser and asks that alarming "this link could be dangerous" question first.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    void openUrl(url)
+    void openUrl(url, viewingProject ?? undefined)
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (event, url) => {
     if (url.startsWith('file://') && url.includes('/renderer/')) return
     event.preventDefault()
-    void openUrl(url)
+    void openUrl(url, viewingProject ?? undefined)
   })
 
   // While the Artifacts view shows an artifact it zooms, Cmd +, Cmd - and Cmd 0 (Ctrl
@@ -429,10 +430,15 @@ function openInPreview(url: string, projectId?: string): void {
   toRenderer('preview:url', { projectId: id, url })
 }
 
-/** Open a url where the user chose. A web page or a local file can go to the default browser
- *  of the machine; every other address stays in the app. True: the page went to the panel. */
-async function openUrl(url: string, projectId?: string): Promise<boolean> {
-  if (/^(https?|file):\/\//i.test(url) && (await registry.browserOutside())) {
+/** Open a url where the user chose, or at `place` for this one time. A web page or a local file can
+ *  go to the default browser of the machine; every other address stays in the app. Home and the captain
+ *  have no Browser tab, so a web page goes outside there too: in the panel nobody would see it. True:
+ *  the page went to the panel. */
+async function openUrl(url: string, projectId?: string, place?: PagePlace): Promise<boolean> {
+  const web = /^https?:\/\//i.test(url)
+  const tab = !!projectId && projectId !== CAPTAIN
+  const outside = place ? place === 'outside' : await registry.browserOutside()
+  if (/^mailto:/i.test(url) || (web && !tab) || (outside && (web || /^file:\/\//i.test(url)))) {
     await shell.openExternal(url)
     return false
   }
@@ -566,7 +572,7 @@ function electronHandlers(): Record<string, Handler> {
       hidePreview(projectId)
       return true
     },
-    'browser:open': (url: string, projectId?: string) => openUrl(url, projectId),
+    'browser:open': (url: string, projectId?: string, place?: PagePlace) => openUrl(url, projectId, place),
     'preview:navigate': (url: string, projectId?: string) => {
       openInPreview(url, projectId)
       return true
@@ -687,18 +693,23 @@ async function t3Page(threadId: string): Promise<string> {
   return url
 }
 
-// The T3 Code page stays on its own server. A link to any other address opens where the user
-// chose, as a link of the app does. Its sidebar hides: the rail of Harness lists the threads.
+// The T3 Code page stays on its own server. A link to a web page or a mail address opens where the
+// user chose, for the project on the screen, as a link of the app does. A page that an agent made can
+// show in the chat, so no other kind of address goes out. Its sidebar hides: the rail of Harness lists
+// the threads.
 app.on('web-contents-created', (_e, contents) => {
   if (contents.getType() !== 'webview') return
+  const follow = (url: string): void => {
+    if (/^(https?|mailto):/i.test(url)) void openUrl(url, viewingProject ?? undefined)
+  }
   contents.setWindowOpenHandler(({ url }) => {
-    void openUrl(url)
+    follow(url)
     return { action: 'deny' }
   })
   contents.on('will-navigate', (event, url) => {
     if (t3.allowed(url)) return
     event.preventDefault()
-    void openUrl(url)
+    follow(url)
   })
   contents.on('dom-ready', () => void contents.insertCSS(T3_PAGE_CSS).catch(() => undefined))
 })

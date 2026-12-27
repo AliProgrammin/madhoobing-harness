@@ -6,7 +6,7 @@ import type { EditorChanges, Hunk, LineBlame, SeenFile, Unpushed } from './git.j
 import type { ZoomMove } from './zoom.js'
 import type { AgentKind, ChatView, QuestionReply } from './chat.js'
 import type { Said } from './captain.js'
-import type { T3Archived, T3Snapshot } from './t3.js'
+import type { PagePlace, T3Archived, T3Snapshot } from './t3.js'
 import type { Layout } from './layout.js'
 import type { OfficePage } from './office.js'
 
@@ -178,7 +178,7 @@ export function makeApi(call: Call, on: On, platform: string) {
     browser: {
       outside: () => call<boolean>('browser:outside'),
       setOutside: (on: boolean) => call<boolean>('browser:setOutside', on),
-      open: (url: string, projectId?: string) => call<boolean>('browser:open', url, projectId),
+      open: (url: string, projectId?: string, place?: PagePlace) => call<boolean>('browser:open', url, projectId, place),
     },
     /** Desktop only: the notifications for a new wait on the user. `viewing` reports the
      *  project on the screen, which gets none. `pending` hands over the notification that

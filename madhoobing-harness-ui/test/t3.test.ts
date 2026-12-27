@@ -18,6 +18,7 @@ import {
   emptyShell,
   existingThread,
   fileLink,
+  placeOfItem,
   firstSettings,
   midnightTheme,
   newThreadModel,
@@ -439,6 +440,15 @@ describe('the agents of New chat (F168)', () => {
     const [need] = needsYou([orchard], {}, [], [t3thread])
     expect(need).toMatchObject({ kind: 'agent-permission', head: 'Edit hello.txt', label: 'OpenCode asks for permission', chat: 't3:t9' })
     expect(answerCommand(wait, 'accept', 'c1')).toEqual({ type: 'runtime-request.respond', commandId: 'c1', threadId: 't9', requestId: 'r9', decision: 'accept' })
+  })
+})
+
+describe('web links', () => {
+  it('knows the two browser items in the right-click menu of T3 Code, and leaves the others alone', () => {
+    expect(placeOfItem('Open in integrated browser')).toBe('app')
+    expect(placeOfItem(' Open in system browser ')).toBe('outside')
+    expect(placeOfItem('Copy Link')).toBeNull()
+    expect(placeOfItem('Link to thread')).toBeNull()
   })
 })
 

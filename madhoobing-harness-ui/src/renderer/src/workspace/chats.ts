@@ -13,7 +13,7 @@ import { defaultLayout, layoutFrom, setTerminal, showTool, type Layout, type Pan
 import { defaultParts, foldPart, isFolded, partsFrom, type Parts } from '@shared/parts'
 import { NO_HINT, hintAfter, stageEvents, type Hint, type StageEvent } from '@shared/follow'
 import { planMessage, sentMessage, type SentQuestions } from '@shared/ask'
-import { chatFrom, type ChatSetting } from '@shared/t3'
+import { chatFrom, type ChatSetting, type PagePlace } from '@shared/t3'
 import { CAPTAIN } from '@shared/captain'
 import { useStore } from '../store'
 import { look, session } from '../editor/model'
@@ -480,9 +480,9 @@ export async function openPlan(projectId: string): Promise<void> {
 }
 
 /** Show a page in the Browser of a project, or in the default browser when the user chose that
- *  in the settings. */
-export async function openPage(projectId: string, url: string): Promise<void> {
-  const r = await window.harness.browser.open(url, projectId)
+ *  in the settings. `place` is a choice for this one page. */
+export async function openPage(projectId: string, url: string, ...place: [PagePlace?]): Promise<void> {
+  const r = await window.harness.browser.open(url, projectId, ...place)
   if (!r.ok) return useStore.getState().warn(r.error)
   if (!r.data) return useStore.getState().say('Opened in your default browser')
   reveal(projectId, 'browser')

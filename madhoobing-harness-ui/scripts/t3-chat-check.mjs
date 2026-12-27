@@ -56,7 +56,7 @@ const SHOTS = process.env.CHECK_SHOTS || path.join(os.tmpdir(), 't3-shots')
 const BASE = process.env.T3_CHECK_DIR || (await fs.mkdtemp(path.join(os.tmpdir(), 'f175-')))
 const NOTES = path.join(BASE, 'notifications.jsonl')
 const VERSION = /T3_VERSION = '([^']+)'/.exec(readFileSync(path.join(ROOT, 'src/shared/t3.ts'), 'utf8'))[1]
-const PROMPT = 'Create a file named note.txt in this folder that contains the word hi. Then reply with one short line that links to the file as a markdown link to its absolute path.'
+const PROMPT = 'Create a file named note.txt in this folder that contains the word hi. Then reply with one short line that links to the file as a markdown link to its absolute path, and that has the address https://example.invalid/page?id=1 as plain text.'
 const TURN = 300_000
 // F168: an OpenCode thread asks before it writes a file. OpenCode runs where it is installed and
 // signed in on this Mac; else that part says that it did not run.
@@ -342,6 +342,46 @@ try {
   } else {
     console.log('     not checked: the reply of Claude has no file link to click')
   }
+  // A web link, with real clicks. The default browser of the machine is replaced by a list.
+  await app.evaluate(({ shell }) => {
+    globalThis.outside = []
+    shell.openExternal = async (url) => void globalThis.outside.push(url)
+  })
+  const WEB = 'https://example.invalid/page?id=1'
+  const went = () => app.evaluate(() => globalThis.outside.splice(0).join())
+  const inTab = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.map((v) => v.webContents?.getURL()).join())
+  const press = async (find, button = 'left') => {
+    const at = await inGuest(app, `(() => { const e = ${find}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getClientRects()[0]; return { x: Math.round(r.x + 12), y: Math.round(r.y + r.height / 2) } })()`)
+    if (!at) throw new Error(`nothing to press: ${find}`)
+    await app.evaluate(({ webContents }, [{ x, y }, button]) => {
+      const w = webContents.getAllWebContents().find((c) => c.getType() === 'webview')
+      for (const type of ['mouseDown', 'mouseUp']) w.sendInputEvent({ type, x, y, button, clickCount: 1 })
+    }, [at, button])
+    await page.waitForTimeout(600)
+  }
+  const web = `[...document.querySelectorAll('a[href="${WEB}"]')].filter((e) => e.offsetParent).pop()`
+  const item = (label) => `[...document.querySelectorAll('[data-context-menu] [role="menuitem"]')].find((e) => e.innerText.trim() === '${label}')`
+  const choose = (outside) => page.evaluate((on) => window.harness.browser.setOutside(on), outside)
+  const toolNow = () => page.locator('.mw-live .mw-stage-tab[aria-selected="true"]').last().innerText()
+  await choose(true)
+  await press(web)
+  const clicked = await went()
+  check('a click on a web link opens the own browser of the user, when they chose that', clicked === WEB && (await inTab()) === '', clicked)
+  await press(web, 'right')
+  await press(item('Open in integrated browser'))
+  await until(async () => (await inTab()) === WEB, 10_000, 'the page in the Browser tab').catch(() => false)
+  await shoot(app, 'web-link-browser-tab.png')
+  check('"Open in integrated browser" opens the Browser tab, and not a browser over the chat', (await inTab()) === WEB && /Browser/.test(await toolNow()) && (await went()) === '' && !(await inGuest(app, `!!document.querySelector('[data-context-menu],canvas')`)), await inTab())
+  await choose(false)
+  await page.locator('.mw-stage-tab', { hasText: 'Work' }).click()
+  await press(web, 'right')
+  await press(item('Open in system browser'))
+  const system = await went()
+  check('"Open in system browser" opens the own browser of the user, also when the Browser tab is the choice', system === WEB, system)
+  await press(web)
+  await until(async () => (await inTab()) === WEB, 10_000, 'the page in the Browser tab').catch(() => false)
+  check('a click opens the Browser tab of the project on the screen, when that is the choice', (await inTab()) === WEB && /Browser/.test(await toolNow()) && (await went()) === '', await toolNow())
+  await page.locator('.mw-stage-tab', { hasText: 'Work' }).click()
   await page.click('.mw-session.mw-new:has-text("New chat")')
   const second = await until(async () => {
     const ids = await page.locator('.mw-session[data-thread]').evaluateAll((els) => els.map((e) => e.dataset.thread))

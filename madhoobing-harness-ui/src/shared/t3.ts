@@ -648,6 +648,15 @@ export const T3_PAGE_CSS = `
 [data-message-id^="${NOTE_ID}"]{display:none !important}
 `
 
+/* ── web links in a reply ──────────────────────────────────────────────── */
+
+/** Where a web page opens: in the Browser tab of the project, or in the default browser of the machine. */
+export type PagePlace = 'app' | 'outside'
+
+/** The place that an item of the right-click menu of T3 Code names, or null for each other item. */
+export const placeOfItem = (label: string): PagePlace | null =>
+  /^open in integrated browser$/i.test(label.trim()) ? 'app' : /^open in system browser$/i.test(label.trim()) ? 'outside' : null
+
 /* ── file links in a reply ─────────────────────────────────────────────── */
 
 /** The file and the line of a file link in a T3 Code reply (`/abs/file.ts:12`, `file:///...`,
