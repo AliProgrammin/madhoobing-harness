@@ -1,20 +1,10 @@
 # A link in the chat opens
 
-**Status** needs you - Links in the chat open in your installed app
-
-**Plan** not needed - the user reported a defect, and the repair is small
+**Status** done - 2026-12-27. Version 0.12.1 is installed, and links in the chat open
+**Plan** approved by the user on 2026-12-27
+**User test** not needed - one small repair, tried with real clicks and a real agent
 
 **Outcome** You click a web link in a reply, and the page opens where you chose: in your own browser or in the Browser tab.
-
-## Plan
-
-The repair is ready and checked as version 0.12.1. Your installed app is still 0.12.0, so its links stay dead until the install.
-
-1. **I wait until no agent works in the app.** Then I close it, install 0.12.1 and open it again. This takes some seconds.
-2. **Your chats, terminals and review pages stay.** A chat that waits for your answer on a review page stops, so you write "continue" there one time.
-3. **I click a link in the new app** in a hidden copy of it, and then I tell you.
-
-**Costs money or cannot be undone:** nothing. 0.12.0 stays as the way back.
 
 ## What was wrong (2026-12-27, seen in a hidden test copy with a real reply)
 

@@ -2,6 +2,8 @@
 // agent works in it and no review page holds a comment that the user did not send yet.
 //   node scripts/install-app.mjs --check     say what works in the installed app now. Changes nothing.
 //   node scripts/install-app.mjs             wait at most 2 hours, back up, install, open
+//   node scripts/install-app.mjs --now       the user said to install now: a working agent does not hold it and stops.
+//                                            Comments that are not sent still hold it, because they would be lost.
 // The old app and the lists of the user go to dist/backup/<version>/. The two newest backups stay.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, promises as fs } from 'node:fs'
@@ -30,6 +32,10 @@ function processes() {
  *  writes the answers in the project, and the next message in the chat gives them to the agent. */
 const runsCommand = (p) => p.command.includes('shell-snapshots/') && !/ eval '(?:cd \S+ && )?node \S*interrogator\/review\.mjs [^;&|']*'/.test(p.command)
 
+const AGENT = 'an agent works in the chat'
+/** The folders where an agent works now. */
+const folders = (agents) => [...new Set(agents.map((p) => /\nn(\/.*)/.exec(spawnSync('lsof', ['-a', '-p', String(p.pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8' }).stdout)?.[1]).filter(Boolean))]
+
 /** What an install would break now. The terminal sessions are in herdr and go on without the app. */
 async function busy() {
   const first = processes()
@@ -37,8 +43,9 @@ async function busy() {
   const { children, under } = processes(), found = []
   for (const chat of children.filter((p) => / serve .*--no-browser/.test(p.command) && p.command.includes('/t3 '))) {
     const agents = under(chat)
-    const used = agents.reduce((sum, p) => sum + p.cpu - (first.children.find((q) => q.pid === p.pid)?.cpu ?? 0), 0)
-    if (used > 0.5 || agents.some(runsCommand)) found.push('an agent works in the chat')
+    const spent = (p) => p.cpu - (first.children.find((q) => q.pid === p.pid)?.cpu ?? 0)
+    if (agents.reduce((sum, p) => sum + spent(p), 0) > 0.5 || agents.some(runsCommand))
+      found.push(`${AGENT}: ${folders(agents.filter((p) => spent(p) > 0.1 || runsCommand(p))).join(', ')}`)
   }
   for (const page of children.filter((p) => /hook\/server\/index\.ts (?:annotate|review)\b/.test(p.command))) {
     const port = /127\.0\.0\.1:(\d+)/.exec(spawnSync('lsof', ['-nP', '-a', '-p', String(page.pid), '-iTCP', '-sTCP:LISTEN'], { encoding: 'utf8' }).stdout)?.[1]
@@ -58,8 +65,11 @@ if (process.argv.includes('--check')) {
 const next = version(built), now = existsSync(installed) ? version(installed) : null
 if (next === now) throw Error(`Version ${next} is installed already. Raise the version first.`)
 run('codesign', '--verify', '--deep', '--strict', built)
-for (let quiet = 0, end = Date.now() + 7_200_000, last = ''; quiet < 6;) {
-  const found = await busy(), text = found.join(', ') || 'quiet'
+const hurry = process.argv.includes('--now')
+for (let quiet = 0, end = Date.now() + 7_200_000, last = ''; quiet < (hurry ? 1 : 6);) {
+  const all = await busy(), found = hurry ? all.filter((f) => !f.startsWith(AGENT)) : all
+  if (hurry) for (const f of all) console.log(f.startsWith(AGENT) ? `stops now: ${f}` : f)
+  const text = found.join(', ') || 'quiet'
   if (text !== last) console.log(new Date().toLocaleTimeString(), text)
   last = text
   quiet = found.length ? 0 : quiet + 1

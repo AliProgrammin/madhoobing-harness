@@ -15,7 +15,7 @@ In `madhoobing-harness-ui`:
 2. Raise `version` in `package.json` and `package-lock.json`, and commit.
 3. When the Office editor changed, build it in its own repository and run `npm run office -- <its built folder>`. Git does not keep that copy, so a clone without it makes an app that only shows Office files.
 4. `npm run dist` builds, signs and starts the packed app one time.
-5. `node scripts/install-app.mjs --check` shows what works in the installed app now. Without `--check` it waits until no chat works, keeps the old app in `dist/backup/<version>`, installs and opens the new one.
+5. `node scripts/install-app.mjs --check` shows what works in the installed app now. Without `--check` it waits until no chat works, keeps the old app in `dist/backup/<version>`, installs and opens the new one. When the user says "now", add `--now`: it stops the working agents and names their projects. First look that none of them is in the middle of a deploy or a migration.
 
 To go back: quit Harness, then `ditto` the app from `dist/backup/<version>` to `/Applications/Harness.app`.
 
