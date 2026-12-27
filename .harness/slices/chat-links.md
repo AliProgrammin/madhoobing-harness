@@ -1,10 +1,20 @@
 # A link in the chat opens
 
-**Status** working - repaired and checked in 0.12.1. The installed app is still 0.12.0
+**Status** needs you - Links in the chat open in your installed app
 
 **Plan** not needed - the user reported a defect, and the repair is small
 
 **Outcome** You click a web link in a reply, and the page opens where you chose: in your own browser or in the Browser tab.
+
+## Plan
+
+The repair is ready and checked as version 0.12.1. Your installed app is still 0.12.0, so its links stay dead until the install.
+
+1. **I wait until no agent works in the app.** Then I close it, install 0.12.1 and open it again. This takes some seconds.
+2. **Your chats, terminals and review pages stay.** A chat that waits for your answer on a review page stops, so you write "continue" there one time.
+3. **I click a link in the new app** in a hidden copy of it, and then I tell you.
+
+**Costs money or cannot be undone:** nothing. 0.12.0 stays as the way back.
 
 ## What was wrong (2026-12-27, seen in a hidden test copy with a real reply)
 
@@ -32,7 +42,3 @@
 
 - The two right-click items are found by their English words, so T3 Code in another language opens its own browser there. A plain click works in each language.
 - A page that an agent shows inside the chat can open a web page without a click. An agent has full access anyway. No other kind of address goes out.
-
-## Next step
-
-Install 0.12.1 when the user agrees and no agent works in the app (`project-release`).
