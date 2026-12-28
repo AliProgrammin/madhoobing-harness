@@ -62,8 +62,17 @@ if (!fs.existsSync(profile)) {
 
 // Each host lists the same skill files through its own folder. A Windows junction needs no Git symlink support.
 const skills = here('.harness/skills')
+// Remove a folder that has no file in it. rmdir refuses each other one, so nothing of the project can go.
+function dropEmpty(folder) {
+  if (!fs.lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return
+  const entries = fs.readdirSync(folder, { recursive: true, withFileTypes: true })
+  if (!entries.every(e => e.isDirectory())) return
+  for (const dir of entries.map(e => path.join(e.parentPath, e.name)).sort().reverse()) fs.rmdirSync(dir)
+  fs.rmdirSync(folder)
+}
 for (const link of [here('.claude/skills'), here('.agents/skills')]) {
   try {
+    dropEmpty(link)
     if (!fs.lstatSync(link, { throwIfNoEntry: false })) {
       fs.mkdirSync(path.dirname(link), { recursive: true })
       if (process.platform === 'win32') fs.symlinkSync(skills, link, 'junction')
