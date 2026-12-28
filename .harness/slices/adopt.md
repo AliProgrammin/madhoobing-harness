@@ -25,6 +25,9 @@
 | Say no on the page | Nothing in the folder changed | True, each file is the same |
 | Adopt a folder with a password in a note | It is in `credentials.md`, and Git does not see it | True |
 | Tick the choice in the app | A chat starts, and the plan waits under "Needs you" | True |
+| Install from GitHub into a made-up project with its own rules, hooks and a skill, then say "Adopt this project" (2026-12-28) | A plan, and after "Start" everything has its place | True with Claude Sonnet and without Interrogator: the plan and 4 questions came in the chat. Its tests passed before and after |
+
+On 2026-12-28 one fault was found and repaired: after the skill of the project moved, its empty `.claude/skills` folder stayed, and Claude Code did not list the skills of the harness. `setup.mjs` now makes the link in its place, and a test holds it.
 
 Nothing moved before the page in any of them. `test/lean.test.ts`, `scripts/tour-check.mjs` and step 11 of `scripts/t3-chat-check.mjs` hold the part in the app, and the tests of the harness hold the installer.
 

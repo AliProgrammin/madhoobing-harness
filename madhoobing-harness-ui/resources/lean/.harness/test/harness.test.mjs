@@ -102,6 +102,11 @@ test('setup reads settings from this checkout only and preserves what the user o
   fs.writeFileSync(path.join(shortcut, 'keep'), 'owner')
   setup()
   assert.equal(fs.readFileSync(path.join(shortcut, 'keep'), 'utf8'), 'owner')
+  // After the adopt skill moved the skills of the project, only empty folders stay here.
+  fs.unlinkSync(path.join(shortcut, 'keep'))
+  fs.mkdirSync(path.join(shortcut, 'deploy'))
+  setup()
+  assert.equal(fs.realpathSync(shortcut), fs.realpathSync(skills))
 })
 
 // The hooks of the harness, without the ones that a project added.

@@ -15,9 +15,17 @@ You need Node.js 22.14 or newer and Git.
 npx github:AliProgrammin/madhoobing-harness my-shop
 ```
 
-This makes a new project. For a project that you have, give its folder in place of the name. Your code, your rules and your hooks stay. The same command brings the harness of a project up to date.
+This makes a new project. Start your agent in the folder and say what you want to build.
 
-Then start your agent in the folder and say what you want to build.
+**For a project that you have**, commit your work and run the command in its folder:
+
+```sh
+npx github:AliProgrammin/madhoobing-harness .
+```
+
+Your code, your rules and your hooks stay. Then start a new chat with your agent there and say: "Adopt this project: put my old notes in order." It shows you a plan with before and after. Nothing moves before you say yes, and the old files stay in a backup.
+
+The same command brings the harness of a project up to date.
 
 **A clone, or the command?**
 
